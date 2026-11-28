@@ -15,11 +15,11 @@ class InventoryReportWizard(models.TransientModel):
     faulty_location_ids = fields.Many2many('stock.location', string='Faulty Material Locations', domain="[('usage', '=', 'internal'), '|', ('company_id', '=', False), ('company_id', '=', company_id)]", help='Select internal locations used for faulty material. Quantities remain part of on-hand stock.')
     include_zero = fields.Boolean('Include products without stock', default=False)
     department_scope = fields.Selection([('all', 'All'), ('selected', 'Selected')], default='all', required=True, string='Departments', help='All includes every department, including unclassified products. Selected limits the report to the chosen departments.')
-    department_ids = fields.Many2many('division.master', string='Select Departments', help='Choose one or more existing departments.')
+    department_ids = fields.Many2many('dvz.product.department', relation='dvz_inv_report_department_v2_rel', column1='wizard_id', column2='department_id', string='Select Departments', help='Choose one or more existing departments.')
     system_scope = fields.Selection([('all', 'All'), ('selected', 'Selected')], default='all', required=True, string='Systems', help='All includes every system within the selected departments, including products without a system.')
-    system_ids = fields.Many2many('system.master', string='Select Systems', help='Choose one or more systems. Available systems follow the department selection.')
+    system_ids = fields.Many2many('dvz.product.system', relation='dvz_inv_report_system_v2_rel', column1='wizard_id', column2='system_id', string='Select Systems', help='Choose one or more systems. Available systems follow the department selection.')
     brand_scope = fields.Selection([('all', 'All'), ('selected', 'Selected')], default='all', required=True, string='Brands', help='All includes all brands and unclassified brands. Selected limits the report to chosen brands.')
-    brand_ids = fields.Many2many('inventory.product.brand', string='Select Brands', help='Choose one or more brands.')
+    brand_ids = fields.Many2many('dvz.product.brand', relation='dvz_inv_report_brand_v2_rel', column1='wizard_id', column2='brand_id', string='Select Brands', help='Choose one or more brands.')
     product_scope = fields.Selection([('all', 'All'), ('selected', 'Selected')], default='all', required=True, string='Products', help='All includes every product matching the other filters. Selected further limits the report to chosen products.')
     source_domain = fields.Json(readonly=True, default=lambda self: self.env.context.get('active_domain') if self.env.context.get('active_model') == 'product.product' else None)
     use_stock_filters = fields.Boolean('Use Stock screen filters', default=False, help='Apply the product search domain received from the Stock report. Quantities still cover all internal locations of the selected company.')
@@ -30,7 +30,7 @@ class InventoryReportWizard(models.TransientModel):
     @api.onchange('department_scope', 'department_ids')
     def _onchange_department_selection(self):
         if self.department_scope == 'selected' and self.department_ids:
-            self.system_ids = self.system_ids.filtered(lambda system: system.division in self.department_ids)
+            self.system_ids = self.system_ids.filtered(lambda system: system.department_id in self.department_ids)
 
     @api.onchange('company_id', 'faulty_location_ids', 'include_zero', 'use_stock_filters',
                   'department_scope', 'department_ids', 'system_scope', 'system_ids',
@@ -42,9 +42,9 @@ class InventoryReportWizard(models.TransientModel):
     def _classification_domain(self):
         domain = []
         for scope, selection, field, label in (
-            ('department_scope', 'department_ids', 'department_id', _('departments')),
-            ('system_scope', 'system_ids', 'system_id', _('systems')),
-            ('brand_scope', 'brand_ids', 'brand_id', _('brands')),
+            ('department_scope', 'department_ids', 'dvz_product_department_id', _('departments')),
+            ('system_scope', 'system_ids', 'dvz_product_system_id', _('systems')),
+            ('brand_scope', 'brand_ids', 'dvz_product_brand_id', _('brands')),
             ('product_scope', 'product_ids', 'id', _('products')),
         ):
             if self[scope] == 'selected':
@@ -52,7 +52,7 @@ class InventoryReportWizard(models.TransientModel):
                     raise UserError(_('Select at least one of the %s, or choose All.') % label)
                 domain.append((field, 'in', self[selection].ids))
         if self.department_scope == 'selected' and self.system_scope == 'selected':
-            if self.system_ids.filtered(lambda system: system.division not in self.department_ids):
+            if self.system_ids.filtered(lambda system: system.department_id not in self.department_ids):
                 raise UserError(_('Selected systems must belong to the selected departments.'))
         return domain
 
@@ -139,7 +139,7 @@ class InventoryReportWizard(models.TransientModel):
         sheet.autofilter(0, 0, len(products), bad)
         for row, product in enumerate(products, 1):
             pid = product.id
-            for c, name in enumerate(('department_id', 'system_id', 'brand_id')):
+            for c, name in enumerate(('dvz_product_department_id', 'dvz_product_system_id', 'dvz_product_brand_id')):
                 sheet.write(row, c, product.product_tmpl_id[name].display_name or '', txt)
             sheet.write(row, 3, product.default_code or '', txt)
             sheet.write(row, 4, product.name or '', txt)

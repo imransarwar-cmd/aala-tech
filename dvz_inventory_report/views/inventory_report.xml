@@ -21,13 +21,13 @@
         <field name="department_scope" widget="radio" options="{'horizontal': True}"/>
         <field name="department_ids" widget="many2many_tags" invisible="department_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
         <field name="system_scope" widget="radio" options="{'horizontal': True}"/>
-        <field name="system_ids" widget="many2many_tags" domain="[('division', 'in', department_ids)] if department_scope == 'selected' and department_ids else []" invisible="system_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="system_ids" widget="many2many_tags" domain="[('department_id', 'in', department_ids)] if department_scope == 'selected' and department_ids else []" invisible="system_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
       </group>
       <group string="Brand &amp; Product">
         <field name="brand_scope" widget="radio" options="{'horizontal': True}"/>
         <field name="brand_ids" widget="many2many_tags" invisible="brand_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
         <field name="product_scope" widget="radio" options="{'horizontal': True}"/>
-        <field name="product_ids" widget="many2many_tags" domain="[('is_storable', '=', True), ('company_id', 'in', [False, company_id])] + ([('department_id', 'in', department_ids)] if department_scope == 'selected' and department_ids else []) + ([('system_id', 'in', system_ids)] if system_scope == 'selected' and system_ids else []) + ([('brand_id', 'in', brand_ids)] if brand_scope == 'selected' and brand_ids else [])" invisible="product_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="product_ids" widget="many2many_tags" domain="[('is_storable', '=', True), ('company_id', 'in', [False, company_id])] + ([('dvz_product_department_id', 'in', department_ids)] if department_scope == 'selected' and department_ids else []) + ([('dvz_product_system_id', 'in', system_ids)] if system_scope == 'selected' and system_ids else []) + ([('dvz_product_brand_id', 'in', brand_ids)] if brand_scope == 'selected' and brand_ids else [])" invisible="product_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
       </group>
     </group>
     <group string="Download Report" invisible="not file_data">
@@ -38,5 +38,5 @@
   </form></field>
  </record>
  <record id="inventory_report_action" model="ir.actions.act_window"><field name="name">Inventory Report</field><field name="res_model">dvz.inventory.report.wizard</field><field name="view_mode">form</field><field name="target">new</field></record>
- <record id="inventory_report_menu" model="ir.ui.menu"><field name="name">Inventory Report (Excel)</field><field name="parent_id" ref="stock.menu_warehouse_report"/><field name="action" eval="'ir.actions.act_window,%d' % ref('inventory_report_action')"/><field name="active" eval="False"/></record>
+ <record id="inventory_report_menu" model="ir.ui.menu"><field name="name">Inventory Report (Excel)</field><field name="parent_id" ref="stock.menu_warehouse_report"/><field name="action" eval="'ir.actions.act_window,%d' % ref('inventory_report_action')"/><field name="active" eval="True"/></record>
 </odoo>
