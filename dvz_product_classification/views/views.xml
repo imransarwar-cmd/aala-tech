@@ -12,7 +12,23 @@
 <menuitem id="menu_department" name="Departments" parent="menu_classification" action="action_department"/>
 <menuitem id="menu_system" name="Systems" parent="menu_classification" action="action_system"/>
 <menuitem id="menu_brand" name="Brands" parent="menu_classification" action="action_brand"/>
-<record id="template_form" model="ir.ui.view"><field name="name">dvz.template_form</field><field name="model">product.template</field><field name="inherit_id" ref="product.product_template_only_form_view"/><field name="arch" type="xml"><xpath expr="//field[@name='categ_id']" position="after"><field name="dvz_product_department_id" options="{'no_create': True}"/><field name="dvz_product_system_id" options="{'no_create': True}"/><field name="dvz_product_brand_id" options="{'no_create': True}"/></xpath></field></record>
-<record id="template_list" model="ir.ui.view"><field name="name">dvz.template_list</field><field name="model">product.template</field><field name="inherit_id" ref="product.product_template_tree_view"/><field name="arch" type="xml"><xpath expr="//list" position="inside"><field name="dvz_product_department_id" optional="show"/><field name="dvz_product_system_id" optional="show"/><field name="dvz_product_brand_id" optional="show"/></xpath></field></record>
-<record id="template_search" model="ir.ui.view"><field name="name">dvz.template_search</field><field name="model">product.template</field><field name="inherit_id" ref="product.product_template_search_view"/><field name="arch" type="xml"><xpath expr="//search" position="inside"><field name="dvz_product_department_id"/><filter name="group_dvz_product_department_id" string="Department" context="{'group_by': 'dvz_product_department_id'}"/><field name="dvz_product_system_id"/><filter name="group_dvz_product_system_id" string="System" context="{'group_by': 'dvz_product_system_id'}"/><field name="dvz_product_brand_id"/><filter name="group_dvz_product_brand_id" string="Brand" context="{'group_by': 'dvz_product_brand_id'}"/></xpath></field></record>
-</odoo>
+<record id="template_form" model="ir.ui.view"><field name="name">dvz.template_form</field><field name="model">product.template</field><field name="inherit_id" ref="product.product_template_only_form_view"/><field name="arch" type="xml"><xpath expr="//field[@name='categ_id']" position="after"><field name="dvz_product_department_id" options="{'no_create': True}"/><field name="dvz_product_system_id" options="{'no_create': True}"/><field name="dvz_product_brand_id" options="{'no_create': True}"/></xpath></field><field name="active" eval="False"/></record>
+<record id="template_list" model="ir.ui.view"><field name="name">dvz.template_list</field><field name="model">product.template</field><field name="inherit_id" ref="product.product_template_tree_view"/><field name="arch" type="xml"><xpath expr="//list" position="inside"><field name="dvz_product_department_id" optional="show"/><field name="dvz_product_system_id" optional="show"/><field name="dvz_product_brand_id" optional="show"/></xpath></field><field name="active" eval="False"/></record>
+<record id="template_search" model="ir.ui.view"><field name="name">dvz.template_search</field><field name="model">product.template</field><field name="inherit_id" ref="product.product_template_search_view"/><field name="arch" type="xml"><xpath expr="//search" position="inside"><field name="dvz_product_department_id"/><filter name="group_dvz_product_department_id" string="Department" context="{'group_by': 'dvz_product_department_id'}"/><field name="dvz_product_system_id"/><filter name="group_dvz_product_system_id" string="System" context="{'group_by': 'dvz_product_system_id'}"/><field name="dvz_product_brand_id"/><filter name="group_dvz_product_brand_id" string="Brand" context="{'group_by': 'dvz_product_brand_id'}"/></xpath></field><field name="active" eval="False"/></record>
+<record id="stock_report_classification_search" model="ir.ui.view">
+    <field name="name">product.product.stock.classification.search</field>
+    <field name="model">product.product</field>
+    <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
+    <field name="arch" type="xml">
+      <xpath expr="//search/field[1]" position="after">
+        <field name="dvz_product_department_id"/><field name="dvz_product_system_id"/><field name="dvz_product_brand_id"/>
+      </xpath>
+      <xpath expr="//search" position="inside">
+        <separator/><group><filter name="classification_department" string="Department" context="{'group_by':'dvz_product_department_id'}"/>
+        <filter name="classification_system" string="System" context="{'group_by':'dvz_product_system_id'}"/>
+        <filter name="classification_brand" string="Brand" context="{'group_by':'dvz_product_brand_id'}"/>
+        </group><separator/><filter name="classification_missing" string="Missing Classification" domain="['|','|',('dvz_product_department_id','=',False),('dvz_product_system_id','=',False),('dvz_product_brand_id','=',False)]"/>
+      </xpath>
+    </field>
+  <field name="active" eval="True"/></record>
+  </odoo>

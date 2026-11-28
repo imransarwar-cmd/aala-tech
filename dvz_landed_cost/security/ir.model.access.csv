@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_average_stock_user,Average landed cost stock user,model_landed_cost_average_line,stock.group_stock_user,1,1,1,1
+access_average_account_user,Average landed cost accounting user,model_landed_cost_average_line,account.group_account_user,1,1,1,1

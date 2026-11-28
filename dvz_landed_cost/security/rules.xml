@@ -1,0 +1,1 @@
+<odoo><record id="average_line_company_rule" model="ir.rule"><field name="name">Average landed cost: allowed companies</field><field name="model_id" ref="model_landed_cost_average_line"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record></odoo>

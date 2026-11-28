@@ -1,0 +1,35 @@
+<odoo>
+  <record id="landed_cost_form_average" model="ir.ui.view">
+    <field name="name">stock.landed.cost.form.average</field>
+    <field name="model">stock.landed.cost</field>
+    <field name="inherit_id" ref="stock_landed_costs.view_stock_landed_cost_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//button[@name='compute_landed_cost']" position="after">
+        <button name="action_compute_average" string="Compute Landed Summary" type="object" class="btn-secondary" invisible="state != 'draft'"/>
+      </xpath>
+      <xpath expr="//page[@name='valuation_adjustments']" position="after">
+        <page name="average_landed_cost" string="Landed Cost Summary">
+          <field name="average_cost_outdated" invisible="1"/>
+          <div class="alert alert-warning" role="alert" invisible="not average_cost_outdated">Summary is not computed or the source has changed. Click Compute Landed Summary to refresh.</div>
+          <button name="action_compute_average" string="Compute Landed Summary" type="object" class="btn-primary mb-3" invisible="state == 'cancel'"/>
+          <field name="average_cost_line_ids" readonly="1" invisible="average_cost_outdated">
+            <list create="0" edit="0" delete="0">
+              <field name="currency_id" column_invisible="True"/>
+              <field name="product_id"/>
+              <field name="costing_method"/>
+              <field name="uom_id"/>
+              <field name="quantity"/>
+              <field name="original_value" sum="Original Value"/>
+              <field name="additional_cost" sum="Additional Cost"/>
+              <field name="final_value" sum="Final Value"/>
+              <field name="original_unit_cost"/>
+              <field name="extra_unit_cost"/>
+              <field name="average_unit_cost" decoration-bf="1"/>
+            </list>
+          </field>
+          <div class="text-muted">Amounts are in company currency. This weighted receipt cost is informational for AVCO and FIFO; it is not the current inventory valuation or FIFO issue cost. Standard Price products are not eligible for native landed cost posting. Use Reporting / Inventory Cost Valuation for all three methods.</div>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

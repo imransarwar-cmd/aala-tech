@@ -22,18 +22,7 @@
     <field name="name">product.product.stock.classification.search</field>
     <field name="model">product.product</field>
     <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
-    <field name="arch" type="xml">
-      <xpath expr="//search/field[1]" position="after">
-        <field name="dvz_product_department_id"/><field name="dvz_product_system_id"/><field name="dvz_product_brand_id"/>
-      </xpath>
-      <xpath expr="//search" position="inside">
-        <separator/><group><filter name="classification_department" string="Department" context="{'group_by':'dvz_product_department_id'}"/>
-        <filter name="classification_system" string="System" context="{'group_by':'dvz_product_system_id'}"/>
-        <filter name="classification_brand" string="Brand" context="{'group_by':'dvz_product_brand_id'}"/>
-        </group><separator/><filter name="classification_missing" string="Missing Classification" domain="['|','|',('dvz_product_department_id','=',False),('dvz_product_system_id','=',False),('dvz_product_brand_id','=',False)]"/>
-      </xpath>
-    </field>
-  </record>
+    <field name="arch" type="xml"><xpath expr="//search" position="inside"/></field><field name="active" eval="False"/></record>
   <record id="stock_report_classification_form" model="ir.ui.view">
     <field name="name">product.product.stock.classification.form</field>
     <field name="model">product.product</field>
