@@ -1,0 +1,1 @@
+{'name':'DigitalVizta Stock Valuation Analysis','version':'19.0.1.0.0','author':'DigitalVizta','license':'LGPL-3','depends':['stock_account','purchase_stock','dvz_product_classification'],'data':['security/ir.model.access.csv','views/report.xml'],'installable':True}

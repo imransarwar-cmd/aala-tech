@@ -1,0 +1,1 @@
+{'name': 'Sales Order Lock - Release Reservations', 'version': '19.0.1.0.0', 'author': 'Digital Vizta', 'license': 'LGPL-3', 'depends': ['dvz_sale_order_lock', 'sale_stock'], 'installable': True, 'application': False, 'auto_install': False}
