@@ -1,0 +1,250 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<odoo>
+  <record id="view_dvz_reservation_list" model="ir.ui.view">
+    <field name="name">dvz.reserve.list</field>
+    <field name="model">dvz.reserve</field>
+    <field name="arch" type="xml">
+      <list string="Project &amp; Customer Reservations" decoration-muted="state == 'cancel'">
+        <field name="name" optional="show"/>
+        <field name="project_id" optional="show"/>
+        <field name="partner_id" optional="show"/>
+        <field name="warehouse_id" optional="hide"/>
+        <field name="sale_reference" optional="hide"/>
+        <field name="requested_qty" sum="Requested" optional="hide"/>
+        <field name="reserved_qty" sum="Reserved" optional="show"/>
+        <field name="state" widget="badge" optional="show" decoration-success="state == 'reserved'" decoration-muted="state == 'cancel'"/>
+        <field name="delivery_status" optional="show" widget="badge"/>
+        <field name="delivery_picking_id" optional="hide"/>
+        <field name="return_picking_id" optional="hide"/>
+        <field name="return_date" optional="hide"/>
+        <field name="reserve_date" optional="hide"/>
+        <field name="release_date" optional="hide"/>
+        <field name="release_reference" optional="hide"/>
+        <field name="release_note" optional="hide"/>
+        <field name="create_date" optional="hide"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_dvz_reservation_form" model="ir.ui.view">
+    <field name="name">dvz.reserve.form</field>
+    <field name="model">dvz.reserve</field>
+    <field name="arch" type="xml">
+      <form string="Stock Reservation" delete="false">
+        <header>
+          <button name="action_reserve" type="object" string="Confirm &amp; Reserve" class="btn-primary" invisible="state != 'draft'"/>
+          <button name="action_retry" type="object" string="Retry Available Stock" invisible="state != 'reserved'"/>
+          <button name="action_partial_release" type="object" string="Partial Release" invisible="state != 'reserved' or delivery_status == 'done'" groups="stock.group_stock_manager"/>
+          <button name="action_prepare_delivery" type="object" string="Prepare Delivery / Deduct Stock" class="btn-primary" invisible="state != 'reserved' or delivery_picking_id" groups="stock.group_stock_manager"/>
+          <button name="action_view_delivery" type="object" string="Open Delivery to Validate" invisible="not delivery_picking_id"/>
+          <button name="action_view_return" type="object" string="Open Validated Return" invisible="not return_picking_id"/>
+          <button name="action_release" type="object" string="Release Reservation" confirm="Confirm that ALL delivered products are PHYSICALLY back at the warehouse. RELEASE will automatically create and validate a full Inventory Return for completed deliveries, or cancel pending deliveries. This changes real On Hand stock. Continue?" invisible="state != 'reserved'"/>
+          <field name="delivery_picking_id" invisible="1"/>
+          <field name="return_picking_id" invisible="1"/>
+          <field name="state" widget="statusbar" statusbar_visible="draft,reserved,cancel"/>
+        </header>
+        <sheet>
+          <div class="oe_button_box" name="button_box">
+            <button name="action_view_moves" type="object" class="oe_stat_button" icon="fa-exchange" invisible="state == 'draft'">
+              <div class="o_stat_info"><span class="o_stat_text">Stock Moves</span></div>
+            </button>
+          </div>
+          <h1><field name="name" readonly="1"/></h1>
+          <group>
+            <group>
+              <field name="partner_id" readonly="state != 'draft'"/>
+              <field name="project_id" readonly="state != 'draft'"/>
+              <field name="warehouse_id" readonly="state != 'draft'"/>
+            </group>
+            <group>
+              <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
+              <field name="sale_reference"/>
+              <field name="reserve_date" readonly="1"/>
+              <field name="release_date" readonly="1"/>
+              <field name="release_reference" readonly="1"/>
+              <field name="release_note" readonly="state != 'reserved'" placeholder="Optional: ticket number, site release reason, approval reference..."/>
+              <field name="delivery_status" readonly="1"/>
+              <field name="delivery_picking_id" readonly="1"/>
+              <field name="return_picking_id" readonly="1"/>
+              <field name="return_date" readonly="1"/>
+              <field name="requested_qty" readonly="1"/>
+              <field name="reserved_qty" readonly="1"/>
+            </group>
+          </group>
+          <notebook>
+            <page name="products" string="Products">
+              <field name="line_ids" readonly="state != 'draft'">
+                <list editable="bottom" create="true" delete="true">
+                  <field name="product_id"/>
+                  <field name="quantity"/>
+                  <field name="uom_id" readonly="1"/>
+                  <field name="reserved_qty" readonly="1"/>
+                  <field name="remaining_qty" readonly="1"/>
+                </list>
+              </field>
+            </page>
+            <page name="notes" string="Notes">
+              <field name="note" placeholder="Optional notes..."/>
+            </page>
+          </notebook>
+        </sheet>
+        <chatter/>
+      </form>
+    </field>
+  </record>
+  <record id="view_dvz_reservation_search" model="ir.ui.view">
+    <field name="name">dvz.reserve.search</field>
+    <field name="model">dvz.reserve</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="project_id"/>
+        <field name="partner_id"/>
+        <field name="warehouse_id"/>
+        <field name="sale_reference"/>
+        <field name="release_reference"/>
+        <field name="return_picking_id"/>
+        <field name="release_note"/>
+        <filter name="active" string="Active" domain="[('state','=','reserved')]"/>
+        <filter name="draft" string="Draft" domain="[('state','=','draft')]"/>
+        <filter name="released" string="Released" domain="[('state','=','cancel')]"/>
+        <filter name="stock_deducted" string="Stock Deducted" domain="[('delivery_picking_id.state','=','done')]"/>
+        <filter name="awaiting_delivery" string="Delivery Pending" domain="[('delivery_picking_id','!=',False),('delivery_picking_id.state','!=','done')]"/>
+        <separator/>
+        <filter name="reserved_on" string="Reserved On" date="reserve_date"/>
+        <filter name="released_on" string="Released On" date="release_date"/>
+        <filter name="created_on" string="Created On" date="create_date"/>
+        <group>
+          <filter name="by_project" string="Project" context="{'group_by':'project_id'}"/>
+          <filter name="by_customer" string="Customer" context="{'group_by':'partner_id'}"/>
+          <filter name="by_wh" string="Warehouse" context="{'group_by':'warehouse_id'}"/>
+          <filter name="by_state" string="Status" context="{'group_by':'state'}"/>
+          <filter name="by_delivery" string="Delivery" context="{'group_by':'delivery_picking_id'}"/>
+          <filter name="by_reserve_month" string="Reserved Month" context="{'group_by':'reserve_date:month'}"/>
+          <filter name="by_release_month" string="Released Month" context="{'group_by':'release_date:month'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="action_dvz_reservations" model="ir.actions.act_window">
+    <field name="name">Manual Reservations</field>
+    <field name="res_model">dvz.reserve</field>
+    <field name="view_mode">list,form</field>
+    <field name="search_view_id" ref="view_dvz_reservation_search"/>
+  </record>
+
+  <record id="view_dvz_reserved_moves_list" model="ir.ui.view">
+    <field name="name">dvz.stock.move.reserved.list</field>
+    <field name="model">stock.move</field>
+    <field name="arch" type="xml">
+      <list string="Reserved Stock | Manual &amp; Standard" create="false" edit="false" delete="false" decoration-success="dvz_report_status == 'full'" decoration-warning="dvz_report_status == 'partial'" decoration-danger="dvz_report_status == 'short'" decoration-muted="dvz_report_status == 'held'"><field name="reference" string="Reference" optional="show"/><field name="dvz_project_id" string="Project" optional="show"/><field name="dvz_report_customer_id" string="Customer" optional="show"/><field name="product_id" string="Product" optional="show"/><field name="product_uom_qty" string="Demand" optional="show" sum="Total Demand"/><field name="dvz_current_reserved_qty" string="Reserved Qty" optional="show" sum="Total Reserved Qty"/><field name="dvz_delivered_qty" string="Delivered Qty" optional="show" sum="Total Delivered"/><field name="dvz_report_status" string="Status" optional="show" widget="badge" decoration-success="dvz_report_status == 'full'" decoration-warning="dvz_report_status == 'partial'" decoration-danger="dvz_report_status == 'short'" decoration-muted="dvz_report_status == 'held'"/><field name="dvz_reservation_kind" string="Type" optional="show" widget="badge"/><field name="dvz_reservation_gap" string="Unreserved Qty" optional="hide" sum="Total Unreserved Qty"/><field name="dvz_release_hold" string="Release Hold" optional="hide"/><field name="dvz_released_qty" string="Released Qty" optional="hide" sum="Total Released"/><field name="dvz_release_reference" string="Last Release Ref" optional="hide"/><field name="dvz_release_date" string="Released On" optional="hide"/><field name="product_uom" string="Unit" optional="hide"/><field name="dvz_product_tracking" string="Tracking" optional="hide"/><field name="dvz_lot_names" string="Lot / Serial" optional="hide"/><field name="location_id" string="Source Location" optional="hide"/><field name="location_dest_id" string="Destination" optional="hide"/><field name="picking_type_id" string="Operation Type" optional="hide"/><field name="origin" string="Source Document" optional="hide"/><field name="picking_id" string="Transfer" optional="hide"/><field name="dvz_reserve_id" string="Manual Reservation" optional="hide"/><field name="state" string="Odoo Move State" optional="hide" widget="badge"/><field name="date" string="Scheduled Date" optional="hide"/><field name="create_date" string="Created On" optional="hide"/><field name="company_id" string="Company" optional="hide"/></list></field>
+  </record>
+  <record id="view_dvz_reserved_moves_search" model="ir.ui.view">
+    <field name="name">dvz.stock.move.reserved.search</field>
+    <field name="model">stock.move</field>
+    <field name="arch" type="xml">
+      <search><field name="reference" string="Reference"/><field name="dvz_project_id" string="Project"/><field name="dvz_report_customer_id" string="Customer"/><field name="product_id" string="Product"/><field name="dvz_reserve_id" string="Manual Reference"/><field name="origin" string="Source Document"/><field name="picking_id" string="Transfer"/><field name="dvz_lot_names" string="Lot / Serial"/><field name="dvz_release_reference" string="Release Ref"/><field name="location_id" string="Source Location"/><filter name="manual" string="Manual" domain="[('dvz_reservation_kind','=','manual')]"/><filter name="standard" string="Automatic / Standard" domain="[('dvz_reservation_kind','=','standard')]"/><filter name="released_held" string="Released / On Hold" domain="[('dvz_release_hold','=',True)]"/><separator/><filter name="with_project" string="With Project" domain="[('dvz_project_id','!=',False)]"/><filter name="without_project" string="Without Project" domain="[('dvz_project_id','=',False)]"/><filter name="with_customer" string="With Customer" domain="[('dvz_report_customer_id','!=',False)]"/><filter name="without_customer" string="Without Customer" domain="[('dvz_report_customer_id','=',False)]"/><separator/><filter name="fully_reserved" string="Fully Reserved" domain="[('dvz_report_status','=','full')]"/><filter name="partially_reserved" string="Partially Reserved" domain="[('dvz_report_status','=','partial')]"/><filter name="delivered" string="Delivered / Stock Deducted" domain="[('state','=','done')]"/><filter name="open_reservations" string="Open Reservations" domain="[('state','not in',['done','cancel'])]"/><filter name="not_reserved" string="Not Reserved" domain="[('dvz_report_status','=','short')]"/><filter name="awaiting_reservation" string="Awaiting Reservation" domain="[('quantity','&lt;=',0),('product_uom_qty','&gt;',0)]"/><filter name="outgoing_standard" string="Sales / Outgoing Requirements" domain="[('picking_type_id.code','=','outgoing'),('dvz_reservation_kind','=','standard')]"/><filter name="outstanding" string="Has Unreserved Quantity" domain="[('dvz_reservation_gap','&gt;',0)]"/><separator/><filter name="qty_1_5" string="Demand 1–5" domain="[('product_uom_qty','&gt;=',1),('product_uom_qty','&lt;=',5)]"/><filter name="qty_6_20" string="Demand 6–20" domain="[('product_uom_qty','&gt;=',6),('product_uom_qty','&lt;=',20)]"/><filter name="qty_above_20" string="Demand Over 20" domain="[('product_uom_qty','&gt;',20)]"/><filter name="reserved_above_10" string="Reserved Qty ≥ 10" domain="[('quantity','&gt;=',10)]"/><separator/><filter name="lot_serial" string="Lot / Serial Tracked" domain="[('dvz_product_tracking','in',['lot','serial'])]"/><filter name="internal" string="Internal Transfers" domain="[('location_dest_id.usage','=','internal')]"/><filter name="outgoing" string="Outgoing Transfers" domain="[('location_dest_id.usage','=','customer')]"/><separator/><filter name="scheduled_date" string="Scheduled Date" date="date"/><filter name="created_date" string="Created On" date="create_date"/><group><filter name="group_project" string="Project" context="{'group_by':'dvz_project_id'}"/><filter name="group_customer" string="Customer" context="{'group_by':'dvz_report_customer_id'}"/><filter name="group_product" string="Product" context="{'group_by':'product_id'}"/><filter name="group_type" string="Manual / Automatic" context="{'group_by':'dvz_reservation_kind'}"/><filter name="group_status" string="Status" context="{'group_by':'dvz_report_status'}"/><filter name="group_location" string="Source Location" context="{'group_by':'location_id'}"/><filter name="group_transfer" string="Transfer" context="{'group_by':'picking_id'}"/><filter name="group_date" string="Scheduled Month" context="{'group_by':'date:month'}"/><filter name="group_company" string="Company" context="{'group_by':'company_id'}"/></group></search></field>
+  </record>
+  <record id="action_dvz_reserved_moves" model="ir.actions.act_window">
+    <field name="name">Stock Allocation &amp; Delivery Register (Manual &amp; Standard)</field>
+    <field name="res_model">stock.move</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="view_dvz_reserved_moves_list"/>
+    <field name="search_view_id" ref="view_dvz_reserved_moves_search"/>
+    <field name="domain">[('state','!=','cancel'),('product_uom_qty','&gt;',0),'|',('picking_type_id.code','in',['outgoing','internal']),('dvz_reserve_id','!=',False)]</field>
+    <field name="context">{'create':False,'edit':False,'delete':False}</field>
+  </record>
+
+  <record id="view_dvz_move_assign_form" model="ir.ui.view">
+    <field name="name">dvz.reserve.move.assign.form</field>
+    <field name="model">dvz.reserve.move.assign</field>
+    <field name="arch" type="xml">
+      <form string="Assign Project to Stock Moves">
+        <group>
+          <field name="move_ids" invisible="1"/>
+          <field name="move_count" readonly="1"/>
+          <field name="project_id" options="{'no_create': True}"/>
+          <field name="update_customer"/>
+          <field name="customer_id" invisible="not update_customer" required="update_customer"/>
+          <field name="reason" placeholder="SO number, project allocation approval or ticket..."/>
+        </group>
+        <footer>
+          <button name="action_apply" type="object" string="Assign to Selected Moves" class="btn-primary"/>
+          <button special="cancel" string="Cancel" class="btn-secondary"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_dvz_move_assign" model="ir.actions.server">
+    <field name="name">Assign Project / Customer</field>
+    <field name="model_id" ref="stock.model_stock_move"/>
+    <field name="binding_model_id" ref="stock.model_stock_move"/>
+    <field name="binding_view_types">list</field>
+    <field name="state">code</field>
+    <field name="code">action = records.action_dvz_assign_project()</field>
+  </record>
+  <menuitem id="menu_dvz_reservation_root" name="Aala Stock Reservations" sequence="70" groups="stock.group_stock_user"/>
+  <menuitem id="menu_dvz_reservation_manual" name="Manual Reservations" parent="menu_dvz_reservation_root" action="action_dvz_reservations" sequence="10"/>
+  <menuitem id="menu_dvz_reservation_register" name="All Reserved Stock" parent="menu_dvz_reservation_root" action="action_dvz_reserved_moves" sequence="20"/>
+  <record id="view_dvz_partial_release_form" model="ir.ui.view">
+    <field name="name">dvz.reserve.partial.release.form</field>
+    <field name="model">dvz.reserve.partial.release</field>
+    <field name="arch" type="xml">
+      <form string="Partial / Full Release of Reserved Stock">
+        <group><field name="move_ids" invisible="1"/>
+          <field name="reason" placeholder="Approval / ticket / project reference"/>
+          <field name="confirm_stock_is_not_delivered"/>
+        </group>
+        <field name="line_ids" nolabel="1" readonly="0">
+          <list create="false" delete="false" editable="bottom">
+            <field name="move_id" readonly="1" optional="show"/>
+            <field name="project_id" readonly="1" optional="show"/>
+            <field name="customer_id" readonly="1" optional="show"/>
+            <field name="product_id" readonly="1"/>
+            <field name="reserved_qty" readonly="1"/>
+            <field name="release_qty"/>
+            <field name="uom_id" readonly="1"/>
+          </list>
+        </field>
+        <footer>
+          <button name="action_release" type="object" class="btn-primary" string="Release Selected Quantities" confirm="This frees reserved inventory and holds re-reservation on the affected stock moves. Physical On Hand is unchanged. Continue?"/>
+          <button special="cancel" string="Cancel" class="btn-secondary"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_dvz_partial_release_selected" model="ir.actions.server">
+    <field name="name">Partial / Full Unreserve</field>
+    <field name="model_id" ref="stock.model_stock_move"/>
+    <field name="binding_model_id" ref="stock.model_stock_move"/>
+    <field name="binding_view_types">list</field>
+    <field name="state">code</field>
+    <field name="code">action = records.action_dvz_partial_release()</field>
+  </record>
+  <record id="action_dvz_resume_reserve_selected" model="ir.actions.server">
+    <field name="name">Allow Re-reservation</field>
+    <field name="model_id" ref="stock.model_stock_move"/>
+    <field name="binding_model_id" ref="stock.model_stock_move"/>
+    <field name="binding_view_types">list</field>
+    <field name="state">code</field>
+    <field name="code">records.action_dvz_resume_reserve()</field>
+  </record>
+  <record id="view_dvz_release_log_list" model="ir.ui.view">
+    <field name="name">dvz.reserve.release.log.list</field>
+    <field name="model">dvz.reserve.release.log</field>
+    <field name="arch" type="xml">
+      <list string="Reservation Release History" create="false" edit="false" delete="false">
+        <field name="name"/><field name="release_date"/><field name="project_id"/>
+        <field name="customer_id"/><field name="product_id"/><field name="quantity" sum="Total Released"/>
+        <field name="quantity_before" optional="hide"/><field name="quantity_after" optional="show"/>
+        <field name="picking_id" optional="hide"/><field name="move_id" optional="hide"/>
+        <field name="reason" optional="show"/><field name="user_id" optional="hide"/>
+      </list>
+    </field>
+  </record>
+  <record id="action_dvz_release_log" model="ir.actions.act_window">
+    <field name="name">Release History</field>
+    <field name="res_model">dvz.reserve.release.log</field>
+    <field name="view_mode">list</field>
+  </record>
+  <menuitem id="menu_dvz_release_log" name="Release History" parent="menu_dvz_reservation_root" action="action_dvz_release_log" sequence="30"/>
+</odoo>

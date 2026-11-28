@@ -1,0 +1,365 @@
+"""Extend existing om_hr_payroll payslips; no second payroll records are created.
+
+Pay computations are previewed on the payslip. Salary rule installation is an
+explicit manager action, never an automatic mutation of existing structures.
+"""
+from datetime import timedelta
+from decimal import Decimal
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError, ValidationError
+from .tax_math import money, progressive_tax, monthly_withholding
+from .payroll import dvz_employee_version_wage
+
+
+class DvzPayslipComponent(models.Model):
+    _name = 'dvz.payslip.component'
+    _description = 'Monthly Allowance / Deduction on Existing Payslip'
+    _order = 'sequence, id'
+
+    sequence = fields.Integer(default=10)
+    payslip_id = fields.Many2one('hr.payslip', required=True, ondelete='cascade', index=True)
+    component_id = fields.Many2one('dvz.payroll.component', required=True, ondelete='restrict')
+    name = fields.Char(related='component_id.name', readonly=True)
+    code = fields.Char(related='component_id.code', readonly=True)
+    kind = fields.Selection(related='component_id.kind', readonly=True)
+    tax_effect = fields.Selection(related='component_id.tax_effect', readonly=True)
+    amount = fields.Float(string='Monthly Amount / Rate (PKR)', digits=(16,2), required=True)
+    calculated_amount = fields.Float(string='Applied Amount (PKR)', digits=(16,2), readonly=True)
+    note = fields.Char()
+
+    @api.constrains('amount')
+    def _check_amount(self):
+        for line in self:
+            if line.amount < 0:
+                raise ValidationError(_('Monthly component cannot be negative. Use the correct component type.'))
+
+    @api.constrains('payslip_id', 'component_id')
+    def _no_duplicate(self):
+        for line in self:
+            if self.search_count([('payslip_id','=',line.payslip_id.id),('component_id','=',line.component_id.id),('id','!=',line.id)]):
+                raise ValidationError(_('Add each component once per payslip; change its monthly amount instead.'))
+
+    def _check_editable(self):
+        for line in self:
+            if line.payslip_id.state not in ('draft', 'verify'):
+                raise UserError(_('Only draft payslip monthly inputs may be modified.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            slip = self.env['hr.payslip'].browse(vals.get('payslip_id'))
+            if slip and slip.state != 'draft':
+                raise UserError(_('Monthly input can only be added to a draft payslip.'))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if {'amount','component_id','payslip_id'}.intersection(vals):
+            self._check_editable()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_editable()
+        return super().unlink()
+
+
+class DvzPayslipWorkday(models.Model):
+    _name = 'dvz.payslip.workday'
+    _description = 'Payroll Attendance and Leave Day Breakdown'
+    _order = 'sequence, id'
+
+    sequence = fields.Integer(default=10)
+    payslip_id = fields.Many2one('hr.payslip', required=True, ondelete='cascade')
+    kind = fields.Selection([
+        ('present','Present / Attendance'),
+        ('annual','Approved Annual Leave (Paid)'),
+        ('rest','Rest Day (Unpaid)'),
+        ('absent','Absent / Unpaid Leave'),
+    ], required=True)
+    days = fields.Float(required=True, digits=(12,2))
+    payable = fields.Boolean(compute='_compute_payable', store=True)
+    remarks = fields.Char()
+
+    @api.depends('kind')
+    def _compute_payable(self):
+        for line in self:
+            line.payable = line.kind in ('present','annual')
+
+    @api.constrains('days')
+    def _check_days(self):
+        for line in self:
+            if line.days < 0:
+                raise ValidationError(_('Worked days cannot be negative.'))
+
+
+class DvzPayslipExtension(models.Model):
+    _inherit = 'hr.payslip'
+
+    def get_inputs(self, contracts, date_from, date_to):
+        """Do not prepopulate zero-valued salary inputs when selecting an employee.
+
+        om_hr_payroll's employee onchange calls get_inputs() to construct its
+        Other Inputs rows. Filtering here prevents the unwanted rows from
+        being created in the first place, instead of relying on a one2many
+        view domain (which does not reliably filter unsaved onchange rows).
+
+        This only affects proposed defaults; saved monthly values and manual
+        input-line creation remain available. Manually entered negative corrections
+        remain available. Existing confirmed payslips are untouched.
+        """
+        defaults = super().get_inputs(contracts, date_from, date_to)
+        if not isinstance(defaults, (list, tuple)):
+            return defaults
+        return [
+            line for line in defaults
+            if not isinstance(line, dict)
+            or float(line.get('amount') or 0.0) > 0.000001
+        ]
+
+    dvz_monthly_component_ids = fields.One2many('dvz.payslip.component','payslip_id',string='Monthly Allowances and Deductions', copy=False)
+    dvz_day_line_ids = fields.One2many('dvz.payslip.workday','payslip_id',string='Attendance / Leave Breakdown', copy=False)
+    dvz_opening_paid_salary = fields.Float(string='Opening Paid Salary (PKR)',digits=(16,2))
+    dvz_opening_exempt_salary = fields.Float(string='Opening Exempt Salary (PKR)',digits=(16,2))
+    dvz_opening_tax_liability = fields.Float(string='Opening Tax Liability (PKR)',digits=(16,2))
+    dvz_opening_tax_withheld = fields.Float(string='Opening Tax Withheld (PKR)',digits=(16,2))
+    dvz_ytd_taxable_prior = fields.Float(string='Additional YTD Taxable Income (PKR)',digits=(16,2))
+    dvz_ytd_withheld_prior = fields.Float(string='Additional YTD Tax Withheld (PKR)',digits=(16,2))
+    dvz_remaining_periods = fields.Integer(string='Remaining Payrolls Including Current',default=1)
+    dvz_tax_year_id = fields.Many2one('dvz.fbr.tax.year',readonly=True,string='FBR Tax Year')
+    dvz_payable_days = fields.Float(readonly=True)
+    dvz_period_days = fields.Float(readonly=True)
+    dvz_gross = fields.Float(readonly=True,string='Gross / Preview PKR')
+    dvz_allowances = fields.Float(readonly=True,string='Total Allowances PKR')
+    dvz_deductions = fields.Float(readonly=True,string='Total Other Deductions PKR')
+    dvz_taxable = fields.Float(readonly=True,string='Current Taxable Earnings PKR')
+    dvz_annual_tax = fields.Float(readonly=True,string='Projected FBR Annual Tax PKR')
+    dvz_tax_amount = fields.Float(readonly=True,string='Monthly FBR Tax PKR')
+    dvz_net = fields.Float(readonly=True,string='Net Preview PKR')
+    dvz_review_note = fields.Char(readonly=True)
+
+    def action_dvz_fill_components(self):
+        """Copy current employee assignments into THIS draft payslip once; editable monthly."""
+        for slip in self:
+            if slip.state != 'draft':
+                raise UserError(_('Only draft payslips may be updated.'))
+            existing = set(slip.dvz_monthly_component_ids.mapped('component_id').ids)
+            assignments = self.env['dvz.employee.component'].search([
+                ('employee_id','=',slip.employee_id.id),('active','=',True),
+                ('date_from','<=',slip.date_to),'|',('date_to','=',False),('date_to','>=',slip.date_from)])
+            for a in assignments:
+                if a.component_id.id in existing:
+                    continue
+                if a.recurrence == 'once' and self.env['dvz.payslip.component'].search_count([
+                    ('component_id','=',a.component_id.id),('payslip_id.employee_id','=',slip.employee_id.id),
+                    ('payslip_id.state','not in',['draft','cancel'])]):
+                    continue
+                self.env['dvz.payslip.component'].create({
+                    'payslip_id':slip.id,'component_id':a.component_id.id,'amount':a.amount})
+
+    def action_dvz_fetch_days(self):
+        """Read native om_hr_payroll worked-days lines; unresolved days stay unpaid.
+
+        Native workdays are the authoritative source. Do not overwrite them.
+        HR must review classifications for unusual leave types and rest days.
+        """
+        for slip in self:
+            if slip.state != 'draft':
+                raise UserError(_('Only draft payslips can refresh worked days.'))
+            if not slip.date_from or not slip.date_to:
+                raise UserError(_('Select payroll dates first.'))
+            period=(slip.date_to-slip.date_from).days+1
+            if period<=0:
+                raise UserError(_('Invalid payroll dates.'))
+            if not 'worked_days_line_ids' in slip._fields:
+                raise UserError(_('Payroll module has no worked-days lines.'))
+            if not slip.worked_days_line_ids:
+                raise UserError(_('No worked-days lines found in om_hr_payroll. Compute native worked days first.'))
+            slip.dvz_day_line_ids.unlink()
+            used=Decimal('0')
+            for native in slip.worked_days_line_ids:
+                days=Decimal(str(native.number_of_days or 0))
+                if days<=0:
+                    continue
+                name=(native.name or '').lower(); code=(native.code or '').lower()
+                if any(k in name+' '+code for k in ('annual','vacation')):
+                    kind='annual'
+                elif any(k in name+' '+code for k in ('unpaid','absen','leave without')):
+                    kind='absent'
+                elif any(k in name+' '+code for k in ('rest','weekend','off day')):
+                    kind='rest'
+                else:
+                    kind='present'
+                used+=days
+                self.env['dvz.payslip.workday'].create({'payslip_id':slip.id,'kind':kind,'days':float(days),
+                       'remarks':'From native workdays: %s (%s). Review classification.'%(native.name,native.code)})
+            if used > Decimal(str(period)) + Decimal('0.01'):
+                raise UserError(_('Native worked-days exceed calendar period. Check overlapping worked days / leave entries.'))
+            difference=Decimal(str(period))-used
+            if difference>Decimal('0.01'):
+                self.env['dvz.payslip.workday'].create({'payslip_id':slip.id,'kind':'rest','days':float(difference),
+                    'remarks':'Unclassified days initially treated as unpaid rest. Verify absences and schedule.'})
+
+    def action_dvz_calculate(self):
+        for slip in self:
+            if slip.state != 'draft':
+                raise UserError(_('Calculate only draft payslips.'))
+            if not slip.date_from or not slip.date_to:
+                raise UserError(_('Select payslip dates first.'))
+            period=(slip.date_to-slip.date_from).days+1
+            lines=slip.dvz_day_line_ids
+            if not lines:
+                raise UserError(_('Refresh and review attendance lines before calculation.'))
+            days=sum(lines.mapped('days'))
+            if abs(days-period) > 0.02:
+                raise UserError(_('Attendance, annual leave and unpaid days must total %s calendar days (actual %s).')%(period,days))
+            payable=sum(l.days for l in lines if l.payable)
+            if payable > period:
+                raise UserError(_('Payable days exceed period days.'))
+            # Salary from native payslip contract where possible; fallback to employee configuration.
+            version = slip.version_id if 'version_id' in slip._fields else False
+            if not version and 'contract_id' in slip._fields:
+                version = slip.contract_id
+            wage = dvz_employee_version_wage(slip.employee_id, slip.date_to, version=version)
+            if wage<=0:
+                raise UserError(_('Set the wage on the employee Employment Version/Contract in the standard Payroll tab.'))
+            # Preserve the native contract wage; only opted-in components are prorated.
+            basic=money(Decimal(str(wage)))
+            taxable=basic; gross=basic; allowances=Decimal('0'); deductions=Decimal('0')
+            for row in lines:
+                if row.days<0:
+                    raise UserError(_('Worked days cannot be negative.'))
+            for line in slip.dvz_monthly_component_ids:
+                c=line.component_id
+                amount=money(line.amount)
+                if c.calculation=='percent_basic':
+                    amount=money(basic*amount/100)
+                if c.proration and c.calculation=='fixed':
+                    amount=money(amount*Decimal(str(payable))/Decimal(str(period)))
+                if c.kind=='allowance':
+                    gross+=amount; allowances+=amount
+                    if c.tax_effect=='taxable': taxable+=amount
+                else:
+                    deductions+=amount
+                    if c.tax_effect=='pretax': taxable-=amount
+                line.calculated_amount=float(amount)
+            taxable=max(Decimal('0'),money(taxable))
+            year=self.env['dvz.fbr.tax.year'].search([
+                ('state','=','approved'),('date_from','<=',slip.date_to),('date_to','>=',slip.date_to)],limit=1)
+            if not year:
+                raise UserError(_('No approved FBR tax year covers the payslip end date. Approve official slabs first.'))
+            if slip.dvz_remaining_periods < 1:
+                raise UserError(_('Remaining payroll periods must be at least one.'))
+            if slip.dvz_opening_exempt_salary>slip.dvz_opening_paid_salary:
+                raise UserError(_('Opening exempt salary cannot exceed opening paid salary.'))
+            annual=money(max(0,slip.dvz_opening_paid_salary-slip.dvz_opening_exempt_salary)+
+                max(0,slip.dvz_ytd_taxable_prior)+float(taxable)*slip.dvz_remaining_periods)
+            tax=progressive_tax(annual, year._get_brackets())
+            withheld=monthly_withholding(tax, money(slip.dvz_opening_tax_withheld)+money(slip.dvz_ytd_withheld_prior),slip.dvz_remaining_periods)
+            net=money(gross-deductions-withheld)
+            slip.write({'dvz_tax_year_id':year.id,'dvz_payable_days':payable,'dvz_period_days':period,
+               'dvz_gross':float(gross),'dvz_allowances':float(allowances),
+               'dvz_deductions':float(deductions),'dvz_taxable':float(taxable),
+               'dvz_annual_tax':float(tax),'dvz_tax_amount':float(withheld),'dvz_net':float(net),
+               'dvz_review_note':'Preview uses native worked-day totals and approved FBR slabs. Verify payslip salary rules.'})
+
+    def action_dvz_configure_salary_structure(self):
+        """Manager opt-in: link generated DVZ rules to this payslip structure.
+
+        No unrelated salary rule is changed or removed.
+        """
+        if not self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager'):
+            raise UserError(_('Only Payroll Tax Managers can configure salary rules.'))
+        if 'hr.salary.rule' not in self.env or 'hr.payroll.structure' not in self.env:
+            raise UserError(_('om_hr_payroll salary rules are unavailable.'))
+        for slip in self:
+            structure = slip.struct_id
+            if not structure:
+                raise UserError(_('Select the payslip salary structure first.'))
+            rules = structure.rule_ids
+            net = rules.filtered(lambda r: r.code == 'NET')
+            gross = rules.filtered(lambda r: r.code == 'GROSS')
+            if not net or not gross:
+                raise UserError(_('This structure must include the standard GROSS and NET rules. Verify the payroll structure before enabling the extension.'))
+            if min(net.mapped('sequence')) <= 160 or min(gross.mapped('sequence')) <= 35:
+                raise UserError(_('Salary rule sequence incompatible: GROSS must follow 35 and NET must follow 160.'))
+            specs = [
+                ('DVZ_ALW','Monthly Allowances',30,'ALW','result = payslip.dict.dvz_allowances'),
+                ('DVZ_DED','Monthly Other Deductions',150,'DED','result = -payslip.dict.dvz_deductions'),
+                ('DVZ_FBR','Pakistan FBR Income Tax',160,'DED','result = -payslip.dict.dvz_tax_amount'),
+            ]
+            for code, name, seq, cat, expression in specs:
+                matches = rules.filtered(lambda r: r.code == code)
+                if matches:
+                    continue
+                if self.env['hr.salary.rule'].search_count([('code','=',code),('id','in',rules.ids)]):
+                    continue
+                category=self.env['hr.salary.rule.category'].search([('code','=',cat)],limit=1)
+                if not category:
+                    raise UserError(_('Missing salary rule category: %s')%cat)
+                rule=self.env['hr.salary.rule'].create({
+                    'name':name,'code':code,'sequence':seq,'category_id':category.id,
+                    'condition_select':'none','amount_select':'code',
+                    'amount_python_compute':expression,
+                })
+                structure.write({'rule_ids':[(4,rule.id)]})
+
+    @api.onchange('employee_id', 'date_from', 'date_to')
+    def _dvz_onchange_pay_period(self):
+        """Preview actual Worked Days on employee/period change, no DB writes.
+
+        Native om_hr_payroll onchange may add default rows; these are replaced.
+        Monthly input values entered by HR are not silently overwritten.
+        """
+        for slip in self:
+            slip.dvz_days_synced = False
+            if not slip.employee_id or not slip.date_from or not slip.date_to:
+                continue
+            try:
+                counts = slip._dvz_attendance_snapshot()
+                if counts is not None:
+                    # Odoo 19 requires an employment version on native work rows.
+                    # Do not replace rows while the selection is incomplete.
+                    if 'version_id' in slip._fields and not slip.version_id:
+                        continue
+                    vals = slip._dvz_worked_vals(counts)
+                    slip.worked_days_line_ids = [(5, 0, 0)] + [(0, 0, item) for item in vals]
+                    slip.dvz_attendance_days = counts['PRESENT']
+                    slip.dvz_annual_days = counts['ANNUAL']
+                    slip.dvz_rest_days = counts['REST']
+                    slip.dvz_absent_days = counts['ABSENT']
+                    # Only the server-side Compute Sheet action makes this verified.
+            except UserError as exc:
+                slip.worked_days_line_ids = [(5, 0, 0)]
+                return {'warning': {'title': _('Attendance needs review'), 'message': str(exc)}}
+            # Present only entered amounts, not zero placeholders.
+            # Changes here are in-memory on the draft form only.
+            positive = slip.input_line_ids.filtered(lambda l: l.amount != 0)
+            if len(positive) != len(slip.input_line_ids):
+                slip.input_line_ids = positive
+
+    def compute_sheet(self):
+        """One-click flow: sync evidence, load nonzero defaults, calculate tax,
+        then run the unchanged om_hr_payroll Compute Sheet engine.
+        """
+        for slip in self:
+            if slip.state != 'draft':
+                continue
+            slip.action_dvz_sync_attendance()
+            slip.action_dvz_fill_components()
+            slip._dvz_remove_zero_input_placeholders()
+            if slip.struct_id and any(rule.code == 'DVZ_FBR' for rule in slip.struct_id.rule_ids):
+                slip.action_dvz_calculate()
+        result = super().compute_sheet()
+        # BASIC is owned by om_hr_payroll; no DVZ attendance guard on BASIC.
+        return result
+
+    def dvz_salary_rule_allowances(self):
+        self.ensure_one()
+        return self.dvz_allowances
+
+    def dvz_salary_rule_deductions(self):
+        self.ensure_one()
+        return self.dvz_deductions
+
+    def dvz_salary_rule_tax(self):
+        self.ensure_one()
+        return self.dvz_tax_amount

@@ -1,0 +1,20 @@
+<odoo>
+  <record id="rule_dvz_plus_event_company" model="ir.rule">
+    <field name="name">DVZ Audit Events: allowed companies</field>
+    <field name="model_id" ref="model_dvz_plus_event"/>
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    <field name="groups" eval="[(4, ref('stock.group_stock_user'))]"/>
+  </record>
+  <record id="rule_dvz_plus_snapshot_company" model="ir.rule">
+    <field name="name">DVZ Audit Snapshots: allowed companies</field>
+    <field name="model_id" ref="model_dvz_plus_snapshot"/>
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    <field name="groups" eval="[(4, ref('stock.group_stock_manager'))]"/>
+  </record>
+  <record id="rule_dvz_plus_approval_company" model="ir.rule">
+    <field name="name">DVZ Release Approval: allowed companies</field>
+    <field name="model_id" ref="model_dvz_plus_approval"/>
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    <field name="groups" eval="[(4, ref('stock.group_stock_manager'))]"/>
+  </record>
+</odoo>

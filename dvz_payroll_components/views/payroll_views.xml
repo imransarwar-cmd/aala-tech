@@ -1,0 +1,213 @@
+<odoo>
+    <record id="view_dvz_payroll_component_list" model="ir.ui.view">
+        <field name="name">dvz.payroll.component.list</field><field name="model">dvz.payroll.component</field>
+        <field name="arch" type="xml"><list string="Allowance and Deduction Types">
+            <field name="sequence" widget="handle"/><field name="code"/><field name="name"/><field name="kind"/>
+            <field name="tax_effect"/><field name="calculation"/><field name="default_amount" optional="show"/>
+            <field name="proration" optional="hide"/><field name="active" optional="hide"/>
+        </list></field>
+    </record>
+    <record id="view_dvz_payroll_component_form" model="ir.ui.view">
+        <field name="name">dvz.payroll.component.form</field><field name="model">dvz.payroll.component</field>
+        <field name="arch" type="xml"><form string="Payroll Component"><sheet><group>
+            <group><field name="name"/><field name="code"/><field name="kind"/><field name="tax_effect"/></group>
+            <group><field name="calculation"/><field name="default_amount"/><field name="proration"/><field name="sequence"/><field name="active"/></group>
+        </group><field name="description"/></sheet></form></field>
+    </record>
+    <record id="view_dvz_assignment_list" model="ir.ui.view">
+        <field name="name">dvz.employee.component.list</field><field name="model">dvz.employee.component</field>
+        <field name="arch" type="xml"><list string="Employee Salary Components">
+            <field name="employee_id"/><field name="component_id"/><field name="amount"/><field name="calculation"/>
+            <field name="recurrence"/><field name="date_from"/><field name="date_to" optional="hide"/>
+            <field name="note" optional="hide"/><field name="active" optional="hide"/>
+        </list></field>
+    </record>
+    <record id="view_dvz_assignment_form" model="ir.ui.view">
+        <field name="name">dvz.employee.component.form</field><field name="model">dvz.employee.component</field>
+        <field name="arch" type="xml"><form string="Employee Component"><sheet><group>
+            <group><field name="employee_id"/><field name="component_id"/><field name="amount"/><field name="calculation" readonly="1"/></group>
+            <group><field name="recurrence"/><field name="date_from"/><field name="date_to"/><field name="active"/></group>
+        </group><field name="note"/></sheet></form></field>
+    </record>
+    <record id="view_dvz_tax_year_list" model="ir.ui.view">
+        <field name="name">dvz.fbr.tax.year.list</field><field name="model">dvz.fbr.tax.year</field>
+        <field name="arch" type="xml"><list string="FBR Tax Years">
+            <field name="name"/><field name="date_from"/><field name="date_to"/><field name="state"/>
+            <field name="approved_by" optional="hide"/><field name="approved_on" optional="hide"/>
+        </list></field>
+    </record>
+    <record id="view_dvz_tax_year_form" model="ir.ui.view">
+        <field name="name">dvz.fbr.tax.year.form</field><field name="model">dvz.fbr.tax.year</field>
+        <field name="arch" type="xml"><form string="Pakistan FBR Tax Year"><header>
+            <button name="action_approve" string="Approve Tax Year" type="object" class="btn-primary" invisible="state != 'draft'" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+            <button name="action_draft" string="Reopen Draft" type="object" invisible="state != 'approved'" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+            <field name="state" widget="statusbar" statusbar_visible="draft,approved,superseded"/>
+        </header><sheet><group><group><field name="name" readonly="state != 'draft'"/>
+            <field name="date_from" readonly="state != 'draft'"/><field name="date_to" readonly="state != 'draft'"/>
+            <field name="source_url" readonly="state != 'draft'"/></group>
+            <group><field name="source_document" filename="source_filename" readonly="state != 'draft'"/>
+            <field name="source_filename" invisible="1"/><field name="approved_by"/><field name="approved_on"/></group>
+        </group><notebook><page string="Annual Tax Slabs">
+        <field name="slab_ids" readonly="state != 'draft'"><list editable="bottom">
+            <field name="lower"/><field name="upper"/><field name="open_ended"/>
+            <field name="fixed_tax"/><field name="rate"/>
+        </list></field></page><page string="Notes"><field name="note"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="view_dvz_run_list" model="ir.ui.view">
+        <field name="name">dvz.payroll.run.list</field><field name="model">dvz.payroll.run</field>
+        <field name="arch" type="xml"><list string="Payroll Tax Previews" decoration-success="state == 'approved'" decoration-warning="state == 'calculated'">
+            <field name="name"/><field name="employee_id"/><field name="date_from"/><field name="date_to"/>
+            <field name="payment_date" optional="hide"/><field name="gross_current" sum="Gross"/>
+            <field name="tax_withheld" sum="Tax"/><field name="net_payable" sum="Net"/>
+            <field name="state"/>
+        </list></field>
+    </record>
+    <record id="view_dvz_run_form" model="ir.ui.view">
+        <field name="name">dvz.payroll.run.form</field><field name="model">dvz.payroll.run</field>
+        <field name="arch" type="xml"><form string="Payroll and FBR Tax Preview"><header>
+            <button name="action_calculate" string="Calculate Tax and Net Pay" type="object" class="btn-primary" invisible="state == 'approved'"/>
+            <button name="action_approve" string="Approve Snapshot" type="object" invisible="state != 'calculated'" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+            <field name="state" widget="statusbar" statusbar_visible="draft,calculated,approved"/>
+        </header><sheet><group><field name="name"/><field name="employee_id" readonly="state == 'approved'"/>
+            <group><field name="date_from" readonly="state == 'approved'"/>
+                <field name="date_to" readonly="state == 'approved'"/>
+                <field name="payment_date" readonly="state == 'approved'"/>
+                <field name="tax_year_id"/></group>
+            <group><field name="base_salary" readonly="state == 'approved'"/>
+                <field name="payable_days" readonly="state == 'approved'"/>
+                <field name="period_days" readonly="state == 'approved'"/></group>
+        </group>
+        <notebook><page string="Manual Salary Sheet Entries">
+ <group string="Manual allowances / deductions (PKR)">
+  <group><field name="manual_appraisal" readonly="state == 'approved'"/>
+   <field name="manual_pf" readonly="state == 'approved'"/>
+   <field name="manual_arrears" readonly="state == 'approved'"/>
+   <field name="manual_leave_encashment" readonly="state == 'approved'"/></group>
+  <group><field name="manual_fuel" readonly="state == 'approved'"/>
+   <field name="manual_cash" readonly="state == 'approved'"/>
+   <field name="manual_advance" readonly="state == 'approved'"/>
+   <field name="manual_incentive" readonly="state == 'approved'"/></group>
+ </group>
+ <group string="Bank Transfer / SAR (Not Extra Taxable Income)">
+  <field name="bank_transfer_salary" readonly="state == 'approved'"/>
+  <field name="conversion_rate" readonly="state == 'approved'"/>
+  <field name="payable_sar" readonly="1"/>
+ </group>
+ <separator string="Additional Manually Entered Components"/>
+ <field name="manual_line_ids" readonly="state == 'approved'">
+  <list editable="bottom"><field name="component_id"/><field name="amount"/>
+   <field name="tax_effect" readonly="1" optional="show"/><field name="note" optional="hide"/></list>
+ </field>
+</page><page string="Allowances and Deductions">
+            <field name="line_ids"><list>
+                <field name="name"/><field name="kind"/><field name="tax_effect"/><field name="amount" sum="Total"/>
+            </list></field>
+        </page><page string="Pakistan FBR Tax Calculation"><group string="Opening Balances (Current FBR Tax Year)">
+ <field name="opening_paid_salary" readonly="state == 'approved'"/>
+ <field name="opening_exempt_salary" readonly="state == 'approved'"/>
+ <field name="opening_taxable_amount" readonly="1"/>
+ <field name="opening_tax_liability" readonly="state == 'approved'"/>
+ <field name="opening_tax_withheld" readonly="state == 'approved'"/>
+</group><group>
+            <group><field name="ytd_taxable_prior" readonly="state == 'approved'"/>
+                <field name="ytd_tax_paid_prior" readonly="state == 'approved'"/>
+                <field name="projected_monthly_taxable" readonly="state == 'approved'"/>
+                <field name="remaining_periods" readonly="state == 'approved'"/>
+                <field name="manual_tax_adjustment" readonly="state == 'approved'"/></group>
+            <group><field name="taxable_current"/><field name="projected_annual_taxable"/>
+                <field name="annual_tax"/><field name="tax_withheld"/></group>
+        </group></page><page string="Summary"><group>
+            <field name="gross_current"/><field name="deductions_current"/>
+            <field name="tax_withheld"/><field name="net_payable"/>
+            <field name="approver_id"/><field name="approved_on"/>
+        </group><field name="notes"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="view_dvz_payroll_run_search" model="ir.ui.view">
+        <field name="name">dvz.payroll.run.search</field><field name="model">dvz.payroll.run</field>
+        <field name="arch" type="xml"><search string="Payroll Search">
+            <field name="employee_id"/><field name="date_from"/><field name="date_to"/>
+            <filter name="filter_approved" string="Approved" domain="[('state','=','approved')]"/>
+            <filter name="filter_calculated" string="Calculated" domain="[('state','=','calculated')]"/>
+            <group><filter name="group_employee" string="Employee" context="{'group_by':'employee_id'}"/>
+                <filter name="group_month" string="Payroll Month" context="{'group_by':'date_to:month'}"/>
+                <filter name="group_state" string="Status" context="{'group_by':'state'}"/></group>
+        </search></field>
+    </record>
+    <record id="view_dvz_employee_salary_list" model="ir.ui.view">
+        <field name="name">dvz.hr.employee.salary.list</field><field name="model">hr.employee</field>
+        <field name="arch" type="xml"><list string="Employee Basic Salaries" create="0" delete="0">
+            <field name="name"/>
+            <field name="department_id" optional="show"/><field name="job_id" optional="hide"/>
+        </list></field>
+    </record>
+    <!-- Extend the STANDARD Employee form, never replace it with a reduced form. -->
+    <record id="view_dvz_employee_salary_form" model="ir.ui.view">
+        <field name="name">dvz.hr.employee.salary.inherit</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page name="dvz_employee_salary_components" string="Salary Components" groups="dvz_payroll_components.group_dvz_payroll_user">
+                    <field name="dvz_component_ids">
+                        <list editable="bottom">
+                            <field name="component_id"/>
+                            <field name="amount"/>
+                            <field name="recurrence"/>
+                            <field name="date_from"/>
+                            <field name="date_to" optional="hide"/>
+                            <field name="active" optional="hide"/>
+                        </list>
+                    </field>
+                    <separator string="Opening FBR Balances — Enter Once Per Tax Year" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+                    <field name="dvz_fbr_opening_ids" groups="dvz_payroll_components.group_dvz_payroll_tax_manager" context="{'default_employee_id': id}">
+                        <list editable="bottom">
+                            <field name="tax_year_id"/>
+                            <field name="opening_paid_salary"/>
+                            <field name="opening_exempt_salary" optional="hide"/>
+                            <field name="opening_tax_liability" optional="show"/>
+                            <field name="opening_tax_withheld"/>
+                            <field name="note" optional="hide"/>
+                            <field name="active" optional="hide"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="action_dvz_employee_salaries" model="ir.actions.act_window">
+        <field name="name">Employee Salary Setup</field><field name="res_model">hr.employee</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_dvz_employee_salaries_list" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_dvz_employee_salary_list"/>
+        <field name="act_window_id" ref="action_dvz_employee_salaries"/>
+    </record>
+    <record id="action_dvz_employee_salaries_form" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="hr.view_employee_form"/>
+        <field name="act_window_id" ref="action_dvz_employee_salaries"/>
+    </record>
+    <record id="action_dvz_components" model="ir.actions.act_window"><field name="name">Allowance &amp; Deduction Types</field>
+        <field name="res_model">dvz.payroll.component</field><field name="view_mode">list,form</field></record>
+    <record id="action_dvz_assignments" model="ir.actions.act_window"><field name="name">Employee Components</field>
+        <field name="res_model">dvz.employee.component</field><field name="view_mode">list,form</field></record>
+    <record id="action_dvz_years" model="ir.actions.act_window"><field name="name">Pakistan FBR Tax Years</field>
+        <field name="res_model">dvz.fbr.tax.year</field><field name="view_mode">list,form</field></record>
+    <record id="action_dvz_runs" model="ir.actions.act_window"><field name="name">Payroll Tax Previews</field>
+        <field name="res_model">dvz.payroll.run</field><field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_dvz_payroll_run_search"/></record>
+    <menuitem id="menu_dvz_payroll_root" name="Payroll" sequence="45" groups="dvz_payroll_components.group_dvz_payroll_user" web_icon="dvz_payroll_components,static/description/icon.png"/>
+    <menuitem id="menu_dvz_runs" name="Payroll Tax Previews" parent="menu_dvz_payroll_root" action="action_dvz_runs" sequence="10"/>
+    <!-- Keep the original XML ID but deactivate the obsolete standalone employee menu on upgrades. -->
+    <record id="menu_dvz_employee_salary" model="ir.ui.menu"><field name="active" eval="False"/></record>
+    <menuitem id="menu_dvz_assignments" name="Employee Components" parent="menu_dvz_payroll_root" action="action_dvz_assignments" sequence="20"/>
+    <menuitem id="menu_dvz_components" name="Allowance &amp; Deduction Types" parent="menu_dvz_payroll_root" action="action_dvz_components" sequence="30" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+    <menuitem id="menu_dvz_tax_years" name="Pakistan FBR Tax Years" parent="menu_dvz_payroll_root" action="action_dvz_years" sequence="40" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+    <!-- Hide old standalone app on upgrade; retain saved preview records and XML IDs. -->
+    <record id="menu_dvz_payroll_root" model="ir.ui.menu"><field name="active" eval="False"/></record>
+</odoo>

@@ -1,0 +1,49 @@
+<odoo>
+  <record id="view_dvz_plus_event_list" model="ir.ui.view">
+    <field name="name">dvz.plus.event.list</field>
+    <field name="model">dvz.plus.event</field>
+    <field name="arch" type="xml">
+      <list string="Allocation Audit History" create="false" edit="false" delete="false">
+        <field name="observed_at"/>
+        <field name="move_id"/>
+        <field name="project_id" optional="show"/>
+        <field name="customer_id" optional="show"/>
+        <field name="product_id" optional="show"/>
+        <field name="source_type" optional="show"/>
+        <field name="event_type" widget="badge"/>
+        <field name="reserved_before" optional="hide"/>
+        <field name="reserved_after" optional="show"/>
+        <field name="delivered_before" optional="hide"/>
+        <field name="delivered_after" optional="show"/>
+        <field name="demand_qty" optional="hide"/>
+        <field name="status_after" optional="show"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_dvz_plus_event_search" model="ir.ui.view">
+    <field name="name">dvz.plus.event.search</field>
+    <field name="model">dvz.plus.event</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="move_id"/><field name="project_id"/><field name="customer_id"/><field name="product_id"/>
+        <filter name="changes" string="Changes" domain="[('event_type','=','change')]"/>
+        <group>
+          <filter name="project" string="Project" context="{'group_by':'project_id'}"/>
+          <filter name="customer" string="Customer" context="{'group_by':'customer_id'}"/>
+          <filter name="product" string="Product" context="{'group_by':'product_id'}"/>
+          <filter name="source" string="Manual / Automatic" context="{'group_by':'source_type'}"/>
+          <filter name="date" string="Observed Day" context="{'group_by':'observed_at:day'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="action_dvz_plus_event" model="ir.actions.act_window">
+    <field name="name">Allocation Audit History</field>
+    <field name="res_model">dvz.plus.event</field>
+    <field name="view_mode">list</field>
+    <field name="search_view_id" ref="view_dvz_plus_event_search"/>
+  </record>
+  <menuitem id="menu_dvz_plus_event" name="Allocation Audit History"
+            parent="dvz_stock_reserve.menu_dvz_reservation_root"
+            action="action_dvz_plus_event" sequence="35" groups="stock.group_stock_user"/>
+</odoo>

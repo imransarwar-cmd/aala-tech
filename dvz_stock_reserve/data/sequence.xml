@@ -1,0 +1,23 @@
+<odoo>
+    <record id="seq_dvz_stock_reservation" model="ir.sequence">
+        <field name="name">Aala Manual Stock Reservation</field>
+        <field name="code">dvz.reserve</field>
+        <field name="prefix">ASR/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_dvz_stock_release" model="ir.sequence">
+        <field name="name">Aala Reservation Release</field>
+        <field name="code">dvz.reserve.release</field>
+        <field name="prefix">ASR-REL/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_dvz_stock_partial_release" model="ir.sequence">
+        <field name="name">Aala Partial Release</field>
+        <field name="code">dvz.reserve.partial.release</field>
+        <field name="prefix">ASR-PR/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

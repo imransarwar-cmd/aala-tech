@@ -1,0 +1,4 @@
+Install as an independent Odoo 19 addon. Test on a cloned database first.
+Inventory > Configuration > Product Classification. Inventory managers maintain masters.
+Product template form/list/search include classification. Variants expose stored related fields.
+Migration script is optional; run via Odoo shell after installing, with CSV directory readable and writable by the shell OS user. Default is dry run. Set DVZ_APPLY=1 only after reviewing migration_preview.csv. Matching requires unique internal reference and matching English name, and verifies live variant ID/reference. Generic All categories are excluded. Other categories are treated as candidate brand names; review source CSV before applying. No existing classification is overwritten. Case-only duplicates are reused; semantic aliases are not automatically merged. No product creation. Existing sales/CRM masters are not used. No runtime Odoo test has been performed.

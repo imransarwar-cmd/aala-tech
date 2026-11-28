@@ -1,0 +1,152 @@
+<odoo>
+  <record id="view_aala_reservation_list" model="ir.ui.view">
+    <field name="name">aala.stock.reservation.list</field>
+    <field name="model">aala.stock.reservation</field>
+    <field name="arch" type="xml">
+      <list string="Project &amp; Customer Reservations" decoration-muted="state == 'cancel'">
+        <field name="name"/>
+        <field name="project_id" optional="show"/>
+        <field name="partner_id" optional="show"/>
+        <field name="warehouse_id"/>
+        <field name="sale_reference" optional="hide"/>
+        <field name="requested_qty" sum="Requested"/>
+        <field name="reserved_qty" sum="Reserved"/>
+        <field name="state" widget="badge"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_aala_reservation_form" model="ir.ui.view">
+    <field name="name">aala.stock.reservation.form</field>
+    <field name="model">aala.stock.reservation</field>
+    <field name="arch" type="xml">
+      <form string="Stock Reservation" delete="false">
+        <header>
+          <button name="action_reserve" type="object" string="Confirm &amp; Reserve" class="btn-primary" invisible="state != 'draft'"/>
+          <button name="action_retry" type="object" string="Retry Available Stock" invisible="state != 'reserved'"/>
+          <button name="action_release" type="object" string="Release Reservation" confirm="This releases the reserved stock and cancels the reservation moves. Continue?" invisible="state != 'reserved'"/>
+          <field name="state" widget="statusbar" statusbar_visible="draft,reserved,cancel"/>
+        </header>
+        <sheet>
+          <div class="oe_button_box" name="button_box">
+            <button name="action_view_moves" type="object" class="oe_stat_button" icon="fa-exchange" invisible="state == 'draft'">
+              <div class="o_stat_info"><span class="o_stat_text">Stock Moves</span></div>
+            </button>
+          </div>
+          <h1><field name="name" readonly="1"/></h1>
+          <group>
+            <group>
+              <field name="partner_id" readonly="state != 'draft'"/>
+              <field name="project_id" readonly="state != 'draft'"/>
+              <field name="warehouse_id" readonly="state != 'draft'"/>
+            </group>
+            <group>
+              <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
+              <field name="sale_reference"/>
+              <field name="requested_qty" readonly="1"/>
+              <field name="reserved_qty" readonly="1"/>
+            </group>
+          </group>
+          <notebook>
+            <page name="products" string="Products">
+              <field name="line_ids" readonly="state != 'draft'">
+                <list editable="bottom" create="true" delete="true">
+                  <field name="product_id"/>
+                  <field name="quantity"/>
+                  <field name="uom_id" readonly="1"/>
+                  <field name="reserved_qty" readonly="1"/>
+                  <field name="remaining_qty" readonly="1"/>
+                </list>
+              </field>
+            </page>
+            <page name="notes" string="Notes">
+              <field name="note" placeholder="Optional notes..."/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="view_aala_reservation_search" model="ir.ui.view">
+    <field name="name">aala.stock.reservation.search</field>
+    <field name="model">aala.stock.reservation</field>
+    <field name="arch" type="xml">
+      <search string="Reservations">
+        <field name="name"/>
+        <field name="project_id"/>
+        <field name="partner_id"/>
+        <field name="warehouse_id"/>
+        <filter name="active" string="Active" domain="[('state','=','reserved')]"/>
+        <filter name="draft" string="Draft" domain="[('state','=','draft')]"/>
+        <filter name="released" string="Released" domain="[('state','=','cancel')]"/>
+        <group expand="0" string="Group By">
+          <filter name="by_project" string="Project" context="{'group_by':'project_id'}"/>
+          <filter name="by_customer" string="Customer" context="{'group_by':'partner_id'}"/>
+          <filter name="by_wh" string="Warehouse" context="{'group_by':'warehouse_id'}"/>
+          <filter name="by_state" string="Status" context="{'group_by':'state'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="action_aala_reservations" model="ir.actions.act_window">
+    <field name="name">Manual Reservations</field>
+    <field name="res_model">aala.stock.reservation</field>
+    <field name="view_mode">list,form</field>
+    <field name="search_view_id" ref="view_aala_reservation_search"/>
+  </record>
+
+  <record id="view_aala_reserved_moves_list" model="ir.ui.view">
+    <field name="name">aala.stock.move.reserved.list</field>
+    <field name="model">stock.move</field>
+    <field name="arch" type="xml">
+      <list string="Reserved Stock by Project / Customer" create="false" edit="false" delete="false">
+        <field name="date" optional="hide"/>
+        <field name="reference" string="Reference"/>
+        <field name="product_id"/>
+        <field name="product_uom_qty" sum="Demand"/>
+        <field name="quantity" string="Reserved Quantity" sum="Reserved"/>
+        <field name="uom_id"/>
+        <field name="aala_project_id" optional="show"/>
+        <field name="aala_report_customer_id" string="Customer" optional="show"/>
+        <field name="aala_reservation_id" optional="show"/>
+        <field name="picking_id" optional="show"/>
+        <field name="location_id" optional="show"/>
+        <field name="state" widget="badge"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_aala_reserved_moves_search" model="ir.ui.view">
+    <field name="name">aala.stock.move.reserved.search</field>
+    <field name="model">stock.move</field>
+    <field name="arch" type="xml">
+      <search string="Reserved Stock">
+        <field name="product_id"/>
+        <field name="aala_project_id"/>
+        <field name="aala_report_customer_id"/>
+        <field name="aala_reservation_id"/>
+        <field name="picking_id"/>
+        <filter name="fully_reserved" string="Fully Reserved" domain="[('state','=','assigned')]"/>
+        <filter name="partially_reserved" string="Partially Reserved" domain="[('state','=','partially_available')]"/>
+        <filter name="manual" string="Manual Reservations" domain="[('aala_reservation_id','!=',False)]"/>
+        <group expand="0" string="Group By">
+          <filter name="by_project" string="Project" context="{'group_by':'aala_project_id'}"/>
+          <filter name="by_customer" string="Customer" context="{'group_by':'aala_report_customer_id'}"/>
+          <filter name="by_product" string="Product" context="{'group_by':'product_id'}"/>
+          <filter name="by_location" string="Stock Location" context="{'group_by':'location_id'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="action_aala_reserved_moves" model="ir.actions.act_window">
+    <field name="name">Reserved Stock Register</field>
+    <field name="res_model">stock.move</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="view_aala_reserved_moves_list"/>
+    <field name="search_view_id" ref="view_aala_reserved_moves_search"/>
+    <field name="domain">[('state','in',['assigned','partially_available'])]</field>
+    <field name="context">{'create':False,'edit':False,'delete':False,'search_default_manual':0}</field>
+  </record>
+
+  <menuitem id="menu_aala_reservation_root" name="Aala Stock Reservations" sequence="70" groups="stock.group_stock_user"/>
+  <menuitem id="menu_aala_reservation_manual" name="Manual Reservations" parent="menu_aala_reservation_root" action="action_aala_reservations" sequence="10"/>
+  <menuitem id="menu_aala_reservation_register" name="Reserved Stock Register" parent="menu_aala_reservation_root" action="action_aala_reserved_moves" sequence="20"/>
+</odoo>

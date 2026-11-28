@@ -1,0 +1,8 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dvz_reservation_user,dvz.reserve user,model_dvz_reserve,stock.group_stock_user,1,1,1,1
+access_dvz_reservation_line_user,dvz.reserve.line user,model_dvz_reserve_line,stock.group_stock_user,1,1,1,1
+access_dvz_move_assign_manager,dvz move assign manager,model_dvz_reserve_move_assign,stock.group_stock_manager,1,1,1,1
+access_dvz_partial_wizard_manager,dvz partial release manager,model_dvz_reserve_partial_release,stock.group_stock_manager,1,1,1,1
+access_dvz_partial_wizard_line_manager,dvz partial release line manager,model_dvz_reserve_partial_release_line,stock.group_stock_manager,1,1,1,1
+access_dvz_release_log_user,dvz release audit user,model_dvz_reserve_release_log,stock.group_stock_user,1,0,0,0
+access_dvz_release_log_manager,dvz release audit manager,model_dvz_reserve_release_log,stock.group_stock_manager,1,1,1,0

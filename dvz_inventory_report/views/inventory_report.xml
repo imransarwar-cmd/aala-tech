@@ -1,0 +1,42 @@
+<odoo>
+ <record id="inventory_report_form" model="ir.ui.view">
+  <field name="name">dvz.inventory.report.wizard.form</field><field name="model">dvz.inventory.report.wizard</field>
+  <field name="arch" type="xml"><form string="Inventory Report">
+    <group>
+      <group string="Report Settings">
+        <field name="company_id" options="{'no_create': True, 'no_open': True}"/>
+        <field name="include_zero"/>
+        <field name="source_domain" invisible="1"/>
+        <field name="use_stock_filters" invisible="not source_domain"/>
+      </group>
+      <group string="Faulty Material">
+        <field name="faulty_location_ids" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+        <div colspan="2" class="text-muted">Choose dedicated faulty stock locations only. Do not select the main warehouse stock location unless all its contents are faulty.</div>
+      </group>
+    </group>
+    <separator string="Report Filters"/>
+    <div class="text-muted mb-2">Choose All or Selected independently for each filter. Selected filters are combined.</div>
+    <group>
+      <group string="Department &amp; System">
+        <field name="department_scope" widget="radio" options="{'horizontal': True}"/>
+        <field name="department_ids" widget="many2many_tags" invisible="department_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="system_scope" widget="radio" options="{'horizontal': True}"/>
+        <field name="system_ids" widget="many2many_tags" domain="[('division', 'in', department_ids)] if department_scope == 'selected' and department_ids else []" invisible="system_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
+      </group>
+      <group string="Brand &amp; Product">
+        <field name="brand_scope" widget="radio" options="{'horizontal': True}"/>
+        <field name="brand_ids" widget="many2many_tags" invisible="brand_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
+        <field name="product_scope" widget="radio" options="{'horizontal': True}"/>
+        <field name="product_ids" widget="many2many_tags" domain="[('is_storable', '=', True), ('company_id', 'in', [False, company_id])] + ([('department_id', 'in', department_ids)] if department_scope == 'selected' and department_ids else []) + ([('system_id', 'in', system_ids)] if system_scope == 'selected' and system_ids else []) + ([('brand_id', 'in', brand_ids)] if brand_scope == 'selected' and brand_ids else [])" invisible="product_scope != 'selected'" options="{'no_create': True, 'no_open': True}"/>
+      </group>
+    </group>
+    <group string="Download Report" invisible="not file_data">
+      <field name="file_data" string="Excel Report" filename="file_name" readonly="1"/>
+      <field name="file_name" invisible="1"/>
+    </group>
+    <footer><button name="action_export" type="object" string="Generate Excel" class="btn-primary"/><button string="Close" special="cancel" class="btn-secondary"/></footer>
+  </form></field>
+ </record>
+ <record id="inventory_report_action" model="ir.actions.act_window"><field name="name">Inventory Report</field><field name="res_model">dvz.inventory.report.wizard</field><field name="view_mode">form</field><field name="target">new</field></record>
+ <record id="inventory_report_menu" model="ir.ui.menu"><field name="name">Inventory Report (Excel)</field><field name="parent_id" ref="stock.menu_warehouse_report"/><field name="action" eval="'ir.actions.act_window,%d' % ref('inventory_report_action')"/><field name="active" eval="False"/></record>
+</odoo>

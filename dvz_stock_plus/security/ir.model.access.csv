@@ -1,0 +1,8 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dvz_plus_snapshot_manager,snapshot_manager,model_dvz_plus_snapshot,stock.group_stock_manager,1,1,1,0
+access_dvz_plus_event_user,event_user,model_dvz_plus_event,stock.group_stock_user,1,0,0,0
+access_dvz_plus_event_manager,event_manager,model_dvz_plus_event,stock.group_stock_manager,1,1,1,0
+access_dvz_plus_dashboard_user,dashboard_user,model_dvz_plus_dashboard,stock.group_stock_user,1,1,1,1
+access_dvz_plus_export_user,export_user,model_dvz_plus_export,stock.group_stock_user,1,1,1,1
+access_dvz_plus_approval_manager,approval_manager,model_dvz_plus_approval,stock.group_stock_manager,1,1,1,0
+access_dvz_plus_approval_line_manager,approval_line_manager,model_dvz_plus_approval_line,stock.group_stock_manager,1,1,1,0

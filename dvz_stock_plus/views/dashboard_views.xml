@@ -1,0 +1,37 @@
+<odoo>
+  <record id="view_dashboard_dvz_plus" model="ir.ui.view">
+    <field name="name">dvz.plus.dashboard.form</field>
+    <field name="model">dvz.plus.dashboard</field>
+    <field name="arch" type="xml">
+      <form string="Stock Allocation Overview" create="false" delete="false">
+        <header><button name="action_register" type="object" string="Open Unified Allocation Register" class="btn-primary"/></header>
+        <sheet>
+          <group><field name="company_id" readonly="1"/></group>
+          <group string="Current Stock Move Overview">
+            <group>
+              <field name="move_count" readonly="1"/>
+              <field name="manual_count" readonly="1"/>
+              <field name="standard_count" readonly="1"/>
+            </group>
+            <group>
+              <field name="demand_qty" readonly="1"/>
+              <field name="reserved_qty" readonly="1"/>
+              <field name="delivered_qty" readonly="1"/>
+              <field name="short_qty" readonly="1"/>
+            </group>
+          </group>
+          <div class="alert alert-info" role="alert">Quantity totals combine different products and units of measure. Use the grouped register for meaningful per-product quantities.</div>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="action_dashboard_dvz_plus" model="ir.actions.server">
+    <field name="name">Stock Allocation Overview</field>
+    <field name="model_id" ref="stock.model_stock_move"/>
+    <field name="state">code</field>
+    <field name="code">action = env['dvz.plus.dashboard'].action_open()</field>
+  </record>
+  <menuitem id="menu_dashboard_dvz_plus" name="Allocation Overview"
+            parent="dvz_stock_reserve.menu_dvz_reservation_root"
+            action="action_dashboard_dvz_plus" sequence="5" groups="stock.group_stock_user"/>
+</odoo>

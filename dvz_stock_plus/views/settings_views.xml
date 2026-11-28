@@ -1,0 +1,38 @@
+<odoo>
+  <record id="view_settings_dvz_plus" model="ir.ui.view">
+    <field name="name">res.config.settings.dvz.plus</field>
+    <field name="model">res.config.settings</field>
+    <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//form" position="inside">
+        <app string="DVZ Stock Plus" name="dvz_stock_plus" logo="/stock/static/description/icon.png" groups="stock.group_stock_manager">
+          <block title="Project Allocation &amp; Reservations">
+            <setting string="Automatic Project Mapping" help="Only links a project if there is an exact and unique Sales Order relationship; does not guess from customer name.">
+              <field name="dvz_plus_auto_project"/>
+            </setting>
+            <setting string="Live Stock Availability" help="Show warehouse on-hand, reserved and free quantities on the register.">
+              <field name="dvz_plus_availability"/>
+            </setting>
+            <setting string="Allocation Dashboard">
+              <field name="dvz_plus_dashboard"/>
+            </setting>
+            <setting string="Bulk Review &amp; Project Mapping">
+              <field name="dvz_plus_bulk"/>
+            </setting>
+          </block>
+          <block title="Reporting &amp; Controls">
+            <setting string="Stock Allocation Audit" help="Periodic snapshots capture changes when checked; not a guaranteed instantaneous transaction journal.">
+              <field name="dvz_plus_audit"/>
+            </setting>
+            <setting string="Excel Export">
+              <field name="dvz_plus_excel"/>
+            </setting>
+            <setting string="Two-Person Approval for Partial Release" help="Creates an approval request instead of immediately releasing. Another Inventory Manager approves; quantities are rechecked before release.">
+              <field name="dvz_plus_approval"/>
+            </setting>
+          </block>
+        </app>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -1,0 +1,52 @@
+<odoo>
+  <record id="stock_report_classification_list" model="ir.ui.view">
+    <field name="name">product.product.stock.classification.list</field>
+    <field name="model">product.product</field>
+    <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+    <field name="arch" type="xml">
+      <xpath expr="//list/header" position="inside">
+        <button name="%(inventory_report_action)d" type="action" string="Export Inventory Excel" class="btn-primary" display="always" groups="stock.group_stock_manager"/>
+      </xpath>
+      <xpath expr="//list/field[@name='display_name']" position="before">
+        <field name="department_id" optional="show" readonly="1"/>
+        <field name="system_id" optional="show" readonly="1"/>
+        <field name="brand_id" optional="show" readonly="1"/>
+        <field name="default_code" string="Product Code" optional="show" readonly="1"/>
+      </xpath>
+      <field name="qty_available" position="after">
+        <field name="inventory_reserved_qty" optional="show" readonly="1" sum="Total Reserved"/>
+      </field>
+    </field>
+  </record>
+  <record id="stock_report_classification_search" model="ir.ui.view">
+    <field name="name">product.product.stock.classification.search</field>
+    <field name="model">product.product</field>
+    <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
+    <field name="arch" type="xml">
+      <xpath expr="//search/field[1]" position="after">
+        <field name="department_id"/><field name="system_id"/><field name="brand_id"/>
+      </xpath>
+      <xpath expr="//search" position="inside">
+        <separator/><group><filter name="classification_department" string="Department" context="{'group_by':'department_id'}"/>
+        <filter name="classification_system" string="System" context="{'group_by':'system_id'}"/>
+        <filter name="classification_brand" string="Brand" context="{'group_by':'brand_id'}"/>
+        </group><separator/><filter name="classification_missing" string="Missing Classification" domain="['|','|',('department_id','=',False),('system_id','=',False),('brand_id','=',False)]"/>
+      </xpath>
+    </field>
+  </record>
+  <record id="stock_report_classification_form" model="ir.ui.view">
+    <field name="name">product.product.stock.classification.form</field>
+    <field name="model">product.product</field>
+    <field name="inherit_id" ref="product.product_normal_form_view"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='general_information']/group" position="inside">
+        <group string="Product Classification" name="inventory_classification">
+          <field name="department_id" options="{'no_create': True}"/>
+          <field name="system_id" options="{'no_create': True}"/>
+          <field name="brand_id"/>
+          <button name="action_inventory_classified_export" type="object" string="Export Inventory Excel" class="btn-secondary" groups="stock.group_stock_manager" invisible="not id or not is_storable"/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+</odoo>

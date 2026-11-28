@@ -1,0 +1,38 @@
+<odoo>
+  <record id="view_dvz_plus_move_list" model="ir.ui.view">
+    <field name="name">stock.move.dvz.plus.list</field>
+    <field name="model">stock.move</field>
+    <field name="inherit_id" ref="dvz_stock_reserve.view_dvz_reserved_moves_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='dvz_reservation_kind']" position="after">
+        <field name="dvz_plus_so_id" string="Sales Order" optional="hide"/>
+        <field name="dvz_plus_shortage_qty" string="Open Shortage" optional="hide"/>
+        <field name="dvz_plus_stock_on_hand" string="On Hand" optional="hide"/>
+        <field name="dvz_plus_stock_reserved" string="Warehouse Reserved" optional="hide"/>
+        <field name="dvz_plus_stock_free" string="Warehouse Free" optional="hide"/>
+      </xpath>
+    </field>
+  </record>
+  <record id="view_dvz_plus_move_search" model="ir.ui.view">
+    <field name="name">stock.move.dvz.plus.search</field>
+    <field name="model">stock.move</field>
+    <field name="inherit_id" ref="dvz_stock_reserve.view_dvz_reserved_moves_search"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='picking_id']" position="after">
+        <field name="dvz_plus_so_id" string="Sales Order"/>
+      </xpath>
+      <xpath expr="//filter[@name='group_status']" position="after">
+        <filter name="group_sales_order" string="Sales Order" context="{'group_by': 'dvz_plus_so_id'}"/>
+        <filter name="group_warehouse" string="Warehouse Source" context="{'group_by': 'location_id'}"/>
+      </xpath>
+    </field>
+  </record>
+  <record id="action_dvz_plus_bulk_review" model="ir.actions.server">
+    <field name="name">DVZ Review / Auto-link Project / Audit</field>
+    <field name="model_id" ref="stock.model_stock_move"/>
+    <field name="binding_model_id" ref="stock.model_stock_move"/>
+    <field name="binding_view_types">list</field>
+    <field name="state">code</field>
+    <field name="code">action = records.action_dvz_plus_bulk_review()</field>
+  </record>
+</odoo>

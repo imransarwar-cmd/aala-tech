@@ -1,0 +1,1 @@
+{'name':'DigitalVizta Product Classification','version':'19.0.1.0.0','author':'DigitalVizta','license':'LGPL-3','depends':['product','stock'],'data':['security/ir.model.access.csv','views/views.xml'],'installable':True}

@@ -1,0 +1,31 @@
+<odoo>
+  <record id="view_dvz_plus_export_form" model="ir.ui.view">
+    <field name="name">dvz.plus.export.form</field>
+    <field name="model">dvz.plus.export</field>
+    <field name="arch" type="xml">
+      <form string="Export Stock Allocation">
+        <group>
+          <group><field name="project_id"/><field name="customer_id"/><field name="product_id"/></group>
+          <group><field name="source"/><field name="status"/><field name="include_cancelled"/></group>
+        </group>
+        <group invisible="not file_data">
+          <field name="file_name" invisible="1"/>
+          <field name="file_data" filename="file_name" readonly="1"/>
+        </group>
+        <footer>
+          <button name="action_export" type="object" string="Generate Excel" class="btn-primary"/>
+          <button special="cancel" string="Close"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_dvz_plus_export" model="ir.actions.act_window">
+    <field name="name">Export Stock Allocation</field>
+    <field name="res_model">dvz.plus.export</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+  <menuitem id="menu_dvz_plus_export" name="Export Allocation (Excel)"
+            parent="dvz_stock_reserve.menu_dvz_reservation_root"
+            action="action_dvz_plus_export" sequence="50" groups="stock.group_stock_user"/>
+</odoo>

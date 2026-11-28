@@ -1,0 +1,22 @@
+{
+    'name': 'DVZ Stock Plus',
+    'summary': 'Configurable project allocation dashboards, availability, audit and export for DVZ Stock Reserve',
+    'version': '19.0.2.0.0',
+    'category': 'Inventory/Inventory',
+    'author': 'Aala Tech',
+    'license': 'LGPL-3',
+    'depends': ['dvz_stock_reserve', 'sale_stock'],
+    'data': [
+        'security/ir.model.access.csv',
+        'security/rules.xml',
+        'views/settings_views.xml',
+        'views/stock_move_views.xml',
+        'views/dashboard_views.xml',
+        'views/history_views.xml',
+        'views/approval_views.xml',
+        'views/export_views.xml',
+        'data/cron.xml',
+    ],
+    'application': False,
+    'installable': True,
+}

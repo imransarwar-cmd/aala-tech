@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dvz_department_read,Product department read,model_dvz_product_department,base.group_user,1,0,0,0
+access_dvz_department_manager,Product department manager,model_dvz_product_department,stock.group_stock_manager,1,1,1,0
+access_dvz_system_read,Product system read,model_dvz_product_system,base.group_user,1,0,0,0
+access_dvz_system_manager,Product system manager,model_dvz_product_system,stock.group_stock_manager,1,1,1,0
+access_dvz_brand_read,Product brand read,model_dvz_product_brand,base.group_user,1,0,0,0
+access_dvz_brand_manager,Product brand manager,model_dvz_product_brand,stock.group_stock_manager,1,1,1,0

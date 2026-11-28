@@ -1,0 +1,159 @@
+<odoo>
+  <record id="view_dvz_stock_reservation_list" model="ir.ui.view">
+    <field name="name">dvz.stock.reservation.list</field>
+    <field name="model">dvz.stock.reservation</field>
+    <field name="arch" type="xml">
+      <list string="Project &amp; Customer Reservations" decoration-success="state == 'reserved'" decoration-muted="state == 'released'">
+        <field name="name"/>
+        <field name="reservation_date"/>
+        <field name="warehouse_id"/>
+        <field name="project_id" optional="show"/>
+        <field name="partner_id" optional="show"/>
+        <field name="sale_order_id" optional="hide"/>
+        <field name="requested_by" optional="hide"/>
+        <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+        <field name="state" widget="badge"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_dvz_stock_reservation_form" model="ir.ui.view">
+    <field name="name">dvz.stock.reservation.form</field>
+    <field name="model">dvz.stock.reservation</field>
+    <field name="arch" type="xml">
+      <form string="Project / Customer Stock Reservation">
+        <header>
+          <button name="action_reserve" type="object" string="Reserve Stock" class="btn-primary" invisible="state != 'draft'"/>
+          <button name="action_retry_reserve" type="object" string="Check Availability Again" invisible="state != 'reserved'"/>
+          <button name="action_release" type="object" string="Release Reservation" confirm="Release all reserved quantities?" invisible="state != 'reserved'"/>
+          <field name="state" widget="statusbar" statusbar_visible="draft,reserved,released"/>
+        </header>
+        <sheet>
+          <div class="oe_button_box" name="button_box">
+            <button name="action_view_moves" type="object" class="oe_stat_button" icon="fa-exchange" invisible="state == 'draft'">
+              <field name="line_count" widget="statinfo" string="Stock Moves"/>
+            </button>
+          </div>
+          <h1><field name="name" readonly="1"/></h1>
+          <group>
+            <group>
+              <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
+              <field name="warehouse_id" readonly="state != 'draft'"/>
+              <field name="project_id" readonly="state != 'draft'"/>
+              <field name="partner_id" readonly="state != 'draft'"/>
+              <field name="sale_order_id" readonly="state != 'draft'"/>
+            </group>
+            <group>
+              <field name="reservation_date" readonly="state != 'draft'"/>
+              <field name="requested_by" readonly="1"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Products">
+              <field name="line_ids" readonly="state != 'draft'">
+                <list editable="bottom">
+                  <field name="product_id"/>
+                  <field name="product_uom_qty"/>
+                  <field name="uom_id"/>
+                  <field name="reserved_qty" readonly="1" optional="show"/>
+                  <field name="remaining_qty" readonly="1" optional="show"/>
+                  <field name="move_id" readonly="1" optional="hide"/>
+                </list>
+              </field>
+              <div class="text-muted">Reservations allocate available stock through Odoo stock moves. No stock transfer is validated. Quantity shortages remain unreserved until Check Availability Again.</div>
+            </page>
+            <page string="Notes"><field name="notes" placeholder="Purpose of the reservation..."/></page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_dvz_stock_reservation_search" model="ir.ui.view">
+    <field name="name">dvz.stock.reservation.search</field>
+    <field name="model">dvz.stock.reservation</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="project_id"/>
+        <field name="partner_id"/>
+        <field name="warehouse_id"/>
+        <field name="sale_order_id"/>
+        <filter name="active" string="Active" domain="[('state','=','reserved')]"/>
+        <filter name="draft" string="Draft" domain="[('state','=','draft')]"/>
+        <filter name="released" string="Released" domain="[('state','=','released')]"/>
+        <group expand="0" string="Group By">
+          <filter name="by_project" string="Project" context="{'group_by':'project_id'}"/>
+          <filter name="by_customer" string="Customer" context="{'group_by':'partner_id'}"/>
+          <filter name="by_warehouse" string="Warehouse" context="{'group_by':'warehouse_id'}"/>
+          <filter name="by_state" string="Status" context="{'group_by':'state'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+
+  <record id="action_dvz_reservations" model="ir.actions.act_window">
+    <field name="name">Manual Reservations</field>
+    <field name="res_model">dvz.stock.reservation</field>
+    <field name="view_mode">list,form</field>
+    <field name="search_view_id" ref="view_dvz_stock_reservation_search"/>
+  </record>
+
+  <record id="view_dvz_reservation_stock_move_list" model="ir.ui.view">
+    <field name="name">dvz.reservation.stock.move.list</field>
+    <field name="model">stock.move</field>
+    <field name="arch" type="xml">
+      <list string="Existing Stock Reservations" create="0" edit="0" delete="0">
+        <field name="product_id"/>
+        <field name="dvz_report_project_id" optional="show"/>
+        <field name="dvz_report_customer_id" optional="show"/>
+        <field name="picking_id" optional="show"/>
+        <field name="dvz_reservation_id" optional="show"/>
+        <field name="location_id" optional="show"/>
+        <field name="product_uom_qty"/>
+        <field name="dvz_reserved_qty"/>
+        <field name="uom_id"/>
+        <field name="state" widget="badge"/>
+        <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_dvz_reservation_stock_move_search" model="ir.ui.view">
+    <field name="name">dvz.reservation.stock.move.search</field>
+    <field name="model">stock.move</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="product_id"/>
+        <field name="dvz_report_project_id"/>
+        <field name="dvz_report_customer_id"/>
+        <field name="dvz_reservation_id"/>
+        <field name="picking_id"/>
+        <filter name="manual" string="Manual Reservations" domain="[('dvz_reservation_id','!=',False)]"/>
+        <filter name="sales" string="Sales Reservations" domain="[('sale_line_id','!=',False)]"/>
+        <filter name="fully_reserved" string="Fully Reserved" domain="[('state','=','assigned')]"/>
+        <filter name="partially_reserved" string="Partially Reserved" domain="[('state','=','partially_available')]"/>
+        <group expand="0" string="Group By">
+          <filter name="project" string="Project" context="{'group_by':'dvz_report_project_id'}"/>
+          <filter name="customer" string="Customer" context="{'group_by':'dvz_report_customer_id'}"/>
+          <filter name="product" string="Product" context="{'group_by':'product_id'}"/>
+          <filter name="location" string="Stock Location" context="{'group_by':'location_id'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+
+  <record id="action_dvz_reserved_moves" model="ir.actions.act_window">
+    <field name="name">Existing Stock Reservations</field>
+    <field name="res_model">stock.move</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="view_dvz_reservation_stock_move_list"/>
+    <field name="search_view_id" ref="view_dvz_reservation_stock_move_search"/>
+    <field name="domain">[('state','in',['assigned','partially_available'])]</field>
+    <field name="context">{'create': False}</field>
+  </record>
+
+  <menuitem id="menu_dvz_reservation_root" name="Stock Reservations" sequence="48" groups="stock.group_stock_user" web_icon="stock,static/description/icon.png"/>
+  <menuitem id="menu_dvz_reservation_requests" name="Manual Reservations" parent="menu_dvz_reservation_root" action="action_dvz_reservations" sequence="10"/>
+  <menuitem id="menu_dvz_existing_reservations" name="Existing Reserved Stock" parent="menu_dvz_reservation_root" action="action_dvz_reserved_moves" sequence="20"/>
+</odoo>
