@@ -271,3 +271,11 @@ Version 19.0.1.3.0: Sales Supply Report list shows exactly the same five visible
 columns as the Excel export: SO, Product Name, Order Qty, Delivered Qty,
 and Used from Stock. Additional record information is retained in the
 line form view for drill-down; the existing SO selection wizard is unchanged.
+
+Version 19.0.1.5.0 (supersedes earlier Excel layout descriptions):
+Two grouped sections matching KAYAN, dynamic completed transfer columns,
+negative return quantities and cached SUM formulas. Actual order quantity
+is editable and blank by default because it is independent of the SO.
+Actual stock used is prefilled only from the existing source calculation;
+unknown source is not inferred. Service/manual deliveries may differ from
+transfer totals and are flagged by a cell comment.

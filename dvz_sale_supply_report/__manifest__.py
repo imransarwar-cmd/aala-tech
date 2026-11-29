@@ -1,6 +1,6 @@
 {
     'name': 'Sales Stock & Purchase Report',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'summary': 'Sales product quantities, delivery, stock/purchase sourcing and Excel export',
     'category': 'Sales/Sales',
     'author': 'Aala Tech',

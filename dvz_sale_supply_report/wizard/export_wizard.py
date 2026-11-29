@@ -155,7 +155,21 @@ class SaleSupplyExport(models.TransientModel):
             # source-status field in the detailed form retains that warning.
             # 0 here means no confirmed stock-sourced delivery is recorded.
             stock_used = max(0.0, line.dvz_stock_used_qty or 0.0)
+            deliveries = {}
+            if line.qty_delivered_method == 'stock_move':
+                outgoing, incoming = line._get_outgoing_incoming_moves()
+                for moves, sign in ((outgoing, 1), (incoming, -1)):
+                    for move in moves.filtered(lambda m: m.state == 'done'):
+                        if sign < 0 and (not move.origin_returned_move_id
+                                and not move.location_id._is_outgoing()
+                                and line.product_uom_qty > 0 and not move.picking_id.return_id):
+                            continue
+                        ref = move.picking_id.name or ('Move %s' % move.id)
+                        deliveries[ref] = deliveries.get(ref, 0.0) + sign * line._dvz_move_qty(move, done=True)
             rows.append({
+                "deliveries": deliveries,
+                "actual_ordered": None,
+                "actual_stock_used": stock_used if stock_used or not line.dvz_unclassified_used_qty else None,
                 "order": line.order_id.name or "",
                 "product": line.product_id.display_name or "",
                 "ordered": line.product_uom_qty,
