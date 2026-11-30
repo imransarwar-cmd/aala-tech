@@ -1,1 +1,1 @@
-{'name':'October 2026 Payroll Data','version':'19.0.1.0.0','depends':['om_hr_payroll','hr_attendance','account'],'license':'LGPL-3','data':['views.xml'],'installable':True,'post_init_hook':'post_init_hook'}
+{'name':'October 2026 Payroll Data','version':'19.0.1.0.1','depends':['om_hr_payroll','hr_attendance','account'],'license':'LGPL-3','data':['views.xml'],'installable':True,'post_init_hook':'post_init_hook'}

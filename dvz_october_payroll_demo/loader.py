@@ -26,6 +26,41 @@ def post_init_hook(env):
     if env['ir.config_parameter'].sudo().get_param('dvz_october_payroll_demo.auto_load')=='yes':
         load(env)
 
+def employment_record(env, emp):
+    slip = env['hr.payslip']
+    candidates = []
+    for name, field in slip._fields.items():
+        if field.type == 'many2one' and field.comodel_name in ('hr.version', 'hr.contract') and field.comodel_name in env.registry.models:
+            candidates.append((name, field.comodel_name))
+    candidates.sort(key=lambda pair: (pair[1] != 'hr.version', pair[0] not in ('version_id', 'contract_id')))
+    if not candidates:
+        raise UserError('Installed payroll has no supported employment relation on hr.payslip. Ask administrator to inspect payroll model fields.')
+    name, model = candidates[0]
+    records = env[model].with_context(active_test=False)
+    f = records._fields
+    if 'employee_id' not in f:
+        raise UserError('Unsupported employment model: ' + model)
+    if model == 'hr.version':
+        start, end = 'contract_date_start', 'contract_date_end'
+    else:
+        start, end = 'date_start', 'date_end'
+    if start not in f or end not in f:
+        raise UserError('Employment date fields not supported on ' + model)
+    domain = [('employee_id', '=', emp.id), (start, '<=', START), '|', (end, '=', False), (end, '>=', END)]
+    if model == 'hr.version' and 'date_version' in f:
+        domain.append(('date_version', '<=', START))
+        matches = records.search(domain, order='date_version desc, id desc', limit=2)
+        if len(matches) > 1 and matches[0].date_version == matches[1].date_version:
+            raise UserError('Ambiguous employment versions: ' + emp.name)
+        record = matches[:1]
+        if record and records.search_count([('employee_id', '=', emp.id), ('date_version', '>', START), ('date_version', '<=', END)]):
+            raise UserError('Employment version changes during payroll period: ' + emp.name + '. Review manually.')
+    else:
+        record = records.search(domain, limit=2)
+    if len(record) != 1:
+        raise UserError('Expected one covering employment record for ' + emp.name + ' (' + model + ').')
+    return record, name
+
 def load(env):
     c=env.company
     e=env['res.company'].sudo().with_company(c).with_context(allowed_company_ids=[c.id],tracking_disable=True).env
@@ -40,10 +75,9 @@ def load(env):
         emp=e['hr.employee'].search([('company_id','=',c.id),('name','=ilike',r['name'])])
         if len(emp)!=1: raise UserError('Expected one existing employee: '+r['name'])
         if emp.barcode and emp.barcode!=r['code']: raise UserError('Employee ID mismatch: '+r['name'])
-        contract=e['hr.contract'].search([('employee_id','=',emp.id),('date_start','<=',START),'|',('date_end','=',False),('date_end','>=',END)])
-        if len(contract)!=1: raise UserError('Expected one covering contract: '+r['name'])
+        contract, employment_field = employment_record(e, emp)
         if e['hr.payslip'].search_count([('employee_id','=',emp.id),('date_from','<=',END),('date_to','>=',START),('state','!=','cancel')]): raise UserError('Overlapping payslip: '+r['name'])
-        employees.append((emp,contract))
+        employees.append((emp,contract,employment_field))
     # Dedicated fixed-value salary structure; does not change existing structures or contracts.
     cat=e['hr.salary.rule.category'].create({'name':PREFIX,'code':'OCT26DEMO'})
     structure=e['hr.payroll.structure'].create({'name':PREFIX,'code':'OCT26DEMO','company_id':c.id})
@@ -54,7 +88,7 @@ def load(env):
         if m.search_count(domain): raise UserError('Demo account code exists: '+code)
         return m.create({'code':code,'name':PREFIX+' '+name,'account_type':kind,'reconcile':rec,'company_ids':[Command.link(c.id)]})
     cost=account('987611','Salary expense','expense'); pay=account('987612','Salary payable','liability_payable',True); tax=account('987613','Tax payable','liability_current',True); pf=account('987614','PF payable','liability_current',True); equity=account('987615','Opening equity','equity'); clearing=account('987616','Simulated clearing','asset_current')
-    for r,(emp,contract) in zip(rows,employees):
+    for r,(emp,contract,employment_field) in zip(rows,employees):
         factor=1 if c.currency_id.name=='PKR' else 1/r['rate']
         money=lambda v:c.currency_id.round(v*factor)
         parts=[('GROSS',r['gross']),('PF',r['pf']),('TAX',r['tax']),('ARREARS',r['arrears']),('LEAVE',r['leave']),('FUEL',r['fuel']),('CASH',r['cash']),('ADVANCE',r['advance']),('INCENTIVE',r['incentive'])]
@@ -71,7 +105,7 @@ def load(env):
             day=START+timedelta(days=j); ci=datetime.combine(day,time(9),tzinfo=ZoneInfo('Asia/Karachi')).astimezone(timezone.utc).replace(tzinfo=None); co=ci+timedelta(hours=8)
             if e['hr.attendance'].search_count([('employee_id','=',emp.id),('check_in','<',co),'|',('check_out','=',False),('check_out','>',ci)]): raise UserError('Overlapping attendance: '+r['name']+' '+str(day))
             e['hr.attendance'].create({'employee_id':emp.id,'check_in':ci,'check_out':co})
-        slip=e['hr.payslip'].create({'name':PREFIX+' '+r['name'],'employee_id':emp.id,'contract_id':contract.id,'struct_id':st.id,'date_from':START,'date_to':END,'company_id':c.id})
+        slip=e['hr.payslip'].create({'name':PREFIX+' '+r['name'],'employee_id':emp.id,employment_field:contract.id,'struct_id':st.id,'date_from':START,'date_to':END,'company_id':c.id})
         slip.compute_sheet()
         if abs(sum(slip.line_ids.filtered(lambda l:l.code=='NET').mapped('total'))-net)>0.01: raise UserError('Payslip net mismatch: '+r['name'])
         # Draft payslip retained; separate simulated accounting avoids double posting native payroll.
