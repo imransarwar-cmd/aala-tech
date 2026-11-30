@@ -1,13 +1,16 @@
 import json
+from calendar import monthrange
 from pathlib import Path
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 from odoo import models, fields, Command
 from odoo.exceptions import UserError
 
-START=date(2026,9,26)
-END=date(2026,10,25)
-POST=date(2026,10,31)
+YEAR, MONTH = 2026, 10
+START = date(YEAR, MONTH, 1)
+END = date(YEAR, MONTH, monthrange(YEAR, MONTH)[1])
+POST = END
+ATTENDANCE_SOURCE_START = date(2026, 9, 26)
 PREFIX='OCT26 PAYROLL DEMO'
 
 class PayrollImport(models.TransientModel):
@@ -102,7 +105,9 @@ def load(env):
             st.write({'rule_ids':[Command.link(rule.id)]})
         for j,status in enumerate(r['attendance']):
             if status not in ('P','WFH'): continue
-            day=START+timedelta(days=j); ci=datetime.combine(day,time(9),tzinfo=ZoneInfo('Asia/Karachi')).astimezone(timezone.utc).replace(tzinfo=None); co=ci+timedelta(hours=8)
+            day=ATTENDANCE_SOURCE_START+timedelta(days=j)
+            if not START <= day <= END: continue
+            ci=datetime.combine(day,time(9),tzinfo=ZoneInfo('Asia/Karachi')).astimezone(timezone.utc).replace(tzinfo=None); co=ci+timedelta(hours=8)
             if e['hr.attendance'].search_count([('employee_id','=',emp.id),('check_in','<',co),'|',('check_out','=',False),('check_out','>',ci)]): raise UserError('Overlapping attendance: '+r['name']+' '+str(day))
             e['hr.attendance'].create({'employee_id':emp.id,'check_in':ci,'check_out':co})
         slip=e['hr.payslip'].create({'name':PREFIX+' '+r['name'],'employee_id':emp.id,employment_field:contract.id,'struct_id':st.id,'date_from':START,'date_to':END,'company_id':c.id})
