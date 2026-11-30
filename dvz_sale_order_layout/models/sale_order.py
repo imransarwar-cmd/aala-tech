@@ -94,3 +94,133 @@ class SaleOrder(models.Model):
                 else "dvz_division_id"
             )
             # Remove only the alternative/obsolete department field from the final view.
+            alternative_field = (
+                "dvz_division_id"
+                if department_field == "dvz_department_ids"
+                else "dvz_department_ids"
+            )
+            for old_node in arch.xpath(".//field[@name='%s']" % alternative_field):
+                old_parent = old_node.getparent()
+                if old_parent is not None:
+                    old_parent.remove(old_node)
+
+            department_nodes = arch.xpath(
+                ".//field[@name='%s']" % department_field
+            )
+            department_node = department_nodes[0] if department_nodes else etree.Element(
+                "field",
+                name=department_field,
+                string="Department",
+                widget="many2many_tags" if department_field == "dvz_department_ids" else "many2one",
+            )
+            for duplicate in department_nodes[1:]:
+                duplicate_parent = duplicate.getparent()
+                if duplicate_parent is not None:
+                    duplicate_parent.remove(duplicate)
+
+            current_parent = department_node.getparent()
+            if current_parent is not None:
+                current_parent.remove(department_node)
+
+            # Actual System field in dvz_sale_project_naming is named "system".
+            system_nodes = arch.xpath(".//field[@name='system']")
+            if system_nodes:
+                system_node = system_nodes[0]
+                system_parent = system_node.getparent()
+                system_parent.insert(
+                    list(system_parent).index(system_node),
+                    department_node,
+                )
+            else:
+                # Safe fallback if a customization removed the System field.
+                user_nodes = arch.xpath(".//field[@name='user_id']")
+                if user_nodes:
+                    user_node = user_nodes[0]
+                    user_parent = user_node.getparent()
+                    user_parent.insert(
+                        list(user_parent).index(user_node) + 1,
+                        department_node,
+                    )
+
+        if view_type in ("list", "tree"):
+            from lxml import etree
+
+            # This change applies only to the Sales Order LIST view.
+            # Remove obsolete columns, including any copies inserted by other views.
+            obsolete_fields = (
+                "dvz_brand_id", "system", "dvz_division_id",
+                "dvz_department_ids", "dvz_system_ids",
+                "brand_ids", "Area_ids", "area_ids",
+                "dvz_analytic_code_display", "dvz_project_code",
+            )
+            for field_name in obsolete_fields:
+                for node in arch.xpath(".//field[@name='%s']" % field_name):
+                    parent = node.getparent()
+                    if parent is not None:
+                        parent.remove(node)
+
+            containers = arch.xpath(".//list")
+            if not containers:
+                return arch, view
+            container = containers[0]
+            salespeople = arch.xpath(".//list/field[@name='user_id']")
+            anchor = salespeople[0] if salespeople else None
+            insert_at = list(container).index(anchor) + 1 if anchor is not None else len(container)
+
+            columns = [
+                ("dvz_analytic_code_display", "Analytic Code", "hide"),
+                ("dvz_department_ids", "Department", "show"),
+                ("dvz_system_ids", "System", "show"),
+                ("brand_ids", "Brand", "hide"),
+                ("Area_ids", "Area", "hide"),
+            ]
+            for field_name, label, visibility in columns:
+                # Optional nonstandard fields must exist in the installed model.
+                if field_name not in self._fields:
+                    continue
+                field = self._fields[field_name]
+                attributes = {
+                    "name": field_name,
+                    "string": label,
+                    "optional": visibility,
+                }
+                if field.type == "many2many":
+                    attributes["widget"] = "many2many_tags"
+                column = etree.Element("field", **attributes)
+                container.insert(insert_at, column)
+                insert_at += 1
+
+            # Existing date columns remain optional, with no duplicates.
+            def keep_or_add_optional(field_name, label, anchor_name=None):
+                nodes = arch.xpath(".//list/field[@name='%s']" % field_name)
+                if nodes:
+                    node = nodes[0]
+                    for duplicate in nodes[1:]:
+                        dup_parent = duplicate.getparent()
+                        if dup_parent is not None:
+                            dup_parent.remove(duplicate)
+                    node.set("string", label)
+                    node.set("optional", "hide")
+                    return node
+
+                if field_name not in self._fields:
+                    return None
+                node = etree.Element("field", name=field_name, string=label, optional="hide")
+                if anchor_name:
+                    anchors = arch.xpath(".//list/field[@name='%s']" % anchor_name)
+                    if anchors:
+                        anchor_node = anchors[0]
+                        anchor_parent = anchor_node.getparent()
+                        anchor_parent.insert(list(anchor_parent).index(anchor_node) + 1, node)
+                        return node
+                container.append(node)
+                return node
+
+            keep_or_add_optional("create_date", "Creation Date", "name")
+            keep_or_add_optional("date_order", "SO Date", "create_date")
+            keep_or_add_optional("validity_date", "Expiration Date", "date_order")
+
+            for node in arch.xpath(".//list/field[@name='amount_untaxed']"):
+                node.set("string", "VAT")
+                node.set("optional", "hide")
+        return arch, view
