@@ -3,3 +3,5 @@ Staging only. Contains confidential salary data. Install and open October Payrol
 Compatibility patch: detects the actual payslip employment relation and supports hr.version or hr.contract. Runtime validation required.
 
 V4: BMS02 excluded from import at user request; four existing employees remain.
+
+V5: Manual staging wizard offers explicit current-version fallback (default enabled). Strict historical lookup is preferred; fallback uses covering contract version or current employee version without changing dates. Fallback is logged and not proof of historical employment. Automatic install remains strict. Native payroll constraints may still reject historical dates; runtime testing required.

@@ -1,4 +1,6 @@
 import json
+import logging
+_logger = logging.getLogger(__name__)
 from calendar import monthrange
 from pathlib import Path
 from datetime import date, datetime, time, timedelta, timezone
@@ -17,11 +19,12 @@ class PayrollImport(models.TransientModel):
     _name='dvz.october.payroll.import'
     _description='October payroll staging import'
     confirm=fields.Boolean(string='I confirm this is a staging database')
+    allow_current_version=fields.Boolean(string="Allow current employment version for historical demo (staging only)", default=True)
     def run(self):
         self.ensure_one()
         if not self.env.user.has_group('base.group_system') or not self.confirm:
             raise UserError('Administrator and staging confirmation required.')
-        load(self.env)
+        load(self.env, allow_current_version=self.allow_current_version)
         return {'type':'ir.actions.act_window','res_model':'hr.payslip','view_mode':'list,form','domain':[('name','=like',PREFIX+'%')]}
 
 def post_init_hook(env):
@@ -29,7 +32,7 @@ def post_init_hook(env):
     if env['ir.config_parameter'].sudo().get_param('dvz_october_payroll_demo.auto_load')=='yes':
         load(env)
 
-def employment_record(env, emp):
+def employment_record(env, emp, allow_current_version=False):
     slip = env['hr.payslip']
     candidates = []
     for name, field in slip._fields.items():
@@ -50,21 +53,40 @@ def employment_record(env, emp):
     if start not in f or end not in f:
         raise UserError('Employment date fields not supported on ' + model)
     domain = [('employee_id', '=', emp.id), (start, '<=', START), '|', (end, '=', False), (end, '>=', END)]
+    if 'company_id' in f:
+        domain.append(('company_id', '=', emp.company_id.id))
     if model == 'hr.version' and 'date_version' in f:
-        domain.append(('date_version', '<=', START))
-        matches = records.search(domain, order='date_version desc, id desc', limit=2)
+        matches = records.search(domain + [('date_version', '<=', START)], order='date_version desc, id desc', limit=2)
         if len(matches) > 1 and matches[0].date_version == matches[1].date_version:
             raise UserError('Ambiguous employment versions: ' + emp.name)
         record = matches[:1]
         if record and records.search_count([('employee_id', '=', emp.id), ('date_version', '>', START), ('date_version', '<=', END)]):
             raise UserError('Employment version changes during payroll period: ' + emp.name + '. Review manually.')
+        if not record and allow_current_version:
+            # Historical demo only: prefer a version with covering contract dates,
+            # even if its effective version date was created during migration.
+            record = records.search(domain, order='date_version desc, id desc', limit=1)
+            if not record:
+                # Current version may have no historical contract dates at all.
+                # Never alter the employee or invent a historical contract.
+                current = emp.version_id if 'version_id' in emp._fields else records.browse()
+                if current and current._name == model and current.employee_id == emp and ('company_id' not in f or current.company_id == emp.company_id):
+                    record = current
+                else:
+                    fallback_domain = [('employee_id', '=', emp.id), ('date_version', '<=', fields.Date.context_today(emp))]
+                    if 'company_id' in f:
+                        fallback_domain.append(('company_id', '=', emp.company_id.id))
+                    record = records.with_context(active_test=True).search(fallback_domain, order='date_version desc, id desc', limit=1)
+            if record:
+                _logger.warning('October staging demo: %s uses employment version %s dated %s; historical coverage not established', emp.name, record.id, record.date_version)
+                return record, name
     else:
         record = records.search(domain, limit=2)
     if len(record) != 1:
-        raise UserError('Expected one covering employment record for ' + emp.name + ' (' + model + ').')
+        raise UserError('No unique employment record for %s (%s). For staging only, enable current-version fallback; if no employee version exists, configure employment first.' % (emp.name, model))
     return record, name
 
-def load(env):
+def load(env, allow_current_version=False):
     c=env.company
     e=env['res.company'].sudo().with_company(c).with_context(allowed_company_ids=[c.id],tracking_disable=True).env
     e.cr.execute('SELECT id FROM res_company WHERE id=%s FOR UPDATE',[c.id])
@@ -78,7 +100,7 @@ def load(env):
         emp=e['hr.employee'].search([('company_id','=',c.id),('name','=ilike',r['name'])])
         if len(emp)!=1: raise UserError('Expected one existing employee: '+r['name'])
         if emp.barcode and emp.barcode!=r['code']: raise UserError('Employee ID mismatch: '+r['name'])
-        contract, employment_field = employment_record(e, emp)
+        contract, employment_field = employment_record(e, emp, allow_current_version)
         if e['hr.payslip'].search_count([('employee_id','=',emp.id),('date_from','<=',END),('date_to','>=',START),('state','!=','cancel')]): raise UserError('Overlapping payslip: '+r['name'])
         employees.append((emp,contract,employment_field))
     # Dedicated fixed-value salary structure; does not change existing structures or contracts.
