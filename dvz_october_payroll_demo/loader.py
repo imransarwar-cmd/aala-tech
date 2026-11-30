@@ -1,0 +1,90 @@
+import json
+from pathlib import Path
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+from odoo import models, fields, Command
+from odoo.exceptions import UserError
+
+START=date(2026,9,26)
+END=date(2026,10,25)
+POST=date(2026,10,31)
+PREFIX='OCT26 PAYROLL DEMO'
+
+class PayrollImport(models.TransientModel):
+    _name='dvz.october.payroll.import'
+    _description='October payroll staging import'
+    confirm=fields.Boolean(string='I confirm this is a staging database')
+    def run(self):
+        self.ensure_one()
+        if not self.env.user.has_group('base.group_system') or not self.confirm:
+            raise UserError('Administrator and staging confirmation required.')
+        load(self.env)
+        return {'type':'ir.actions.act_window','res_model':'hr.payslip','view_mode':'list,form','domain':[('name','=like',PREFIX+'%')]}
+
+def post_init_hook(env):
+    # Explicit opt-in only; installation cannot safely infer a staging database.
+    if env['ir.config_parameter'].sudo().get_param('dvz_october_payroll_demo.auto_load')=='yes':
+        load(env)
+
+def load(env):
+    c=env.company
+    e=env['res.company'].sudo().with_company(c).with_context(allowed_company_ids=[c.id],tracking_disable=True).env
+    e.cr.execute('SELECT id FROM res_company WHERE id=%s FOR UPDATE',[c.id])
+    rows=json.loads(Path(__file__).with_name('source.json').read_text())
+    if e['hr.payslip'].search_count([('company_id','=',c.id),('name','=like',PREFIX+'%')]):
+        raise UserError('Demo already loaded.')
+    if c.currency_id.name not in ('PKR','SAR'):
+        raise UserError('Only PKR or SAR company currency supported.')
+    employees=[]
+    for r in rows:
+        emp=e['hr.employee'].search([('company_id','=',c.id),('name','=ilike',r['name'])])
+        if len(emp)!=1: raise UserError('Expected one existing employee: '+r['name'])
+        if emp.barcode and emp.barcode!=r['code']: raise UserError('Employee ID mismatch: '+r['name'])
+        contract=e['hr.contract'].search([('employee_id','=',emp.id),('date_start','<=',START),'|',('date_end','=',False),('date_end','>=',END)])
+        if len(contract)!=1: raise UserError('Expected one covering contract: '+r['name'])
+        if e['hr.payslip'].search_count([('employee_id','=',emp.id),('date_from','<=',END),('date_to','>=',START),('state','!=','cancel')]): raise UserError('Overlapping payslip: '+r['name'])
+        employees.append((emp,contract))
+    # Dedicated fixed-value salary structure; does not change existing structures or contracts.
+    cat=e['hr.salary.rule.category'].create({'name':PREFIX,'code':'OCT26DEMO'})
+    structure=e['hr.payroll.structure'].create({'name':PREFIX,'code':'OCT26DEMO','company_id':c.id})
+    journal=e['account.journal'].search([('company_id','=',c.id),('type','=','general')],limit=1)
+    if not journal: raise UserError('Configure miscellaneous journal first.')
+    def account(code,name,kind,rec=False):
+        m=e['account.account']; domain=[('company_ids','in',[c.id]),('code','=',code)]
+        if m.search_count(domain): raise UserError('Demo account code exists: '+code)
+        return m.create({'code':code,'name':PREFIX+' '+name,'account_type':kind,'reconcile':rec,'company_ids':[Command.link(c.id)]})
+    cost=account('987611','Salary expense','expense'); pay=account('987612','Salary payable','liability_payable',True); tax=account('987613','Tax payable','liability_current',True); pf=account('987614','PF payable','liability_current',True); equity=account('987615','Opening equity','equity'); clearing=account('987616','Simulated clearing','asset_current')
+    for r,(emp,contract) in zip(rows,employees):
+        factor=1 if c.currency_id.name=='PKR' else 1/r['rate']
+        money=lambda v:c.currency_id.round(v*factor)
+        parts=[('GROSS',r['gross']),('PF',r['pf']),('TAX',r['tax']),('ARREARS',r['arrears']),('LEAVE',r['leave']),('FUEL',r['fuel']),('CASH',r['cash']),('ADVANCE',r['advance']),('INCENTIVE',r['incentive'])]
+        parts.append(('SOURCE_ADJUSTMENT',r['net']-sum(v for k,v in parts)))
+        vals=[(k,money(v)) for k,v in parts]; net=money(r['net']); vals.append(('ROUNDING',net-sum(v for k,v in vals)))
+        # Per-employee structure with fixed rules, so compute_sheet reproduces source values.
+        st=structure.copy({'name':PREFIX+' '+r['code'],'code':'OCT26'+r['code'],'rule_ids':[Command.clear()]})
+        rules=e['hr.salary.rule']
+        for seq,(key,amount) in enumerate(vals+[('NET',net)],1):
+            rule=rules.create({'name':key,'code':key,'sequence':seq*10,'category_id':cat.id,'condition_select':'none','amount_select':'fix','amount_fix':amount})
+            st.write({'rule_ids':[Command.link(rule.id)]})
+        for j,status in enumerate(r['attendance']):
+            if status not in ('P','WFH'): continue
+            day=START+timedelta(days=j); ci=datetime.combine(day,time(9),tzinfo=ZoneInfo('Asia/Karachi')).astimezone(timezone.utc).replace(tzinfo=None); co=ci+timedelta(hours=8)
+            if e['hr.attendance'].search_count([('employee_id','=',emp.id),('check_in','<',co),'|',('check_out','=',False),('check_out','>',ci)]): raise UserError('Overlapping attendance: '+r['name']+' '+str(day))
+            e['hr.attendance'].create({'employee_id':emp.id,'check_in':ci,'check_out':co})
+        slip=e['hr.payslip'].create({'name':PREFIX+' '+r['name'],'employee_id':emp.id,'contract_id':contract.id,'struct_id':st.id,'date_from':START,'date_to':END,'company_id':c.id})
+        slip.compute_sheet()
+        if abs(sum(slip.line_ids.filtered(lambda l:l.code=='NET').mapped('total'))-net)>0.01: raise UserError('Payslip net mismatch: '+r['name'])
+        # Draft payslip retained; separate simulated accounting avoids double posting native payroll.
+        partner=emp.work_contact_id
+        if not partner: raise UserError('Missing employee work contact: '+r['name'])
+        def line(a,v): return {'name':PREFIX+' '+r['name'],'account_id':a.id,'partner_id':partner.id,'debit':max(v,0),'credit':max(-v,0)}
+        def move(label,day,items):
+            m=e['account.move'].create({'journal_id':journal.id,'company_id':c.id,'date':day,'ref':PREFIX+' '+label+' '+r['code'],'line_ids':[Command.create(line(a,v)) for a,v in items if v]}); m.action_post(); return m.line_ids
+        old=money(r['net']*.05); paid=money(r['net']*.9); t=money(-r['tax']); p=money(-r['pf']); tp=money(-r['tax']*.8)
+        opening=move('SIM opening',START-timedelta(days=1),[(equity,old),(pay,-old)])
+        accrual=move('SIM accrual',POST,[(cost,net+t+p),(pay,-net),(tax,-t),(pf,-p)])
+        payment=move('SIM salary payment',POST,[(pay,paid),(clearing,-paid)])
+        (opening|accrual|payment).filtered(lambda l:l.account_id==pay).reconcile()
+        if tp:
+            taxpayment=move('SIM tax payment',POST,[(tax,tp),(clearing,-tp)])
+            (accrual|taxpayment).filtered(lambda l:l.account_id==tax).reconcile()
