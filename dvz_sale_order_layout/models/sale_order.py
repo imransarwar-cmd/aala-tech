@@ -143,84 +143,94 @@ class SaleOrder(models.Model):
                     )
 
         if view_type in ("list", "tree"):
+            # This runs for BOTH Quotations and Sales Orders because both use
+            # the sale.order model. Keep the standard form view unchanged.
             from lxml import etree
+            import logging
 
-            # This change applies only to the Sales Order LIST view.
-            # Remove obsolete columns, including any copies inserted by other views.
-            obsolete_fields = (
-                "dvz_brand_id", "system", "dvz_division_id",
-                "dvz_department_ids", "dvz_system_ids",
-                "brand_ids", "Area_ids", "area_ids",
-                "dvz_analytic_code_display", "dvz_project_code",
+            logger = logging.getLogger(__name__)
+            root = arch if arch.tag in ("list", "tree") else next(
+                iter(arch.xpath(".//list | .//tree")), None
             )
-            for field_name in obsolete_fields:
-                for node in arch.xpath(".//field[@name='%s']" % field_name):
+            if root is None:
+                return arch, view
+
+            # Remove ONLY the obsolete list columns (not the underlying data).
+            # Also remove older copies of the new columns so they are inserted
+            # exactly once with consistent optional-column settings.
+            old_and_duplicate = (
+                "dvz_brand_id", "dvz_area", "dvz_area_id", "dvz_area_ids",
+                "system", "dvz_project_code", "dvz_division_id",
+                "dvz_analytic_code_display", "dvz_department_ids",
+                "dvz_system_ids", "brand_ids", "Area_ids", "area_ids",
+            )
+            for field_name in old_and_duplicate:
+                for node in root.xpath(".//field[@name='%s']" % field_name):
                     parent = node.getparent()
                     if parent is not None:
                         parent.remove(node)
 
-            containers = arch.xpath(".//list")
-            if not containers:
-                return arch, view
-            container = containers[0]
-            salespeople = arch.xpath(".//list/field[@name='user_id']")
-            anchor = salespeople[0] if salespeople else None
-            insert_at = list(container).index(anchor) + 1 if anchor is not None else len(container)
+            # Use real fields from the installed sale.order model. Do not
+            # invent fields: show a warning if a required field is unavailable.
+            def available_field(*candidates):
+                for candidate in candidates:
+                    if candidate in self._fields:
+                        return candidate
+                logger.warning(
+                    "Sale list column unavailable: none of %s exists on sale.order",
+                    candidates,
+                )
+                return None
 
-            columns = [
-                ("dvz_analytic_code_display", "Analytic Code", "hide"),
-                ("dvz_department_ids", "Department", "show"),
-                ("dvz_system_ids", "System", "show"),
-                ("brand_ids", "Brand", "hide"),
-                ("Area_ids", "Area", "hide"),
-            ]
+            columns = (
+                ("dvz_analytic_code_display", "Analytic Code", "show"),
+                (available_field("dvz_department_ids", "dvz_division_id"), "Department", "show"),
+                (available_field("dvz_system_ids"), "System", "show"),
+                (available_field("brand_ids"), "Brand", "hide"),
+                (available_field("Area_ids", "area_ids"), "Area", "hide"),
+            )
+
+            # Main list root directly owns columns. Add after Salesperson when
+            # available, otherwise after Order Reference, otherwise at the end.
+            anchor = next(
+                (node for name in ("user_id", "name")
+                 for node in root.xpath("./field[@name='%s']" % name)),
+                None,
+            )
+            position = list(root).index(anchor) + 1 if anchor is not None else len(root)
+
             for field_name, label, visibility in columns:
-                # Optional nonstandard fields must exist in the installed model.
-                if field_name not in self._fields:
+                if not field_name or field_name not in self._fields:
                     continue
                 field = self._fields[field_name]
-                attributes = {
-                    "name": field_name,
-                    "string": label,
-                    "optional": visibility,
-                }
+                attrs = {"name": field_name, "string": label, "optional": visibility}
                 if field.type == "many2many":
-                    attributes["widget"] = "many2many_tags"
-                column = etree.Element("field", **attributes)
-                container.insert(insert_at, column)
-                insert_at += 1
+                    attrs["widget"] = "many2many_tags"
+                root.insert(position, etree.Element("field", **attrs))
+                position += 1
 
-            # Existing date columns remain optional, with no duplicates.
-            def keep_or_add_optional(field_name, label, anchor_name=None):
-                nodes = arch.xpath(".//list/field[@name='%s']" % field_name)
+            # Keep the requested date columns available in Show/Hide.
+            for field_name, label in (
+                ("create_date", "Creation Date"),
+                ("date_order", "SO Date"),
+                ("validity_date", "Expiration Date"),
+            ):
+                if field_name not in self._fields:
+                    continue
+                nodes = root.xpath("./field[@name='%s']" % field_name)
                 if nodes:
-                    node = nodes[0]
                     for duplicate in nodes[1:]:
-                        dup_parent = duplicate.getparent()
-                        if dup_parent is not None:
-                            dup_parent.remove(duplicate)
+                        root.remove(duplicate)
+                    node = nodes[0]
                     node.set("string", label)
                     node.set("optional", "hide")
-                    return node
+                else:
+                    root.append(etree.Element(
+                        "field", name=field_name, string=label, optional="hide"
+                    ))
 
-                if field_name not in self._fields:
-                    return None
-                node = etree.Element("field", name=field_name, string=label, optional="hide")
-                if anchor_name:
-                    anchors = arch.xpath(".//list/field[@name='%s']" % anchor_name)
-                    if anchors:
-                        anchor_node = anchors[0]
-                        anchor_parent = anchor_node.getparent()
-                        anchor_parent.insert(list(anchor_parent).index(anchor_node) + 1, node)
-                        return node
-                container.append(node)
-                return node
-
-            keep_or_add_optional("create_date", "Creation Date", "name")
-            keep_or_add_optional("date_order", "SO Date", "create_date")
-            keep_or_add_optional("validity_date", "Expiration Date", "date_order")
-
-            for node in arch.xpath(".//list/field[@name='amount_untaxed']"):
+            for node in root.xpath("./field[@name='amount_untaxed']"):
                 node.set("string", "VAT")
                 node.set("optional", "hide")
+
         return arch, view
