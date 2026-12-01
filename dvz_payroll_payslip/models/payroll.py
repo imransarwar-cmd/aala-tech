@@ -51,7 +51,7 @@ class Employee(models.Model):
     @api.model
     def _get_view(self, view_id=None, view_type='form', **options):
         arch, view = super()._get_view(view_id, view_type, **options)
-        if view_type == 'form':
+        if view_type == 'form' and {'dvz_payroll_currency_id', 'dvz_local_wage'}.issubset(self._fields):
             # Keep native wage and currency fields available to other view expressions.
             for node in arch.xpath("//field[@name='wage'][not(ancestor::field)]"):
                 if node.get('invisible') in ('1', 'True'):
@@ -61,6 +61,8 @@ class Employee(models.Model):
                     if node.get(key) is not None:
                         local.set(key, node.get(key))
                 node.addnext(local)
+                if not arch.xpath("//field[@name='dvz_payroll_currency_id'][not(ancestor::field)]"):
+                    local.addprevious(etree.Element('field', name='dvz_payroll_currency_id', invisible='1', groups='hr.group_hr_user'))
                 node.set('invisible', '1')
                 for label in arch.xpath("//label[@for='wage']"):
                     label.set('for', 'dvz_local_wage_display')
