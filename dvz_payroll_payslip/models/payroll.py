@@ -40,13 +40,13 @@ class Employee(models.Model):
     def _compute_dvz_local_wage(self):
         for employee in self:
             record = employee._dvz_wage_record()
-            employee.dvz_local_wage = employee.company_id.currency_id._convert(record.wage if record else 0.0, employee._dvz_currency(), employee.company_id, fields.Date.context_today(employee))
+            employee.dvz_local_wage = record.wage if record else 0.0
 
     def _inverse_dvz_local_wage(self):
         for employee in self:
             record = employee._dvz_wage_record()
             if record:
-                record.wage = employee._dvz_currency()._convert(employee.dvz_local_wage, employee.company_id.currency_id, employee.company_id, fields.Date.context_today(employee))
+                record.wage = employee.dvz_local_wage
 
     @api.model
     def _get_view(self, view_id=None, view_type='form', **options):
@@ -70,6 +70,21 @@ class Employee(models.Model):
 class Payslip(models.Model):
     _inherit = 'hr.payslip'
 
+    def dvz_report_joining_date(self):
+        self.ensure_one()
+        date = self.employee_id.dvz_joining_date
+        if not date:
+            for key in ('version_id', 'contract_id'):
+                if key in self._fields and self[key]:
+                    rec = self[key]
+                    for field in ('contract_date_start', 'date_start'):
+                        if field in rec._fields and rec[field]:
+                            date = rec[field]
+                            break
+                    if date:
+                        break
+        return date.strftime('%d-%b-%y') if date else ''
+
     def dvz_report_data(self):
         self.ensure_one()
         company = self.company_id
@@ -78,7 +93,7 @@ class Payslip(models.Model):
         source = company.currency_id
         date = self.date_to or fields.Date.context_today(self)
         def convert(amount):
-            return source._convert(amount, currency, company, date)
+            return currency.round(amount)
         rows = [{'label': label, 'code': code, 'ded': ded, 'amount': 0.0} for label, code, ded in ROWS.get(country, [])]
         lookup = {r['code']: r for r in rows}
         aliases = {'DVZ_FBR':'TAX', 'DVZ_FUEL':'FUEL', 'DVZ_OT':'OT', 'DVZ_INCENTIVE':'INCENTIVE', 'DVZ_ADVANCE':'LOAN'}
@@ -90,7 +105,7 @@ class Payslip(models.Model):
             kind = rule.dvz_print_kind
             if code == 'NET' or kind == 'summary' or (not kind and code in ('TOTAL','TOTALDED')) or (not kind and code == 'GROSS' and has_basic):
                 continue
-            if source.is_zero(line.total):
+            if currency.is_zero(line.total):
                 continue
             bucket = rule.dvz_print_bucket or aliases.get(code, code)
             row = lookup.get(bucket)
