@@ -19,7 +19,4 @@
     parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_components"
     sequence="91" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
   <!-- Disable the old standalone Employee Allowance Defaults menu; use the standard Employee form tab. -->
-  <record id="menu_dvz_assignments_under_hr" model="ir.ui.menu" forcecreate="False">
-    <field name="active" eval="False"/>
-  </record>
 </odoo>
