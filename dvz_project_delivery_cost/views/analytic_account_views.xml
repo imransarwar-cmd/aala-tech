@@ -22,7 +22,7 @@
                                    widget="monetary"
                                    options="{'currency_field': 'dvz_delivery_cost_currency_id'}"/>
                         </span>
-                        <span class="o_stat_text">Delivered Cost</span>
+                        <span class="o_stat_text">Delivered Value</span>
                     </div>
                 </button>
             </xpath>

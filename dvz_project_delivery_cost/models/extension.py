@@ -7,7 +7,7 @@ from .analytic_account import _distribution_account_ids
 
 
 def _header_account(order):
-    for name in ('analytic_account_id', 'account_analytic_id', 'analytic_id'):
+    for name in ('analytic_account_id', 'account_analytic_id', 'analytic_id', 'project_analytic_account_id'):
         field = order._fields.get(name)
         if field and field.type == 'many2one' and field.comodel_name == 'account.analytic.account' and order[name]:
             return order[name]
