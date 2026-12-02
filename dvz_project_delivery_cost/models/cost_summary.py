@@ -1,3 +1,6 @@
+import base64
+import io
+import xlsxwriter
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 from .extension import _header_account
@@ -5,6 +8,58 @@ from .extension import _header_account
 class CostSummary(models.TransientModel):
     _name = 'dvz.delivery.cost.summary'
     _description = 'Analytic Project Cost Summary'
+    name = fields.Char(compute='_compute_name')
+    sale_order_id = fields.Many2one('sale.order', readonly=True)
+    order_ids = fields.Many2many('sale.order', readonly=True)
+    invoice_ids = fields.Many2many('account.move', readonly=True)
+    invoiced = fields.Monetary(readonly=True)
+    outstanding = fields.Monetary(readonly=True)
+    export_file = fields.Binary(readonly=True, attachment=False)
+    export_name = fields.Char(readonly=True)
+
+    @api.depends('account_id.name', 'sale_order_id.name')
+    def _compute_name(self):
+        for rec in self:
+            rec.name = 'Project Costing - ' + ' / '.join(filter(None, [rec.sale_order_id.name, rec.account_id.display_name])) if rec.account_id else 'Project Costing'
+
+    def _open_records(self, records, title):
+        self.ensure_one()
+        return {'type':'ir.actions.act_window','name':title,'res_model':records._name,'view_mode':'list,form','domain':[('id','in',records.ids)],'target':'current'}
+
+    def action_orders(self):
+        return self._open_records(self.order_ids, 'Sales Orders')
+
+    def action_invoices(self):
+        return self._open_records(self.invoice_ids, 'Customer Invoices')
+
+    def action_purchases(self):
+        return self._open_records(self.line_ids.mapped('purchase_id'), 'Purchase Orders')
+
+    def action_bills(self):
+        return self._open_records(self.line_ids.mapped('move_id').filtered(lambda m:m.move_type in ('in_invoice','in_refund')), 'Vendor Bills')
+
+    def action_export(self):
+        self.ensure_one()
+        self.action_refresh()
+        stream=io.BytesIO()
+        book=xlsxwriter.Workbook(stream, {'in_memory':True,'strings_to_formulas':False,'strings_to_urls':False})
+        head=book.add_format({'bold':True,'bg_color':'#17365D','font_color':'white'})
+        money=book.add_format({'num_format':'#,##0.00;[Red](#,##0.00)'})
+        sheet=book.add_worksheet('Summary'); sheet.set_column(0,0,35); sheet.set_column(1,1,60)
+        sheet.write_row(0,0,['Project Costing',self.name],head)
+        for i,(label,val) in enumerate([('Currency',self.currency_id.name),('Contract value',self.project_value),('Direct cost',self.direct_cost),('Indirect cost',self.indirect_cost),('Total cost',self.total_cost),('Contract value less cost',self.profit),('Margin %',self.margin),('Posted invoices excl VAT',self.invoiced),('Outstanding incl VAT',self.outstanding),('Scope',self.note)],1):
+            sheet.write(i,0,label); sheet.write(i,1,val,money if isinstance(val,(int,float)) else None)
+        detail=book.add_worksheet('Cost Details'); detail.freeze_panes(1,0); detail.set_column(0,11,19); detail.set_column(2,2,55)
+        detail.write_row(0,0,['Date','Category','Description','Supplier','Product','Quantity','UoM','Allocated unit cost','PO','Bill / Journal','Payment status','Allocated cost'],head)
+        for i,l in enumerate(self.line_ids,1):
+            detail.write_row(i,0,[str(l.date or ''),l.category or '',l.description or '',l.partner_id.display_name or '',l.product_id.display_name or '',l.quantity,l.uom_id.name or '',l.unit_cost,l.purchase_id.name or '',l.move_id.name or '',l.payment_status or '',l.amount])
+        detail.autofilter(0,0,len(self.line_ids),11)
+        inv=book.add_worksheet('Customer Invoices'); inv.set_column(0,4,24); inv.write_row(0,0,['Invoice','Date','Currency','Untaxed','Residual'],head)
+        for i,m in enumerate(self.invoice_ids,1): inv.write_row(i,0,[m.name,str(m.invoice_date or ''),m.currency_id.name,m.amount_untaxed,m.amount_residual])
+        book.close()
+        self.write({'export_file':base64.b64encode(stream.getvalue()),'export_name':'Project_Costing.xlsx'})
+        return {'type':'ir.actions.act_url','url':'/web/content?model=%s&id=%s&field=export_file&filename_field=export_name&download=true'%(self._name,self.id),'target':'self'}
+
     company_id = fields.Many2one('res.company', required=True, default=lambda s:s.env.company)
     account_id = fields.Many2one('account.analytic.account', required=True, string='Analytic Account')
     currency_id = fields.Many2one(related='company_id.currency_id')
@@ -22,6 +77,9 @@ class CostSummary(models.TransientModel):
         if self.company_id not in self.env.companies or (self.account_id.company_id and self.account_id.company_id != self.company_id):
             raise UserError(_('Select an analytic account in an allowed company.'))
         orders = self.env['sale.order'].search([('company_id','=',self.company_id.id),('state','=','sale')]).filtered(lambda o:_header_account(o)==self.account_id)
+        invoices=orders.mapped('invoice_ids').filtered(lambda m:m.state=='posted' and m.move_type in ('out_invoice','out_refund'))
+        invoiced=sum(m.currency_id._convert(m.amount_untaxed*(-1 if m.move_type=='out_refund' else 1),self.currency_id,self.company_id,m.invoice_date or m.date) for m in invoices)
+        outstanding=sum(m.currency_id._convert(m.amount_residual*(-1 if m.move_type=='out_refund' else 1),self.currency_id,self.company_id,m.invoice_date or m.date) for m in invoices)
         value = sum(o.currency_id._convert(o.amount_untaxed,self.currency_id,self.company_id,fields.Date.to_date(o.date_order)) for o in orders)
         lines = self.env['account.analytic.line'].search([('account_id','=',self.account_id.id),('company_id','=',self.company_id.id)])
         rows=[]; direct=indirect=0; skipped=0
@@ -36,9 +94,10 @@ class CostSummary(models.TransientModel):
             amount=-line.amount
             if is_direct: direct+=amount
             else: indirect+=amount
-            rows.append(fields.Command.create(dict(date=line.date,description=line.name,category='direct' if is_direct else 'indirect',partner_id=move.partner_id.id, purchase_id=purchase.id if purchase else False, move_id=move.id, analytic_line_id=line.id, amount=amount,payment_status=move.payment_state if move.move_type in ('in_invoice','in_refund') else '')))
-        self.write(dict(line_ids=[fields.Command.clear()]+rows,project_value=value,direct_cost=direct,indirect_cost=indirect,total_cost=direct+indirect,profit=value-direct-indirect,margin=(value-direct-indirect)/value*100 if value else 0,note=_('Posted expense-account analytic allocations only. %s other analytic entries excluded. PO commitments, unallocated inventory valuation and non-accounting timesheets are not included. Project value is confirmed SO value, not recognized revenue.')%skipped))
-        return {'type':'ir.actions.act_window','res_model':self._name,'res_id':self.id,'view_mode':'form','target':'current'}
+            qty=line.unit_amount
+            rows.append(fields.Command.create(dict(date=line.date,description=line.name,category='direct' if is_direct else 'indirect',partner_id=move.partner_id.id, purchase_id=purchase.id if purchase else False, move_id=move.id, analytic_line_id=line.id, amount=amount,quantity=qty,unit_cost=amount/qty if qty else 0,product_id=ml.product_id.id,uom_id=line.product_uom_id.id if 'product_uom_id' in line._fields else False,payment_status=move.payment_state if move.move_type in ('in_invoice','in_refund') else '')))
+        self.write(dict(order_ids=[fields.Command.set(orders.ids)],invoice_ids=[fields.Command.set(invoices.ids)],invoiced=invoiced,outstanding=outstanding,line_ids=[fields.Command.clear()]+rows,project_value=value,direct_cost=direct,indirect_cost=indirect,total_cost=direct+indirect,profit=value-direct-indirect,margin=(value-direct-indirect)/value*100 if value else 0,note=_('Posted expense-account analytic allocations only. %s other analytic entries excluded. PO commitments, unallocated inventory valuation and non-accounting timesheets are not included. Project value is confirmed SO value, not recognized revenue.')%skipped))
+        return {'type':'ir.actions.act_window','name':self.name,'res_model':self._name,'res_id':self.id,'view_mode':'form','target':'current'}
 
 class CostSummaryLine(models.TransientModel):
     _name='dvz.delivery.cost.summary.line'
@@ -54,6 +113,22 @@ class CostSummaryLine(models.TransientModel):
     analytic_line_id=fields.Many2one('account.analytic.line')
     amount=fields.Monetary()
     payment_status=fields.Char()
+    quantity=fields.Float()
+    unit_cost=fields.Monetary()
+    product_id=fields.Many2one('product.product')
+    uom_id=fields.Many2one('uom.uom')
+
+    def action_open_purchase(self):
+        self.ensure_one()
+        return self._open_source(self.purchase_id)
+
+    def action_open_bill(self):
+        self.ensure_one()
+        return self._open_source(self.move_id)
+
+    def _open_source(self, record):
+        if not record: raise UserError(_('No linked document.'))
+        return {'type':'ir.actions.act_window','name':record.display_name,'res_model':record._name,'res_id':record.id,'view_mode':'form','target':'current'}
 
 class SaleOrder(models.Model):
     _inherit='sale.order'
@@ -61,5 +136,5 @@ class SaleOrder(models.Model):
         self.ensure_one()
         account=_header_account(self)
         if not account: raise UserError(_('Select an Analytic Account under Other Info first.'))
-        wizard=self.env['dvz.delivery.cost.summary'].create({'account_id':account.id,'company_id':self.company_id.id})
+        wizard=self.env['dvz.delivery.cost.summary'].create({'account_id':account.id,'company_id':self.company_id.id,'sale_order_id':self.id})
         return wizard.action_refresh()
