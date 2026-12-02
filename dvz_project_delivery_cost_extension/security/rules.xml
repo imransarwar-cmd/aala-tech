@@ -1,0 +1,1 @@
+<odoo><record id="delivery_cost_company_rule" model="ir.rule"><field name="name">Delivery costing allowed companies</field><field name="model_id" ref="dvz_project_delivery_cost.model_dvz_project_delivery_cost_line"/><field name="domain_force">[('company_id','in',company_ids)]</field></record></odoo>
