@@ -20,7 +20,7 @@ class ResConfigSettings(models.TransientModel):
     dvz_project_delivery_costing_scope = fields.Selection(
         selection=DELIVERY_COSTING_SCOPES,
         string='Delivery Costing Applies To',
-        default='none',
+        default='all',
         required=True,
         help='Apply delivery costing to all projects, no projects, or selected analytic accounts.',
     )
@@ -79,5 +79,5 @@ class ResConfigSettings(models.TransientModel):
         ) - previously_enabled
         # This retains the previous checkbox behavior: newly enabled accounts
         # immediately pick up their already-completed customer deliveries.
-        newly_enabled._dvz_sync_all_delivery_costs()
+        # Explicit synchronization only.
         return result

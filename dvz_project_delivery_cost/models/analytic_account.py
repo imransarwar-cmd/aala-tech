@@ -213,8 +213,6 @@ class AccountAnalyticAccount(models.Model):
 
     def action_dvz_delivery_cost_lines(self):
         self.ensure_one()
-        if self.dvz_project_delivery_costing:
-            self._dvz_sync_all_delivery_costs()
         return {
             'type': 'ir.actions.act_window',
             'name': _('Delivered Costing - %s') % self.display_name,

@@ -44,7 +44,7 @@
 
     <menuitem id="menu_dvz_project_delivery_costing_settings"
               name="Project Delivery Costing"
-              parent="project.menu_project_config"
+              parent="sale.menu_sale_config"
               action="action_dvz_project_delivery_costing_settings"
               groups="base.group_system"
               sequence="20"/>

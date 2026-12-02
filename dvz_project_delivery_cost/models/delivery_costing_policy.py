@@ -14,7 +14,7 @@ DELIVERY_COSTING_SCOPES = [
 def get_delivery_costing_policy(env):
     """Read the global policy, retaining the old checkbox's account-wide scope."""
     parameters = env['ir.config_parameter'].sudo()
-    scope = parameters.get_param(SCOPE_PARAMETER, 'none')
+    scope = parameters.get_param(SCOPE_PARAMETER, 'all')
     if scope not in {'all', 'none', 'selected'}:
         scope = 'none'
     try:
