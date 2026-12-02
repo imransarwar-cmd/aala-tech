@@ -77,13 +77,6 @@ class StockMove(models.Model):
                 qty = move.product_uom._compute_quantity(qty, sale_uom)
             date = move.picking_id.date_done or move.date
             price = line.order_id.currency_id._convert(line.price_unit, currency, company, fields.Date.to_date(date), round=False)
-            # Header is authoritative. Remove obsolete derived allocations only
-            # during an unrestricted sync, never during an account-specific refresh.
-            if header and account_ids is None:
-                self.env.cr.execute('SELECT pg_advisory_xact_lock(%s, %s)', (move.id, 0))
-                obsolete = Cost.search([('stock_move_id', '=', move.id), ('company_id', '=', company.id), ('analytic_account_id', '!=', header.id)])
-                stats['removed'] += len(obsolete)
-                obsolete.unlink()
             for account in accounts:
                 vals = dict(analytic_account_id=account.id, stock_move_id=move.id,
                     picking_id=move.picking_id.id, sale_order_id=line.order_id.id,
