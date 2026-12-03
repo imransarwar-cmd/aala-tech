@@ -54,6 +54,14 @@
     .dvz_table_hint { font-size: .82rem; color: var(--dvz-muted); margin: .6rem 0 .8rem; }
     .dvz_cost_table .o_list_table thead { background: #f6f7fb; }
     .dvz_cost_table .o_list_table td, .dvz_cost_table .o_list_table th { vertical-align: middle; }
+    .dvz_cost_table .o_list_table > tfoot > tr > td.o_list_number {
+        // Odoo's fixed-width footer cells otherwise ellipsize long totals.
+        white-space: normal;
+        overflow-wrap: anywhere;
+        overflow: hidden;
+        text-overflow: clip;
+        text-align: right;
+    }
     .dvz_cost_table .o_data_row:hover { background: #f7f5fc; }
     .dvz_scope_note { color: var(--dvz-muted); font-size: .8rem; border-top: 1px solid var(--dvz-line); padding-top: .85rem; margin-top: 1rem; }
     @media (max-width: 1100px) { .dvz_quick_links { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

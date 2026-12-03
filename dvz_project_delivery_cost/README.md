@@ -1,6 +1,6 @@
 # DVZ Project Delivery Costing
 
-Version **19.0.2.3.4** — Odoo 19
+Version **19.0.2.3.5** — Odoo 19
 
 ## Project dashboard
 
@@ -147,8 +147,8 @@ reloads stock quantities.
 These three amounts are separate quantity-based reference values. They do not
 change **Posted Cost**, the project totals or the accounting ledger. Stock
 Amount uses the project's existing allocated rate; it is not Odoo's inventory
-valuation. Calculations retain the full rate precision and displayed amounts
-follow the company currency precision.
+valuation. Calculations use the existing allocated unit cost and displayed
+amounts follow the company currency precision.
 
 Product Summary uses a common product UoM. Source details convert each SO, PO
 or stock quantity into the accounting UoM before multiplying by the allocated
@@ -160,6 +160,27 @@ The rate remains the existing allocated posted cost divided by accounting
 quantity. For example, a posted project cost of 300 with accounting quantity 10
 gives an allocated rate of 30. If Project PO Qty is 5, its requested reference
 amount is 5 × 30 = 150. The authoritative posted project cost remains 300.
+
+## Bottom column totals
+
+Product Summary shows bottom totals for SO Delivered Qty, Project PO Qty,
+Allocated Received Qty, Full PO Qty, Full Received Qty, Stock Qty, Accounting
+Qty, SO Delivered Amount, Project PO Amount, Stock Amount, and Entries. The
+existing Posted Cost total remains. Optional columns show their totals when
+enabled. Allocated Unit Cost is a per-unit rate and has no sum footer.
+
+The screen uses Odoo's native list totals for the product rows on the currently
+loaded page. Excel Product Summary totals cover all exported rows. Quantity
+totals add the row values in each column; if products use
+different UoMs, those totals are not a single converted inventory measurement.
+Unavailable blank values do not add to the totals, and credits/negative values
+retain their sign. An all-unavailable column can show a zero footer; consult the
+row quantity notes before treating it as a verified balance. Long footer amounts
+can wrap so the full number and currency remain readable.
+
+Cost Transactions and source-detail lists keep their posted-cost footer.
+Their repeated SO/PO/stock context is not summed again; Product Summary provides
+the corresponding consolidated column totals.
 
 ## Accounting basis
 

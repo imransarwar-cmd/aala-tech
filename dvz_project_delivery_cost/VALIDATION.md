@@ -1,4 +1,4 @@
-# Validation — version 19.0.2.3.4
+# Validation — version 19.0.2.3.5
 
 ## Executed checks
 
@@ -10,6 +10,12 @@ python3 -m unittest discover -s tests -p 'test_cost*.py'
 
 Covered behavior:
 
+- Product Summary footers total seven quantity columns, three reference amount
+  columns and the cost-entry count, alongside the existing Posted Cost total.
+  The matching Excel totals preserve signed values and exclude unavailable
+  blanks. Allocated Unit Cost has no sum, and repeated source-detail reference
+  values are not totalled. Native screen totals cover the loaded page; Excel
+  totals cover all exported product rows.
 - Actual warehouse on-hand is grouped once per refresh by exact product
   variant, selected company, internal location and company ownership. Reserved
   units are included; negative stock and a known zero are preserved. Inherited
@@ -77,6 +83,8 @@ Framework and packaging checks:
   dashboard buttons are retained.
 - Dashboard stylesheet compiles; responsive grid and monetary wrapping were
   reviewed. Existing company/access checks remain in effect.
+- Footer number/currency wrapping has a narrowly scoped style override; it
+  removes native ellipsis without changing other Odoo lists or column widths.
 - ZIP integrity and the single dvz_project_delivery_cost addon root checked.
 
 ## Verification limits

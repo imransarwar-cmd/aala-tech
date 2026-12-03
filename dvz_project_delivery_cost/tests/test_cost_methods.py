@@ -751,11 +751,11 @@ class ExportTests(unittest.TestCase):
                 expense_account_id=linked('account.account', 10, display_name='Direct expense'),
                 payment_status='not_paid', amount=amount,
                 is_other_expense=identifier == 2, other_expense_reason='service' if identifier == 2 else False,
-                stock_qty=8 if identifier == 1 else 0, stock_quantity_valid=identifier == 1,
+                stock_qty=-8 if identifier == 1 else 0, stock_quantity_valid=identifier == 1,
                 stock_uom_id=SimpleNamespace(name='Units'),
                 so_delivered_amount=300, so_delivered_amount_valid=True,
                 po_ordered_amount=1600, po_ordered_amount_valid=True,
-                stock_amount=800 if identifier == 1 else 0, stock_amount_valid=identifier == 1,
+                stock_amount=-800 if identifier == 1 else 0, stock_amount_valid=identifier == 1,
             ))
         details = Records('dvz.delivery.cost.summary.line', details)
         product = record('dvz.delivery.cost.product.line', 1,
@@ -768,8 +768,8 @@ class ExportTests(unittest.TestCase):
             quantity=5, unit_cost=100, amount=500, direct_cost=500, indirect_cost=0,
             partner_ids=partner, purchase_ids=purchase, move_ids=move, source_count=2,
             source_line_ids=details, quantity_warning='', accounting_quantity_valid=True, unit_cost_available=True,
-            stock_qty=8, stock_quantity_valid=True, so_delivered_amount=300, so_delivered_amount_valid=True,
-            po_ordered_amount=1600, po_ordered_amount_valid=True, stock_amount=800, stock_amount_valid=True,
+            stock_qty=-8, stock_quantity_valid=True, so_delivered_amount=300, so_delivered_amount_valid=True,
+            po_ordered_amount=1600, po_ordered_amount_valid=True, stock_amount=-800, stock_amount_valid=True,
         )
         refund = record('account.move', 9, move_type='out_refund', name='RINV/9',
                         invoice_date=datetime.date(2026, 8, 20), currency_id=SimpleNamespace(name='SAR'),
@@ -837,16 +837,21 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(expenses['C2'].value, 'Service product')
         self.assertEqual(expenses['O3'].value, -100)
         self.assertTrue(all(expenses.column_dimensions[column].hidden for column in ('B', 'D', 'F')))
-        self.assertEqual((products['AA1'].value, products['AA2'].value), ('Stock Qty', 8))
-        self.assertEqual((products['AB2'].value, products['AC2'].value, products['AD2'].value), (300, 1600, 800))
-        self.assertEqual((details['AD2'].value, details['AF2'].value, details['AG2'].value, details['AH2'].value), (8, 300, 1600, 800))
+        self.assertEqual((products['AA1'].value, products['AA2'].value), ('Stock Qty', -8))
+        self.assertEqual((products['AB2'].value, products['AC2'].value, products['AD2'].value), (300, 1600, -800))
+        self.assertEqual((details['AD2'].value, details['AF2'].value, details['AG2'].value, details['AH2'].value), (-8, 300, 1600, -800))
         self.assertIsNone(details['AD3'].value)
         self.assertIsNone(details['AH3'].value)
         self.assertFalse(products.column_dimensions['AA'].hidden)
         self.assertTrue(products.column_dimensions['AB'].hidden)
         self.assertTrue(details.column_dimensions['AF'].hidden)
         self.assertEqual(products['N3'].value, 500)
-        self.assertIsNone(products['AB3'].value)
+        for column, expected in {
+            'H': 3, 'I': 16, 'J': 8, 'L': 5, 'T': 2, 'Y': 20, 'Z': 10,
+            'AA': -8, 'AB': 300, 'AC': 1600, 'AD': -800,
+        }.items():
+            self.assertEqual(products[column + '3'].value, expected)
+        self.assertIsNone(products['M3'].value)
         self.assertIsNone(details['AF4'].value)
 
     def test_unavailable_quantities_and_unit_cost_export_as_blank(self):
@@ -867,6 +872,11 @@ class ExportTests(unittest.TestCase):
         sheet = openpyxl.load_workbook(io.BytesIO(base64.b64decode(fixture.export_file))).active
         self.assertTrue(all(sheet[cell].value is None for cell in ('H2', 'I2', 'J2', 'L2', 'M2', 'Y2', 'Z2', 'AA2', 'AB2', 'AC2', 'AD2')))
         self.assertEqual(sheet['N2'].value, 500)
+        for column in ('H', 'I', 'J', 'L', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD'):
+            self.assertEqual(sheet[column + '3'].value, 0)
+        self.assertEqual(sheet['T3'].value, 2)
+        self.assertEqual(sheet['N3'].value, 500)
+        self.assertIsNone(sheet['M3'].value)
 
 
 if __name__ == '__main__':

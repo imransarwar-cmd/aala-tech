@@ -145,34 +145,34 @@
                   <field name="category" optional="hide"/>
                   <field name="partner_ids" string="Suppliers" widget="many2many_tags" optional="hide"/>
                   <field name="so_quantity_valid" column_invisible="1"/>
-                  <field name="so_delivered_qty" string="SO Delivered Qty" invisible="not so_quantity_valid" optional="show"/>
+                  <field name="so_delivered_qty" string="SO Delivered Qty" invisible="not so_quantity_valid" optional="show" sum="Total SO Delivered Qty"/>
                   <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
                   <field name="po_ordered_quantity_valid" column_invisible="1"/>
-                  <field name="po_ordered_qty" string="Project PO Qty" optional="show" invisible="not po_ordered_quantity_valid"/>
+                  <field name="po_ordered_qty" string="Project PO Qty" optional="show" invisible="not po_ordered_quantity_valid" sum="Total Project PO Qty"/>
                   <field name="po_full_ordered_quantity_valid" column_invisible="1"/>
-                  <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide" invisible="not po_full_ordered_quantity_valid"/>
+                  <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide" invisible="not po_full_ordered_quantity_valid" sum="Total Full PO Qty"/>
                   <field name="po_received_quantity_valid" column_invisible="1"/>
-                  <field name="po_received_qty" string="Allocated Received Qty" optional="hide" invisible="not po_received_quantity_valid"/>
+                  <field name="po_received_qty" string="Allocated Received Qty" optional="hide" invisible="not po_received_quantity_valid" sum="Total Allocated Received Qty"/>
                   <field name="po_full_received_quantity_valid" column_invisible="1"/>
-                  <field name="po_full_received_qty" string="Full Received Qty" optional="hide" invisible="not po_full_received_quantity_valid"/>
+                  <field name="po_full_received_qty" string="Full Received Qty" optional="hide" invisible="not po_full_received_quantity_valid" sum="Total Full Received Qty"/>
                   <field name="stock_quantity_valid" column_invisible="1"/>
-                  <field name="stock_qty" string="Stock Qty" optional="show" invisible="not stock_quantity_valid" help="Selected-company owned quantity on hand in internal warehouse locations, including reserved units. Uses the product UoM and is not allocated by project percentage. Blank when unavailable or not stock tracked."/>
+                  <field name="stock_qty" string="Stock Qty" optional="show" invisible="not stock_quantity_valid" help="Selected-company owned quantity on hand in internal warehouse locations, including reserved units. Uses the product UoM and is not allocated by project percentage. Blank when unavailable or not stock tracked." sum="Total Stock Qty"/>
                   <field name="accounting_quantity_valid" column_invisible="1"/>
-                  <field name="quantity" string="Accounting Qty" optional="show" invisible="not accounting_quantity_valid"/>
+                  <field name="quantity" string="Accounting Qty" optional="show" invisible="not accounting_quantity_valid" sum="Total Accounting Qty"/>
                   <field name="uom_id"/>
                   <field name="unit_cost_available" column_invisible="1"/>
                   <field name="unit_cost" string="Allocated Unit Cost" optional="show" invisible="not unit_cost_available"/>
                   <field name="so_delivered_amount_valid" column_invisible="1"/>
-                  <field name="so_delivered_amount" string="SO Delivered Amount" widget="monetary" optional="hide" invisible="not so_delivered_amount_valid" help="Reference only: SO Delivered Qty × Allocated Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="so_delivered_amount" string="SO Delivered Amount" widget="monetary" optional="hide" invisible="not so_delivered_amount_valid" help="Reference only: SO Delivered Qty × Allocated Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total SO Delivered Amount"/>
                   <field name="po_ordered_amount_valid" column_invisible="1"/>
-                  <field name="po_ordered_amount" string="Project PO Amount" widget="monetary" optional="hide" invisible="not po_ordered_amount_valid" help="Reference only: Project PO Qty × Allocated Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="po_ordered_amount" string="Project PO Amount" widget="monetary" optional="hide" invisible="not po_ordered_amount_valid" help="Reference only: Project PO Qty × Allocated Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Project PO Amount"/>
                   <field name="stock_amount_valid" column_invisible="1"/>
-                  <field name="stock_amount" string="Stock Amount" widget="monetary" optional="hide" invisible="not stock_amount_valid" help="Reference only: Stock Qty × Allocated Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="stock_amount" string="Stock Amount" widget="monetary" optional="hide" invisible="not stock_amount_valid" help="Reference only: Stock Qty × Allocated Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Stock Amount"/>
                   <field name="purchase_ids" string="Full Purchase Orders" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchases', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete linked Purchase Orders."/>
                   <field name="purchase_line_count" string="PO Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchase_lines', 'icon': 'fa-list-ul', 'show_count': True}" help="Open only the exact PO lines used by this product summary."/>
                   <field name="analytic_line_count" string="Analytic Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_analytic_lines', 'icon': 'fa-book', 'show_count': True}" help="Open only the analytic entries included in this product summary."/>
                   <field name="move_ids" string="Bills / Journal" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_bills', 'icon': 'fa-file-text-o', 'use_relation_name': True}" help="Open the linked vendor bills and journal entries."/>
-                  <field name="source_count" string="Entries" optional="hide"/>
+                  <field name="source_count" string="Entries" optional="hide" sum="Total Cost Entries"/>
                   <field name="source_line_ids" string="Cost Sources" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_sources', 'icon': 'fa-search-plus'}" help="Inspect the exact transactions that make up this product's posted cost."/>
                   <field name="quantity_warning" string="Quantity Note" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_sources', 'icon': 'fa-exclamation-triangle', 'icon_only': True, 'value_as_title': True, 'warning': True}" help="Inspect source records for unavailable quantities or unit costs."/>
                   <field name="currency_id" column_invisible="1"/>

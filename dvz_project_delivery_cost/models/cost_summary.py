@@ -510,6 +510,8 @@ class CostSummary(models.TransientModel):
         count_format = book.add_format({'num_format': '0'})
         percent_format = book.add_format({'num_format': '0.00"%"'})
         total_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.00;[Red](#,##0.00)'})
+        total_qty_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.####;[Red](#,##0.####)'})
+        total_count_format = book.add_format({'bold': True, 'top': 1, 'num_format': '0'})
         products = book.add_worksheet('Product Summary')
         products.activate()
         products.freeze_panes(1, 0)
@@ -572,6 +574,25 @@ class CostSummary(models.TransientModel):
         products.write(total_row, 5, 'Total', total_format)
         for column, value in ((13, self.total_cost), (14, self.direct_cost), (15, self.indirect_cost)):
             products.write_number(total_row, column, value, total_format)
+        for column, value_field, valid_field in (
+            (7, 'so_delivered_qty', 'so_quantity_valid'),
+            (8, 'po_ordered_qty', 'po_ordered_quantity_valid'),
+            (9, 'po_received_qty', 'po_received_quantity_valid'),
+            (11, 'quantity', 'accounting_quantity_valid'),
+            (24, 'po_full_ordered_qty', 'po_full_ordered_quantity_valid'),
+            (25, 'po_full_received_qty', 'po_full_received_quantity_valid'),
+            (26, 'stock_qty', 'stock_quantity_valid'),
+        ):
+            total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
+            products.write_number(total_row, column, total, total_qty_format)
+        for column, value_field, valid_field in (
+            (27, 'so_delivered_amount', 'so_delivered_amount_valid'),
+            (28, 'po_ordered_amount', 'po_ordered_amount_valid'),
+            (29, 'stock_amount', 'stock_amount_valid'),
+        ):
+            total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
+            products.write_number(total_row, column, total, total_format)
+        products.write_number(total_row, 19, sum(line.source_count for line in self.product_line_ids), total_count_format)
         products.write(total_row + 2, 5, 'Currency: %s. Hidden date, description and code columns can be unhidden in Excel.' % self.currency_id.name)
         products.write(total_row + 3, 5, 'Allocated unit cost uses accounting quantity, not SO delivered quantity. Full signed postings are retained in Cost Details.')
         products.write(total_row + 4, 5, 'Project PO/received quantities use each original PO line current project share; unallocated quantities are excluded. Hidden Full PO/Received Qty columns preserve the original totals.')

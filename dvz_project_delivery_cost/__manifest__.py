@@ -1,6 +1,6 @@
 {
     'name': 'DVZ Project Delivery Costing',
-    'version': '19.0.2.3.4',
+    'version': '19.0.2.3.5',
     'summary': 'Project costing with warehouse stock, quantity amounts and optional source columns',
     'category': 'Projects/Accounting',
     'license': 'LGPL-3',
