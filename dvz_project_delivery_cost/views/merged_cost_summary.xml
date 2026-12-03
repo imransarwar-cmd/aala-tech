@@ -1,8 +1,379 @@
 <?xml version='1.0' encoding='utf-8'?>
 <odoo>
- <record id="actual_cost_summary_form" model="ir.ui.view"><field name="name">dvz.actual.cost.summary.form</field><field name="model">dvz.delivery.cost.summary</field><field name="arch" type="xml"><form string="Project Costing"><header><button name="action_refresh" type="object" string="Refresh Costing" class="oe_highlight"/><button name="action_export" type="object" string="Export Excel"/><button name="action_orders" type="object" string="Sales Orders"/><button name="action_purchases" type="object" string="Purchase Orders"/><button name="action_bills" type="object" string="Vendor Bills"/><button name="action_invoices" type="object" string="Customer Invoices"/></header><sheet><h1><field name="name" readonly="1"/></h1><group><group><field name="company_id"/><field name="account_id"/><field name="sale_order_id"/><field name="so_products_only"/><field name="currency_id" invisible="1"/><field name="project_value"/><field name="direct_cost"/><field name="indirect_cost"/></group><group><field name="total_cost"/><field name="profit"/><field name="margin"/><field name="invoiced"/><field name="outstanding"/></group></group><field name="note" nolabel="1"/><field name="line_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="date"/><field name="category"/><field name="description"/><field name="partner_id"/><field name="product_id" optional="show"/><field name="dvz_product_code" string="Product Code" optional="show"/><field name="dvz_product_description" string="Product Description" optional="show"/><field name="so_delivered_qty" string="SO Delivered Qty"/><field name="has_so_delivery_moves" column_invisible="1"/><button name="action_open_so_delivered_moves" type="object" icon="fa-external-link" string="Delivery Lines" title="Open only completed customer-delivery stock moves for this Sales Order and product" invisible="not has_so_delivery_moves"/><field name="po_ordered_qty" optional="show"/><field name="po_received_qty" optional="show"/><field name="quantity" string="Analytic Qty" optional="hide"/><field name="uom_id"/><field name="unit_cost"/><field name="purchase_id"/><field name="cost_source" optional="show"/><field name="po_line_id" optional="hide"/><button name="action_open_purchase" type="object" icon="fa-external-link" invisible="not purchase_id"/><field name="move_id"/><button name="action_open_bill" type="object" icon="fa-external-link" invisible="not move_id"/><field name="analytic_line_id" optional="hide"/><field name="payment_status"/><field name="currency_id" column_invisible="1"/><field name="amount" sum="Total Cost"/></list></field></sheet></form></field></record>
- <record id="actual_cost_summary_action" model="ir.actions.act_window"><field name="name">Project Costing</field><field name="res_model">dvz.delivery.cost.summary</field><field name="view_mode">form</field></record>
- <menuitem id="actual_cost_summary_menu" name="Project Costing" parent="sale.menu_sale_report" action="actual_cost_summary_action" groups="account.group_account_user,account.group_account_manager" sequence="46"/>
- <record id="actual_cost_sale_form" model="ir.ui.view"><field name="name">sale.order.actual.cost.summary</field><field name="model">sale.order</field><field name="inherit_id" ref="sale.view_order_form"/><field name="arch" type="xml"><xpath expr="//div[@name='button_box']" position="inside"><button name="action_dvz_actual_cost_summary" type="object" class="oe_stat_button" icon="fa-calculator" string="Project Costing" groups="account.group_account_user,account.group_account_manager"/></xpath></field></record>
-<menuitem id="costing_summary_shortcut" name="Project Costing" parent="costing_root_menu" action="actual_cost_summary_action" groups="account.group_account_user,account.group_account_manager" sequence="20"/>
+  <record id="actual_cost_summary_form" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.summary.form</field>
+    <field name="model">dvz.delivery.cost.summary</field>
+    <field name="arch" type="xml">
+      <form string="Project Costing" class="dvz_cost_dashboard">
+        <header>
+          <button name="action_refresh" type="object" string="Refresh Costing" class="oe_highlight" icon="fa-refresh"/>
+          <button name="action_export" type="object" string="Export Excel" icon="fa-file-excel-o"/>
+        </header>
+        <sheet>
+          <div class="dvz_heading">
+            <div>
+              <span class="dvz_eyebrow">Project overview</span>
+              <h1>
+                <field name="name" readonly="1"/>
+              </h1>
+              <p class="dvz_subtitle">Costs, deliveries and source records in one place.</p>
+            </div>
+            <div class="dvz_currency">Currency <field name="currency_id" readonly="1" options="{'no_open': True}"/></div>
+          </div>
+          <div class="dvz_scope">
+            <group col="4">
+              <field name="company_id" options="{'no_create': True}"/>
+              <field name="account_id" options="{'no_create': True}"/>
+              <field name="order_ids" invisible="1"/>
+              <field name="sale_order_id" readonly="0" domain="[('id', 'in', order_ids)]" options="{'no_create': True}"/>
+              <field name="so_products_only" invisible="not sale_order_id"/>
+            </group>
+          </div>
+          <div class="alert alert-info" role="status" invisible="not sale_order_id or not so_products_only">Product filter is active: costs follow the selected SO products. Contract value and customer invoices still cover the whole project.</div><div class="dvz_kpis">
+            <div class="dvz_kpi dvz_kpi_primary">
+              <span class="dvz_kpi_label">Contract Value</span>
+              <div class="dvz_kpi_value">
+                <field name="project_value" widget="monetary"/>
+              </div>
+              <span class="dvz_kpi_hint">Confirmed sales, excluding VAT</span>
+            </div>
+            <div class="dvz_kpi dvz_kpi_primary">
+              <span class="dvz_kpi_label">Total Posted Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="total_cost" widget="monetary"/>
+              </div>
+              <span class="dvz_kpi_hint">Included accounting allocations</span>
+            </div>
+            <div class="dvz_kpi dvz_kpi_teal">
+              <span class="dvz_kpi_label">Value Less Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="profit" widget="monetary" decoration-danger="profit &lt; 0"/>
+              </div>
+              <span class="dvz_kpi_hint">Contract value less included cost</span>
+            </div>
+            <div class="dvz_kpi dvz_kpi_teal">
+              <span class="dvz_kpi_label">Margin</span>
+              <div class="dvz_kpi_value"><field name="margin" digits="[16, 2]"/> %</div>
+              <span class="dvz_kpi_hint">Based on contract value</span>
+            </div>
+            <div class="dvz_kpi">
+              <span class="dvz_kpi_label">Direct Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="direct_cost" widget="monetary"/>
+              </div>
+            </div>
+            <div class="dvz_kpi">
+              <span class="dvz_kpi_label">Indirect Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="indirect_cost" widget="monetary"/>
+              </div>
+            </div>
+            <div class="dvz_kpi">
+              <span class="dvz_kpi_label">Invoiced</span>
+              <div class="dvz_kpi_value">
+                <field name="invoiced" widget="monetary"/>
+              </div>
+              <span class="dvz_kpi_hint">Posted customer invoices, excluding VAT</span>
+            </div>
+            <div class="dvz_kpi dvz_kpi_amber">
+              <span class="dvz_kpi_label">Outstanding</span>
+              <div class="dvz_kpi_value">
+                <field name="outstanding" widget="monetary"/>
+              </div>
+              <span class="dvz_kpi_hint">Customer balance, including VAT</span>
+            </div>
+          </div>
+          <div class="dvz_quick_links">
+            <button name="action_delivery_costing" type="object" class="dvz_quick_link">
+              <i class="fa fa-truck" aria-hidden="true"/>
+              <span>Delivery Costing</span>
+              <field name="delivery_line_count"/>
+            </button>
+            <button name="action_analytic_entries" type="object" class="dvz_quick_link">
+              <i class="fa fa-book" aria-hidden="true"/>
+              <span>Analytic Transactions</span>
+              <field name="analytic_entry_count"/>
+            </button>
+            <button name="action_orders" type="object" class="dvz_quick_link">
+              <i class="fa fa-shopping-cart" aria-hidden="true"/>
+              <span>Sales Orders</span>
+            </button>
+            <button name="action_purchases" type="object" class="dvz_quick_link">
+              <i class="fa fa-shopping-bag" aria-hidden="true"/>
+              <span>Purchase Orders</span>
+            </button>
+            <button name="action_bills" type="object" class="dvz_quick_link">
+              <i class="fa fa-file-text-o" aria-hidden="true"/>
+              <span>Vendor Bills</span>
+            </button>
+            <button name="action_invoices" type="object" class="dvz_quick_link">
+              <i class="fa fa-credit-card" aria-hidden="true"/>
+              <span>Customer Invoices</span>
+            </button>
+          </div>
+          <div class="dvz_section_heading">
+            <h3>Cost breakdown</h3>
+            <span class="dvz_count"><field name="product_count"/> products</span>
+            <span class="dvz_count"><field name="transaction_count"/> entries</span>
+          </div>
+          <notebook>
+            <page string="Product Summary" name="dvz_products">
+              <p class="dvz_table_hint">One row per product. Use PO Lines or Analytic Lines to open its exact sources. Date, descriptions and product code are available from the column selector.</p>
+              <field name="product_line_ids" nolabel="1" class="dvz_cost_table">
+                <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+                  <field name="row_number" string="No."/>
+                  <field name="dvz_product_code" string="Product Code" optional="hide"/>
+                  <field name="product_name" string="Product"/>
+                  <field name="date" optional="hide"/>
+                  <field name="description" optional="hide"/>
+                  <field name="category" optional="hide"/>
+                  <field name="partner_ids" string="Suppliers" widget="many2many_tags" optional="hide"/>
+                  <field name="so_quantity_valid" column_invisible="1"/><field name="so_delivered_qty" string="SO Delivered Qty" invisible="not so_quantity_valid"/>
+                  <field name="has_so_delivery_moves" column_invisible="1"/>
+                  <button name="action_open_so_delivered_moves" type="object" icon="fa-truck" title="Open only this product's completed delivery lines" invisible="not has_so_delivery_moves"/>
+                  <field name="po_ordered_quantity_valid" column_invisible="1"/><field name="po_ordered_qty" string="PO Ordered Qty" optional="show" invisible="not po_ordered_quantity_valid"/>
+                  <field name="po_received_quantity_valid" column_invisible="1"/><field name="po_received_qty" string="PO Received Qty" optional="hide" invisible="not po_received_quantity_valid"/>
+                  <field name="accounting_quantity_valid" column_invisible="1"/><field name="quantity" string="Accounting Qty" optional="show" invisible="not accounting_quantity_valid"/>
+                  <field name="uom_id"/>
+                  <field name="unit_cost_available" column_invisible="1"/><field name="unit_cost" string="Allocated Unit Cost" optional="show" invisible="not unit_cost_available"/>
+                  <field name="purchase_ids" string="Purchase Orders" widget="many2many_tags" optional="show"/>
+                  <button name="action_open_purchases" type="object" icon="fa-external-link" title="Open the complete linked Purchase Orders" invisible="not purchase_ids"/>
+                  <field name="purchase_line_count" column_invisible="1"/>
+                  <button name="action_open_purchase_lines" type="object" string="PO Lines" icon="fa-list-ul" title="Open only the exact PO lines used by this product summary" invisible="not purchase_line_count"/>
+                  <field name="analytic_line_count" column_invisible="1"/>
+                  <button name="action_open_analytic_lines" type="object" string="Analytic Lines" icon="fa-book" title="Open only the analytic entries included in this product summary" invisible="not analytic_line_count"/>
+                  <field name="move_ids" column_invisible="1"/>
+                  <button name="action_open_bills" type="object" icon="fa-file-text-o" title="Open linked vendor bills and journal entries" invisible="not move_ids"/>
+                  <field name="source_count" string="Entries" optional="show"/>
+                  <button name="action_open_sources" type="object" icon="fa-search-plus" title="Inspect the transactions that make up this product's cost"/>
+                  <field name="quantity_warning" string="Quantity Note" optional="hide"/>
+                  <button name="action_open_sources" type="object" icon="fa-exclamation-triangle" title="Some quantities or unit costs are unavailable. Inspect the source records." invisible="not quantity_warning" class="text-warning"/><field name="currency_id" column_invisible="1"/>
+                  <field name="amount" string="Posted Cost" sum="Total Posted Cost"/>
+                </list>
+              </field>
+            </page>
+            <page string="Cost Transactions" name="dvz_transactions">
+              <p class="dvz_table_hint">Each row is a posted analytic entry. SO and PO quantities are reference values and may repeat here. Allocated Unit Cost uses Accounting Qty.</p>
+              <field name="line_ids" nolabel="1" class="dvz_cost_table">
+                <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+                  <field name="row_number" string="No."/>
+                  <field name="dvz_product_code" string="Product Code" optional="hide"/>
+                  <field name="product_name" string="Product"/>
+                  <field name="date" optional="hide"/>
+                  <field name="description" optional="hide"/>
+                  <field name="dvz_product_description" string="Product Description" optional="hide"/>
+                  <field name="category" optional="show"/>
+                  <field name="partner_id" string="Supplier" optional="show"/>
+                  <field name="so_delivered_qty" string="SO Delivered Qty"/>
+                  <field name="so_uom_id" string="SO Qty UoM" optional="hide"/><field name="has_so_delivery_moves" column_invisible="1"/>
+                  <button name="action_open_so_delivered_moves" type="object" icon="fa-truck" title="Open this product's completed customer delivery lines" invisible="not has_so_delivery_moves"/>
+                  <field name="po_ordered_qty" optional="show"/>
+                  <field name="po_received_qty" optional="hide"/>
+                  <field name="po_uom_id" string="PO Qty UoM" optional="hide"/><field name="quantity" string="Accounting Qty" optional="show"/>
+                  <field name="uom_id"/>
+                  <field name="unit_cost" string="Allocated Unit Cost" optional="show"/>
+                  <field name="purchase_id" string="Purchase Order" optional="show"/>
+                  <button name="action_open_purchase" type="object" icon="fa-external-link" title="Open the complete Purchase Order" invisible="not purchase_id"/>
+                  <field name="po_line_id" string="Matched PO Line" optional="hide"/>
+                  <button name="action_open_purchase_line" type="object" string="PO Line" icon="fa-list-ul" title="Open only the exact Purchase Order line behind this transaction" invisible="not po_line_id"/>
+                  <field name="analytic_line_id" optional="hide"/>
+                  <button name="action_open_analytic_line" type="object" string="Analytic Line" icon="fa-book" title="Open only the exact analytic entry behind this transaction" invisible="not analytic_line_id"/>
+                  <field name="journal_item_id" optional="hide"/>
+                  <button name="action_open_journal_item" type="object" icon="fa-search" title="Open the exact posted journal item" invisible="not journal_item_id"/>
+                  <field name="move_id" string="Bill / Journal" optional="hide"/>
+                  <button name="action_open_bill" type="object" icon="fa-file-text-o" title="Open the complete vendor bill or journal entry" invisible="not move_id"/>
+                  <field name="payment_status" optional="hide"/>
+                  <field name="cost_source" optional="hide"/>
+                  <field name="currency_id" column_invisible="1"/>
+                  <field name="amount" string="Posted Cost" sum="Total Posted Cost"/>
+                </list>
+              </field>
+            </page>
+          </notebook>
+          <div class="dvz_scope_note">
+            <field name="note" nolabel="1"/>
+          </div>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="actual_cost_source_list" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.sources.list</field>
+    <field name="model">dvz.delivery.cost.summary.line</field>
+    <field name="arch" type="xml">
+      <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+        <field name="row_number" string="No."/>
+        <field name="dvz_product_code" string="Product Code" optional="hide"/>
+        <field name="product_name" string="Product"/>
+        <field name="date" optional="hide"/>
+        <field name="description" optional="hide"/>
+        <field name="dvz_product_description" string="Product Description" optional="hide"/>
+        <field name="category" optional="show"/>
+        <field name="partner_id" string="Supplier" optional="show"/>
+        <field name="so_delivered_qty" string="SO Delivered Qty"/>
+        <field name="so_uom_id" string="SO Qty UoM" optional="hide"/><field name="has_so_delivery_moves" column_invisible="1"/>
+        <button name="action_open_so_delivered_moves" type="object" icon="fa-truck" title="Open this product's completed customer delivery lines" invisible="not has_so_delivery_moves"/>
+        <field name="po_ordered_qty" optional="show"/>
+        <field name="po_received_qty" optional="hide"/>
+        <field name="po_uom_id" string="PO Qty UoM" optional="hide"/><field name="quantity" string="Accounting Qty" optional="show"/>
+        <field name="uom_id"/>
+        <field name="unit_cost" string="Allocated Unit Cost" optional="show"/>
+        <field name="purchase_id" string="Purchase Order" optional="show"/>
+        <button name="action_open_purchase" type="object" icon="fa-external-link" title="Open the complete Purchase Order" invisible="not purchase_id"/>
+        <field name="po_line_id" string="Matched PO Line" optional="hide"/>
+        <button name="action_open_purchase_line" type="object" string="PO Line" icon="fa-list-ul" title="Open only the exact Purchase Order line behind this transaction" invisible="not po_line_id"/>
+        <field name="analytic_line_id" optional="hide"/>
+        <button name="action_open_analytic_line" type="object" string="Analytic Line" icon="fa-book" title="Open only the exact analytic entry behind this transaction" invisible="not analytic_line_id"/>
+        <field name="journal_item_id" optional="hide"/>
+        <button name="action_open_journal_item" type="object" icon="fa-search" title="Open the exact posted journal item" invisible="not journal_item_id"/>
+        <field name="move_id" string="Bill / Journal" optional="hide"/>
+        <button name="action_open_bill" type="object" icon="fa-file-text-o" title="Open the complete vendor bill or journal entry" invisible="not move_id"/>
+        <field name="payment_status" optional="hide"/>
+        <field name="cost_source" optional="hide"/>
+        <field name="currency_id" column_invisible="1"/>
+        <field name="amount" string="Posted Cost" sum="Total Posted Cost"/>
+      </list>
+    </field>
+  </record>
+  <record id="actual_cost_source_form" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.source.form</field>
+    <field name="model">dvz.delivery.cost.summary.line</field>
+    <field name="arch" type="xml">
+      <form string="Cost Source" create="0" edit="0" delete="0">
+        <header>
+          <button name="action_open_purchase" type="object" string="Full PO" invisible="not purchase_id"/>
+          <button name="action_open_purchase_line" type="object" string="PO Line" invisible="not po_line_id"/>
+          <button name="action_open_analytic_line" type="object" string="Analytic Line" invisible="not analytic_line_id"/>
+          <button name="action_open_journal_item" type="object" string="Journal Item" invisible="not journal_item_id"/>
+          <button name="action_open_bill" type="object" string="Bill / Journal" invisible="not move_id"/>
+        </header>
+        <sheet>
+          <group>
+            <group>
+              <field name="row_number"/>
+              <field name="dvz_product_code"/>
+              <field name="product_name"/>
+              <field name="date"/>
+              <field name="description"/>
+              <field name="partner_id"/>
+              <field name="category"/>
+            </group>
+            <group>
+              <field name="currency_id" invisible="1"/>
+              <field name="so_delivered_qty"/>
+              <field name="po_ordered_qty"/>
+              <field name="po_received_qty"/>
+              <field name="quantity" string="Accounting Qty"/>
+              <field name="uom_id"/>
+              <field name="unit_cost" string="Allocated Unit Cost"/>
+              <field name="amount" string="Posted Cost"/>
+            </group>
+          </group>
+          <group string="Exact Source Records">
+            <field name="purchase_id"/>
+            <field name="po_line_id"/>
+            <field name="analytic_line_id"/>
+            <field name="journal_item_id"/>
+            <field name="move_id"/>
+            <field name="expense_account_id"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="actual_cost_product_form" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.product.form</field>
+    <field name="model">dvz.delivery.cost.product.line</field>
+    <field name="arch" type="xml">
+      <form string="Product Cost" create="0" edit="0" delete="0">
+        <header>
+          <button name="action_open_purchases" type="object" string="Full POs" invisible="not purchase_ids"/>
+          <button name="action_open_purchase_lines" type="object" string="PO Lines" invisible="not purchase_line_count"/>
+          <button name="action_open_analytic_lines" type="object" string="Analytic Lines" invisible="not analytic_line_count"/>
+          <button name="action_open_sources" type="object" string="Cost Sources"/>
+          <button name="action_open_so_delivered_moves" type="object" string="Delivery Lines" invisible="not has_so_delivery_moves"/>
+        </header>
+        <sheet>
+          <h1>
+            <field name="product_name"/>
+          </h1>
+          <group>
+            <group>
+              <field name="row_number"/>
+              <field name="dvz_product_code"/>
+              <field name="category"/>
+              <field name="partner_ids" widget="many2many_tags"/>
+              <field name="purchase_ids" widget="many2many_tags"/>
+              <field name="purchase_line_count"/>
+              <field name="analytic_line_count"/>
+            </group>
+            <group>
+              <field name="currency_id" invisible="1"/>
+              <field name="so_quantity_valid" invisible="1"/><field name="so_delivered_qty" invisible="not so_quantity_valid"/>
+              <field name="po_ordered_quantity_valid" invisible="1"/><field name="po_ordered_qty" invisible="not po_ordered_quantity_valid"/>
+              <field name="po_received_quantity_valid" invisible="1"/><field name="po_received_qty" invisible="not po_received_quantity_valid"/>
+              <field name="accounting_quantity_valid" invisible="1"/><field name="quantity" string="Accounting Qty" invisible="not accounting_quantity_valid"/>
+              <field name="uom_id"/>
+              <field name="unit_cost_available" invisible="1"/><field name="unit_cost" string="Allocated Unit Cost" invisible="not unit_cost_available"/>
+              <field name="amount" string="Posted Cost"/>
+              <field name="has_so_delivery_moves" invisible="1"/>
+            <field name="source_count"/></group>
+          </group>
+          <field name="quantity_warning" nolabel="1" invisible="not quantity_warning"/>
+          <field name="source_line_ids" nolabel="1">
+            <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+              <field name="row_number" string="No."/>
+              <field name="dvz_product_code" string="Product Code" optional="hide"/>
+              <field name="product_name" string="Product"/>
+              <field name="date" optional="hide"/>
+              <field name="description" optional="hide"/>
+              <field name="dvz_product_description" string="Product Description" optional="hide"/>
+              <field name="category" optional="show"/>
+              <field name="partner_id" string="Supplier" optional="show"/>
+              <field name="so_delivered_qty" string="SO Delivered Qty"/>
+              <field name="so_uom_id" string="SO Qty UoM" optional="hide"/><field name="has_so_delivery_moves" column_invisible="1"/>
+              <button name="action_open_so_delivered_moves" type="object" icon="fa-truck" title="Open this product's completed customer delivery lines" invisible="not has_so_delivery_moves"/>
+              <field name="po_ordered_qty" optional="show"/>
+              <field name="po_received_qty" optional="hide"/>
+              <field name="po_uom_id" string="PO Qty UoM" optional="hide"/><field name="quantity" string="Accounting Qty" optional="show"/>
+              <field name="uom_id"/>
+              <field name="unit_cost" string="Allocated Unit Cost" optional="show"/>
+              <field name="purchase_id" string="Purchase Order" optional="show"/>
+              <button name="action_open_purchase" type="object" icon="fa-external-link" title="Open the complete Purchase Order" invisible="not purchase_id"/>
+              <field name="po_line_id" string="Matched PO Line" optional="hide"/>
+              <button name="action_open_purchase_line" type="object" string="PO Line" icon="fa-list-ul" title="Open only the exact Purchase Order line behind this transaction" invisible="not po_line_id"/>
+              <field name="analytic_line_id" optional="hide"/>
+              <button name="action_open_analytic_line" type="object" string="Analytic Line" icon="fa-book" title="Open only the exact analytic entry behind this transaction" invisible="not analytic_line_id"/>
+              <field name="journal_item_id" optional="hide"/>
+              <button name="action_open_journal_item" type="object" icon="fa-search" title="Open the exact posted journal item" invisible="not journal_item_id"/>
+              <field name="move_id" string="Bill / Journal" optional="hide"/>
+              <button name="action_open_bill" type="object" icon="fa-file-text-o" title="Open the complete vendor bill or journal entry" invisible="not move_id"/>
+              <field name="payment_status" optional="hide"/>
+              <field name="cost_source" optional="hide"/>
+              <field name="currency_id" column_invisible="1"/>
+              <field name="amount" string="Posted Cost" sum="Total Posted Cost"/>
+            </list>
+          </field>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="actual_cost_summary_action" model="ir.actions.act_window">
+    <field name="name">Project Costing</field>
+    <field name="res_model">dvz.delivery.cost.summary</field>
+    <field name="view_mode">form</field>
+  </record>
+  <menuitem id="actual_cost_summary_menu" name="Project Costing" parent="sale.menu_sale_report" action="actual_cost_summary_action" groups="account.group_account_user,account.group_account_manager" sequence="46"/>
+  <record id="actual_cost_sale_form" model="ir.ui.view">
+    <field name="name">sale.order.actual.cost.summary</field>
+    <field name="model">sale.order</field>
+    <field name="inherit_id" ref="sale.view_order_form"/>
+    <field name="active" eval="False"/>
+    <field name="arch" type="xml">
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_dvz_actual_cost_summary" type="object" class="oe_stat_button" icon="fa-calculator" string="Project Costing" groups="account.group_account_user,account.group_account_manager"/>
+      </xpath>
+    </field>
+  </record>
+  <menuitem id="costing_summary_shortcut" name="Project Costing" parent="costing_root_menu" action="actual_cost_summary_action" groups="account.group_account_user,account.group_account_manager" sequence="20"/>
 </odoo>

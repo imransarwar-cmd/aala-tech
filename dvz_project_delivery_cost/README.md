@@ -1,163 +1,121 @@
 # DVZ Project Delivery Costing
 
-Version: **19.0.1.9.0** — Odoo 19 Community
+Version **19.0.2.3.0** — Odoo 19
 
-## Fully generic technical identity
+## Project dashboard
 
-| Item | Name |
+Open the Project form, or its Analytic Account form, and use **Project Costing**.
+The dashboard presents contract value, included posted cost, value less cost,
+margin, direct/indirect cost, invoiced amount and outstanding customer balance.
+Quick links open delivery costing, analytic transactions, orders and invoices.
+The three costing smart buttons have moved from the Sales Order form to the
+Project and Analytic Account forms. Existing costing menus are retained.
+An analytic account must be linked to the Project; each user sees only the
+records permitted by their existing access rights and allowed companies.
+
+The default **Product Summary** has one row per product. No-product expenses
+are grouped by expense account and compatible unit of measure. **Cost
+Transactions** retains each original included analytic entry for inspection.
+A product appearing on multiple bills or analytic entries therefore appears
+once in the summary, with all its source entries still available.
+
+## Exact source links
+
+| Link | Records opened |
 | --- | --- |
-| Addon directory and technical module name | `dvz_project_delivery_cost` |
-| Display name | DVZ Project Delivery Costing |
-| Menu | Project → Configuration → Project Delivery Costing |
-| Effective analytic-account flag | `dvz_project_delivery_costing` |
-| Scope setting | `dvz_project_delivery_costing_scope` |
-| Selected accounts setting | `dvz_project_delivery_costing_account_ids` |
-| Scope parameter | `dvz_project_delivery_cost.scope` |
-| Selected-account parameter | `dvz_project_delivery_cost.analytic_account_ids` |
-| Existing cost-line model | `dvz.project.delivery.cost.line` |
+| PO / full PO | The complete linked Purchase Order(s) |
+| PO Line / PO Lines | Only the original purchase line IDs linked to the included transactions |
+| Analytic Line / Analytic Lines | Only the original analytic entry IDs included in the row |
+| Journal Item | The exact posted account.move.line |
+| Bill / Journal | The complete linked bill or journal entry |
+| Sources (magnifying glass) | The report transactions contributing to the product |
+| Delivery Lines (truck) | Completed outbound customer moves for that product within the selected project/SO scope |
 
-The addon folder, Python field names, XML identifiers, configuration keys,
-menu, settings, and descriptions use generic project terminology. The
-settings window uses Odoo 19's supported `current` action target.
+A single exact source opens as a form. Several sources open as a list restricted
+to those IDs. Source actions use read-only UI context and ordinary record access.
+Missing exact links are not replaced by a guessed match on product or PO name.
 
-## Configuration
+## Columns and quantities
 
-As a Settings administrator, open:
+Both summary and transaction tables have a **No.** column. Product Code is
+immediately before the plain Product name. **Date**, **Description**, **Product
+Description** (where available), and **Product Code** start hidden; enable them
+through Odoo's column selector. Existing browser column preferences may override
+new defaults until the user resets or changes the column selection.
 
-**Project → Configuration → Project Delivery Costing**
+SO delivered quantities are read from unique SO lines. PO ordered/received
+quantities are counted once per original matched PO line in the product summary.
+Partial bills and repeated analytic entries do not multiply these context
+quantities. Only POs linked to included accounting sources are represented.
+The transaction table can repeat SO/PO quantities as context; do not total those
+reference quantities across transaction rows.
 
-Choose one option, then click **Save**:
+Product-summary quantities use the product's unit of measure. Source detail
+includes separate SO, PO and accounting UoMs. Incompatible or missing conversion
+bases leave the relevant aggregate quantity/rate blank and show a warning link;
+the signed accounting amount is retained. Zero accounting quantity does not
+produce a misleading displayed unit cost. Odoo 19 reference-unit trees are
+checked explicitly before conversions.
 
-| Option | Behavior |
-| --- | --- |
-| All Projects | Enable delivery costing for every analytic account, including accounts created later. |
-| None | Stop delivery costing synchronization and hide the Delivered Cost smart button. Retain existing cost lines. |
-| Selected Projects | Show a Many2many field of analytic-account names. Select one or more accounts. |
+## Accounting basis
 
-The configuration applies globally, matching the original per-account
-checkbox scope. Odoo's existing analytic-account access rights apply to the
-picker. A separate `project.project` record is not required.
+Posted expense-account analytic allocations remain authoritative. The report
+uses their signed company-currency amounts, including credits and refunds.
+Each analytic source ID is counted once. Distinct analytic IDs remain distinct
+accounting sources; product consolidation is not deletion of duplicate postings.
+If the accounting ledger itself contains an erroneous duplicate, inspect its
+exact Analytic Line / Journal Item before any separate accounting correction.
 
-Saving a changed configuration synchronizes existing completed customer
-deliveries for newly enabled accounts. Removing an account or choosing None
-does not delete historical cost lines. Switching to All or None retains the
-selected list so it can be reused later.
+**Allocated Unit Cost = allocated posted cost / accounting quantity.**
+This is not a supplier quotation price or the cost of SO delivered quantity.
+The separate Delivery Costing feature retains its existing delivered sales-value
+basis (SO unit price multiplied by completed delivery quantity).
 
-## Existing costing behavior retained
+The selected SO limits delivery quantities. **SO Products Only** optionally limits
+cost rows to that SO's products. Contract value and customer invoices remain
+project-wide; the dashboard identifies an active product filter. Project value
+is confirmed SO value, not recognized revenue. Invoiced values exclude VAT;
+outstanding customer balances include VAT. Posted cost follows ledger treatment.
 
-**Delivered Cost = Sales Order line unit price × actual completed customer
-delivery quantity.**
+## Excel
 
-The matching and calculation rules are unchanged:
+Export Excel refreshes the report and creates **Product Summary**, **Cost
+Details**, **Summary**, and **Customer Invoices** sheets. It includes numbered
+rows, code before product, source IDs, signed totals and quantity notes. Hidden
+date/description/code columns can be unhidden in Excel. Formula-like source text
+is written as text. The workbook totals reconcile with the report snapshots.
 
-1. Match Sales Order lines through their `analytic_distribution`.
-2. Keep the fallback to existing `analytic_account_id`, `account_analytic_id`,
-   or `analytic_id` fields on Sales Orders.
-3. Use completed moves with a customer destination and positive quantity.
-4. Convert delivered quantity to the Sales Order line's unit of measure and
-   convert unit price to company currency where required.
-5. Keep the original 100% allocation rule and one line per analytic account
-   and stock move. Synchronization updates existing lines.
+## Upgrade the existing addon
 
-Partial deliveries, backorders, delivery validation, and the Delivered Cost
-smart button retain their existing processing. Stock valuation, product
-standard cost, discounts, and taxes are not introduced into the calculation.
-
-## Fresh installation
-
-Use these steps only if an earlier delivery-costing addon has never been
-installed in this database:
-
-1. Extract the `dvz_project_delivery_cost` folder into your configured addons
-   directory.
-2. Restart Odoo, refresh the Apps List, and install **DVZ Project Delivery
-   Costing**. Remove the Apps-only filter if the addon is not listed.
-3. Open the configuration menu and choose the required scope. The initial
-   setting is None.
-
-The existing custom dependency `dvz_project_purchase_report` must be present.
-
-## Rename an existing installation without uninstalling
-
-Changing the addon directory also changes Odoo's technical module identity.
-The included script renames the existing database metadata before the new
-addon is loaded, preserving the cost-line model/table, records, and saved
-scope selections. The normal module upgrade then loads the generic source.
-
-**Do not uninstall the existing addon or install a second copy.** The new
-addon's installation hook stops a parallel installation when an earlier
-addon still owns the cost-line model.
-
-1. Back up the database and stop the normal Odoo process.
-2. Place the new `dvz_project_delivery_cost` directory in the configured addons
-   path. Move the previous addon directory outside all configured addons
-   paths. Do not refresh the Apps List before completing the rename.
-3. If another custom addon's manifest, imports, or XML explicitly refers to
-   the previous technical module name, update that source reference to the
-   new generic name. Database migration cannot rewrite external source files.
-4. Make the official Odoo upgrade utilities available in the same Python
-   environment that runs Odoo. If they are not already installed:
+1. Back up the database and the installed addon folder.
+2. Replace the existing `dvz_project_delivery_cost` folder with the folder from
+   this ZIP. Keep the same technical module name and addon path.
+3. Ensure the existing `dvz_project_purchase_report` dependency and standard
+   Odoo Project, Purchase, Accounting and Sales/Stock modules are available.
+4. Restart Odoo and upgrade **DVZ Project Delivery Costing** from Apps, or run:
 
    ```bash
-   python3 -m pip install git+https://github.com/odoo/upgrade-util@master
+   python3 odoo-bin -c /path/to/odoo.conf -d YOUR_DATABASE \
+     -u dvz_project_delivery_cost --stop-after-init --no-http
    ```
 
-5. Run the following from your Odoo source directory, using your actual config,
-   database, and absolute addon path:
+5. Restart normally, reload the web client to load the new stylesheet, open a
+   Project or its Analytic Account, and click **Project Costing** → **Refresh
+   Costing**. Adjust optional columns if this browser remembers older settings.
 
-   ```bash
-   python3 odoo-bin \
-     -c /path/to/odoo.conf \
-     -d YOUR_DATABASE \
-     -u dvz_project_delivery_cost \
-     --pre-upgrade-scripts=/absolute/addons/dvz_project_delivery_cost/scripts/rename_existing_module.py \
-     --stop-after-init \
-     --no-http
-   ```
-
-6. After the command completes successfully, restart Odoo normally and open
-   **Project → Configuration → Project Delivery Costing**.
-
-The migration detects the existing addon from ownership of
-`dvz.project.delivery.cost.line`; it does not require you to type the old
-module name. It checks for conflicting metadata and requires the official
-upgrade utility package before making changes. If a conflicting target module
-already exists, it stops instead of merging unrelated installations.
-
-The original module's installed version is preserved during the rename. For
-an earlier checkbox-only installation, the retained `19.0.1.8.0` upgrade
-scripts transfer enabled accounts, including archived accounts, into Selected
-Projects. For an installation already using scope settings, those saved
-settings are preserved without copying stale values from an old Boolean
-column. Existing cost lines are not recalculated or deleted by the rename.
-
-The `--pre-upgrade-scripts` command is needed once for an existing installation.
-Subsequent versions upgrade normally under `dvz_project_delivery_cost`.
+Upgrade the module; do not uninstall it to apply this update. Existing posted
+accounting, PO lines, delivery records and costing configuration are not deleted
+by this report/dashboard change. The ordinary upgrade creates the new report
+model and loads views/assets. No special accounting cleanup or migration script
+is required for an installation already named `dvz_project_delivery_cost`.
+The historical rename procedure is retained separately in LEGACY_RENAME_GUIDE.md.
 
 ## Dependencies
 
-- `base_setup`
-- `project`
-- `dvz_project_purchase_report`
-- `sale_stock`
-- `stock_account`
-- `analytic`
+`base_setup`, `project`, `sale_stock`, `analytic`, `account`, `purchase`,
+`dvz_project_purchase_report`; Python package `xlsxwriter`.
 
-`odoo.upgrade.util` is used only by the one-time external rename helper; it is
-not required for ordinary operation or a fresh installation of this addon.
+## Validation
 
-## Verification and limits
-
-The package is checked for generic naming, Python syntax, XML references,
-Odoo 19 action-target compatibility, preservation of calculation logic, and
-ZIP integrity. Local simulated checks do not replace a live PostgreSQL/Odoo
-upgrade. Run the rename on a copy of the database before applying it to the
-production database.
-
-## Framework references
-
-- [Odoo 19 upgrade utilities and installation](https://www.odoo.com/documentation/19.0/developer/reference/upgrades/upgrade_utils.html)
-- [Odoo 19 module loader and pre-upgrade scripts](https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py)
-- [Official module rename utilities](https://github.com/odoo/upgrade-util/blob/master/src/util/modules.py)
-- [Official field rename utilities](https://github.com/odoo/upgrade-util/blob/master/src/util/fields.py)
-- [Odoo 19 action model](https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions.py)
+See VALIDATION.md for executed checks and limitations. A live installation
+against the user's database and browser interaction remain deployment checks.
