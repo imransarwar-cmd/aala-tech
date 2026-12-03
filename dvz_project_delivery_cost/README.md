@@ -1,6 +1,6 @@
 # DVZ Project Delivery Costing
 
-Version **19.0.2.3.0** — Odoo 19
+Version **19.0.2.3.1** — Odoo 19
 
 ## Project dashboard
 
@@ -8,8 +8,11 @@ Open the Project form, or its Analytic Account form, and use **Project Costing**
 The dashboard presents contract value, included posted cost, value less cost,
 margin, direct/indirect cost, invoiced amount and outstanding customer balance.
 Quick links open delivery costing, analytic transactions, orders and invoices.
-The three costing smart buttons have moved from the Sales Order form to the
-Project and Analytic Account forms. Existing costing menus are retained.
+Delivery Costing, Analytic Transactions and Project Costing are available on
+the Project and Analytic Account forms. Project Costing is also available as
+a smart button on the Sales Order form, opening the same dashboard with that
+SO selected and SO Products Only enabled. Direct project access opens the
+project-wide view. Existing costing menus are retained.
 An analytic account must be linked to the Project; each user sees only the
 records permitted by their existing access rights and allowed companies.
 

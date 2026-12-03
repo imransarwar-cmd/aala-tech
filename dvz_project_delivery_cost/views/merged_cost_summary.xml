@@ -368,7 +368,7 @@
     <field name="name">sale.order.actual.cost.summary</field>
     <field name="model">sale.order</field>
     <field name="inherit_id" ref="sale.view_order_form"/>
-    <field name="active" eval="False"/>
+    <field name="active" eval="True"/>
     <field name="arch" type="xml">
       <xpath expr="//div[@name='button_box']" position="inside">
         <button name="action_dvz_actual_cost_summary" type="object" class="oe_stat_button" icon="fa-calculator" string="Project Costing" groups="account.group_account_user,account.group_account_manager"/>

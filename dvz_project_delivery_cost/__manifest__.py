@@ -1,6 +1,6 @@
 {
     'name': 'DVZ Project Delivery Costing',
-    'version': '19.0.2.3.0',
+    'version': '19.0.2.3.1',
     'summary': 'Project costing dashboard with product summaries and exact source links',
     'category': 'Projects/Accounting',
     'license': 'LGPL-3',

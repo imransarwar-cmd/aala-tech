@@ -1,4 +1,15 @@
-# Validation — version 19.0.2.3.0
+# Validation — version 19.0.2.3.1
+
+## Sales Order button update
+
+Version 19.0.2.3.1 re-enables the existing Sales Order Project Costing inherited
+view, using the original XML ID and existing action. It does not add a second
+copy of the button. The Project and Analytic Account buttons remain available.
+The SO action opens the same dashboard with its analytic account, company and
+Sales Order selected. The existing accounting access groups are retained.
+Targeted XML inheritance, single-button and action checks were performed for
+this change. The 34 regression results below apply to the unchanged costing
+backend from version 19.0.2.3.0.
 
 ## Executed checks
 
