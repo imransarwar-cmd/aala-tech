@@ -4,9 +4,9 @@ from math import fsum
 
 import xlsxwriter
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
-from .cost_aggregation import aggregate_cost_rows, unique_cost_rows
+from .cost_aggregation import aggregate_cost_rows, project_distribution_percent, quantity_rate_amount, unique_cost_rows
 from .extension import _header_account
 
 
@@ -36,6 +36,28 @@ def _line_uom(line):
         for name in ('product_uom_id', 'product_uom', 'uom_id'):
             if name in line._fields and line[name]:
                 return line[name]
+    return False
+
+
+def _po_project_percent(po_line, account):
+    if not po_line or not account:
+        return 0.0
+    try:
+        return project_distribution_percent(po_line.analytic_distribution, account.id)
+    except ValueError as error:
+        raise UserError(_(
+            'Cannot calculate project quantities for PO line %s: %s'
+        ) % (po_line.display_name, str(error))) from error
+
+
+def _other_expense_reason(product, project_product_ids):
+    """Classify a posted expense using the whole project's SO product context."""
+    if not product:
+        return 'no_product'
+    if product.type == 'service':
+        return 'service'
+    if product.id not in project_product_ids:
+        return 'other_product'
     return False
 
 
@@ -89,13 +111,21 @@ class CostSummary(models.TransientModel):
     account_id = fields.Many2one('account.analytic.account', required=True, string='Analytic Account')
     currency_id = fields.Many2one(related='company_id.currency_id')
     sale_order_id = fields.Many2one(
-        'sale.order', string='Sales Order Filter',
+        'sale.order', string='SO Delivery Scope',
         help='Restricts delivery quantities to this confirmed project Sales Order. '
-             'SO Products Only optionally filters accounting products. Financial project value '
-             'and customer-invoice totals remain project-wide.',
+             'All posted project expense allocations, project value and customer-invoice '
+             'totals remain project-wide.',
     )
     order_ids = fields.Many2many('sale.order', readonly=True)
     invoice_ids = fields.Many2many('account.move', readonly=True)
+    sale_order_count = fields.Integer(string='Sales Orders', compute='_compute_document_counts', readonly=True,
+                                      help='Unique Sales Orders opened by the Sales Orders dashboard link.')
+    purchase_order_count = fields.Integer(string='Purchase Orders', compute='_compute_document_counts', readonly=True,
+                                          help='Unique Purchase Orders linked to the included cost entries.')
+    vendor_bill_count = fields.Integer(string='Vendor Bills', compute='_compute_document_counts', readonly=True,
+                                       help='Unique linked vendor bills and vendor credit notes opened by Vendor Bills.')
+    customer_invoice_count = fields.Integer(string='Customer Invoices', compute='_compute_document_counts', readonly=True,
+                                            help='Unique project customer invoices and credit notes opened by Customer Invoices.')
     invoiced = fields.Monetary(readonly=True)
     outstanding = fields.Monetary(readonly=True)
     project_value = fields.Monetary(readonly=True)
@@ -106,6 +136,10 @@ class CostSummary(models.TransientModel):
     margin = fields.Float(readonly=True)
     line_ids = fields.One2many('dvz.delivery.cost.summary.line', 'wizard_id', readonly=True)
     product_line_ids = fields.One2many('dvz.delivery.cost.product.line', 'wizard_id', readonly=True)
+    other_expense_count = fields.Integer(string='Other Expense Entries', compute='_compute_other_expense_totals', readonly=True,
+                                         help='Included posted analytic expense entries for service products, no-product costs, or products outside all confirmed project SOs.')
+    other_expense_total = fields.Monetary(string='Other Expenses', compute='_compute_other_expense_totals', readonly=True,
+                                         help='Signed subset already included in Total Cost. Do not add this amount to Total Cost again.')
     product_count = fields.Integer(string='Products', readonly=True,
                                    help='Distinct products in included costs; no-product expense groups are excluded.')
     product_group_count = fields.Integer(string='Summary Rows', readonly=True)
@@ -120,8 +154,8 @@ class CostSummary(models.TransientModel):
     export_name = fields.Char(readonly=True)
     so_products_only = fields.Boolean(
         string='SO Products Only', default=False,
-        help='With an SO filter, include accounting allocations only for its products. '
-             'This is a product filter, not reassignment of project accounting costs to that SO.',
+        help='Legacy compatibility field. It no longer excludes accounting allocations: '
+             'all eligible posted expenses for the project analytic account are included.',
     )
 
     @api.depends('account_id.name', 'sale_order_id.name')
@@ -130,7 +164,40 @@ class CostSummary(models.TransientModel):
             name = record.account_id.display_name or ''
             record.name = _('Project Costing - %s') % name if name else _('Project Costing')
             if record.sale_order_id:
-                record.name += _(' / SO Filter: %s') % record.sale_order_id.name
+                record.name += _(' / Delivery SO: %s') % record.sale_order_id.name
+
+    @api.depends('order_ids', 'invoice_ids', 'line_ids.purchase_id', 'line_ids.move_id',
+                 'line_ids.move_id.move_type')
+    def _compute_document_counts(self):
+        for record in self:
+            record.sale_order_count = len(set(record.order_ids.ids))
+            record.purchase_order_count = len(set(record.line_ids.mapped('purchase_id').ids))
+            bills = record.line_ids.mapped('move_id').filtered(
+                lambda move: move.move_type in ('in_invoice', 'in_refund')
+            )
+            record.vendor_bill_count = len(set(bills.ids))
+            record.customer_invoice_count = len(set(record.invoice_ids.ids))
+
+    def _other_expense_lines(self):
+        self.ensure_one()
+        # action_refresh already guarantees one detail row per analytic source.
+        return self.line_ids.filtered(lambda line: line.is_other_expense)
+
+    @api.depends('line_ids.is_other_expense', 'line_ids.amount', 'line_ids.analytic_line_id')
+    def _compute_other_expense_totals(self):
+        for record in self:
+            lines = record._other_expense_lines()
+            record.other_expense_count = len(lines)
+            record.other_expense_total = fsum(lines.mapped('amount'))
+
+    def action_other_expenses(self):
+        self.ensure_one()
+        action = self._open_records(self._other_expense_lines(), _('Other Expenses'))
+        action['views'] = [
+            (self.env.ref('dvz_project_delivery_cost.actual_cost_other_expense_list').id, 'list'),
+            (self.env.ref('dvz_project_delivery_cost.actual_cost_source_form').id, 'form'),
+        ]
+        return action
 
     def _open_records(self, records, title):
         self.ensure_one()
@@ -211,6 +278,45 @@ class CostSummary(models.TransientModel):
         # delivered quantity and can additionally reflect customer returns.
         return self._open_records(moves, _('SO Delivered Lines: %s') % product.display_name)
 
+    def _stock_snapshots(self, products):
+        """Company-owned internal on-hand, under the current user's ACL/rules."""
+        self.ensure_one()
+        snapshots = {}
+        for product in products:
+            if product.type == 'service':
+                snapshots[product.id] = (0.0, False, _('Stock quantity is not applicable to service products.'))
+            elif not product.is_storable:
+                snapshots[product.id] = (0.0, False, _('Stock quantity is unavailable because inventory is not tracked for this product.'))
+            else:
+                snapshots[product.id] = (0.0, True, '')
+        tracked_ids = [identifier for identifier, snapshot in snapshots.items() if snapshot[1]]
+        if not tracked_ids:
+            return snapshots, ''
+        # Replace inherited stock/date/warehouse/owner context. This is a
+        # company-wide report subject to record rules, not sudo stock access.
+        context = {'allowed_company_ids': [self.company_id.id], 'active_test': False}
+        for key in ('lang', 'tz'):
+            if self.env.context.get(key):
+                context[key] = self.env.context[key]
+        quant = self.env['stock.quant'].with_context(context)
+        domain = [
+            ('product_id', 'in', tracked_ids), ('company_id', '=', self.company_id.id),
+            ('location_id.usage', '=', 'internal'), ('owner_id', '=', False),
+        ]
+        try:
+            quant.check_access('read')
+            quantities = quant._read_group(domain, ['product_id'], ['quantity:sum'])
+        except AccessError:
+            warning = _('Stock quantity is unavailable because your access permissions do not allow reading warehouse stock. Accounting costs are still shown.')
+            for identifier in tracked_ids:
+                snapshots[identifier] = (0.0, False, warning)
+            return snapshots, warning
+        for product, quantity in quantities:
+            if product.id in snapshots:
+                # quantity includes reserved units; preserve negative on-hand.
+                snapshots[product.id] = (quantity or 0.0, True, '')
+        return snapshots, ''
+
     def _build_product_lines(self):
         self.ensure_one()
         snapshots = []
@@ -238,14 +344,20 @@ class CostSummary(models.TransientModel):
             })
         purchase_snapshots = []
         for line in self.line_ids.mapped('po_line_id'):
-            ordered = _normalized_quantity(line.product_qty, _line_uom(line), line.product_id.uom_id)
-            received = _normalized_quantity(line.qty_received, _line_uom(line), line.product_id.uom_id)
+            share = _po_project_percent(line, self.account_id) / 100.0
+            ordered = _normalized_quantity(line.product_qty * share, _line_uom(line), line.product_id.uom_id)
+            received = _normalized_quantity(line.qty_received * share, _line_uom(line), line.product_id.uom_id)
+            full_ordered = _normalized_quantity(line.product_qty, _line_uom(line), line.product_id.uom_id)
+            full_received = _normalized_quantity(line.qty_received, _line_uom(line), line.product_id.uom_id)
             purchase_snapshots.append({
                 'id': line.id, 'product_id': line.product_id.id,
                 'po_ordered_qty': ordered, 'po_received_qty': received,
-                'quantity_warning': _('A PO UoM could not be converted to the product UoM.') if ordered is None or received is None else '',
+                'po_full_ordered_qty': full_ordered, 'po_full_received_qty': full_received,
+                'quantity_warning': _('A PO UoM could not be converted to the product UoM.')
+                if any(value is None for value in (ordered, received, full_ordered, full_received)) else '',
             })
         grouped = aggregate_cost_rows(snapshots, sale_snapshots, purchase_snapshots)
+        stock_snapshots, stock_access_warning = self._stock_snapshots(self.line_ids.mapped('product_id'))
         commands = []
         scalar_fields = (
             'row_number', 'product_id', 'product_name', 'expense_account_id', 'uom_id',
@@ -253,17 +365,27 @@ class CostSummary(models.TransientModel):
             'quantity', 'unit_cost', 'accounting_quantity_valid', 'unit_cost_available', 'so_delivered_qty',
             'so_quantity_valid', 'po_ordered_qty', 'po_ordered_quantity_valid',
             'po_received_qty', 'po_received_quantity_valid', 'quantity_warning',
+            'po_full_ordered_qty', 'po_full_ordered_quantity_valid',
+            'po_full_received_qty', 'po_full_received_quantity_valid',
         )
         for group in grouped:
             values = {key: group[key] for key in scalar_fields}
+            stock_qty, stock_valid, stock_warning = stock_snapshots.get(
+                group['product_id'], (0.0, False, _('Stock quantity is not applicable to expense entries without a product.')),
+            )
+            values.update(stock_qty=stock_qty, stock_quantity_valid=stock_valid)
+            values['quantity_warning'] = '\n'.join(filter(None, [values['quantity_warning'], stock_warning]))
             for key in ('source_line_ids', 'purchase_ids', 'move_ids', 'partner_ids'):
                 values[key] = [fields.Command.set(group[key])]
             commands.append(fields.Command.create(values))
-        self.write({
+        update = {
             'product_line_ids': [fields.Command.clear()] + commands,
             'product_count': len({group['product_id'] for group in grouped if group['product_id']}),
             'product_group_count': len(grouped),
-        })
+        }
+        if stock_access_warning:
+            update['note'] = '\n'.join(filter(None, [self.note, stock_access_warning]))
+        self.write(update)
 
     def action_refresh(self):
         self.ensure_one()
@@ -290,19 +412,19 @@ class CostSummary(models.TransientModel):
         ) for order in orders)
         analytic_lines = self.env['account.analytic.line'].search(self._analytic_domain(), order='date desc, id desc')
         snapshots = []
-        skipped = excluded_products = 0
-        so_product_ids = set(self.sale_order_id.order_line.filtered(
+        skipped = 0
+        # Classification is project-wide and therefore stable when only the
+        # SO delivery filter changes. Service lines are deliberately retained.
+        project_product_ids = set(orders.mapped('order_line').filtered(
             lambda line: line.product_id and not line.display_type and not line.is_downpayment
-        ).mapped('product_id').ids) if self.sale_order_id else set()
+        ).mapped('product_id').ids)
         for line in analytic_lines:
             journal_item = line.move_line_id if 'move_line_id' in line._fields else False
             if (not journal_item or journal_item.move_id.state != 'posted'
                     or journal_item.account_id.account_type not in ('expense', 'expense_direct_cost', 'expense_depreciation')):
                 skipped += 1
                 continue
-            if self.so_products_only and self.sale_order_id and journal_item.product_id.id not in so_product_ids:
-                excluded_products += 1
-                continue
+            other_reason = _other_expense_reason(journal_item.product_id, project_product_ids)
             move = journal_item.move_id
             po_line = journal_item.purchase_line_id if 'purchase_line_id' in journal_item._fields else False
             po_line = po_line if po_line and po_line.product_id == journal_item.product_id else False
@@ -314,6 +436,7 @@ class CostSummary(models.TransientModel):
             snapshots.append({
                 'source_id': line.id, 'date': line.date, 'description': line.name,
                 'category': 'direct' if direct else 'indirect',
+                'is_other_expense': bool(other_reason), 'other_expense_reason': other_reason,
                 'partner_id': move.partner_id.id, 'purchase_id': purchase.id if purchase else False,
                 'move_id': move.id, 'journal_item_id': journal_item.id,
                 'expense_account_id': journal_item.account_id.id,
@@ -337,16 +460,26 @@ class CostSummary(models.TransientModel):
             '%s other analytic entries excluded. PO commitments, unallocated inventory valuation '
             'and non-accounting timesheets are not included. Product Summary groups existing '
             'cost entries; separate bills, credits and allocations remain in Cost Details. '
+            'All eligible project expenses are retained, including service costs and costs '
+            'without an SO product. Other Expenses is a subset already included in Total Cost: '
+            'services, no-product costs, and products outside all confirmed project SOs. '
+            'SO selling prices are not added as accounting costs. '
+            'Stock Qty is current company-owned on-hand across internal locations visible '
+            'under your access rules, including reserved units. It is not project-allocated. '
+            'Quantity × allocated-rate amounts are reference comparisons, not additional '
+            'posted costs, and must not be added to Total Cost. '
             'Allocated unit cost = signed allocated cost / accounting quantity; it is not the '
             'supplier unit price and is not based on SO delivered quantity. SO/PO quantities '
-            'are counted once per original order line in Product Summary. Cost Details repeats '
+            'are counted once per original order line in Product Summary. Project PO/received '
+            'quantities use the selected project\'s exact share of the original PO line\'s current '
+            'analytic distribution; unallocated quantities are excluded. Full PO quantities '
+            'remain available as audit columns. Accounting money and actual SO delivered '
+            'quantities are not multiplied by the PO share again. Cost Details repeats '
             'those context quantities, so do not total them there. Project value and customer '
             'invoices cover all confirmed project Sales Orders; project value is not recognized revenue.'
         ) % skipped
         if self.sale_order_id:
-            note += _(' Delivery quantities are filtered to %s.') % self.sale_order_id.name
-        if self.so_products_only and self.sale_order_id:
-            note += _(' %s other-product accounting entries excluded by SO Products Only. Displayed costs are product-filtered project allocations, not costs traced exclusively to that SO.') % excluded_products
+            note += _(' Only delivery quantities are filtered to %s; accounting costs and expense classification remain project-wide.') % self.sale_order_id.name
         self.write({
             'order_ids': [fields.Command.set(orders.ids)], 'invoice_ids': [fields.Command.set(invoices.ids)],
             'invoiced': invoiced, 'outstanding': outstanding,
@@ -374,23 +507,28 @@ class CostSummary(models.TransientModel):
         head = book.add_format({'bold': True, 'bg_color': '#17365D', 'font_color': 'white', 'text_wrap': True})
         money = book.add_format({'num_format': '#,##0.00;[Red](#,##0.00)'})
         qty_format = book.add_format({'num_format': '#,##0.####;[Red](#,##0.####)'})
+        count_format = book.add_format({'num_format': '0'})
+        percent_format = book.add_format({'num_format': '0.00"%"'})
         total_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.00;[Red](#,##0.00)'})
         products = book.add_worksheet('Product Summary')
         products.activate()
         products.freeze_panes(1, 0)
         products.set_column(0, 0, 7)
-        products.set_column(1, 23, 20)
+        products.set_column(1, 29, 20)
         products.set_column(5, 5, 34)
         products.set_column(21, 21, 55)
         for column in (1, 3, 4):
             products.set_column(column, column, 24 if column != 3 else 45, None, {'hidden': True})
+        products.set_column(24, 25, 20, None, {'hidden': True})
+        products.set_column(27, 29, 24, None, {'hidden': True})
         product_headers = [
             'No.', 'Latest Date', 'Category', 'Description', 'Product Code', 'Product',
-            'Expense Account (no product)', 'SO Delivered Qty', 'PO Ordered Qty',
-            'PO Received Qty', 'UoM', 'Accounting Qty', 'Allocated unit cost',
+            'Expense Account (no product)', 'SO Delivered Qty', 'Project PO Qty',
+            'Project Received Qty', 'UoM', 'Accounting Qty', 'Allocated unit cost',
             'Allocated cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
             'Bills / Journals', 'Source entries', 'Analytic source IDs', 'Quantity notes',
-            'PO line IDs', 'Journal item IDs',
+            'PO line IDs', 'Journal item IDs', 'Full PO Qty', 'Full Received Qty',
+            'Stock Qty', 'Delivered Qty × Allocated Rate', 'Project PO Qty × Allocated Rate', 'Stock Qty × Allocated Rate',
         ]
         products.write_row(0, 0, product_headers, head)
         products.set_row(0, 32)
@@ -407,20 +545,28 @@ class CostSummary(models.TransientModel):
                 line.source_count, ', '.join(map(str, line.source_line_ids.mapped('analytic_line_id').ids)),
                 line.quantity_warning or '', ', '.join(map(str, line.source_line_ids.mapped('po_line_id').ids)),
                 ', '.join(map(str, line.source_line_ids.mapped('journal_item_id').ids)),
+                line.po_full_ordered_qty, line.po_full_received_qty,
+                line.stock_qty, line.so_delivered_amount, line.po_ordered_amount, line.stock_amount,
             ]
             products.write_row(index, 0, values)
-            for column in (7, 8, 9, 11):
+            for column in (7, 8, 9, 11, 24, 25, 26):
                 products.write_number(index, column, values[column], qty_format)
-            for column in (12, 13, 14, 15):
+            for column in (12, 13, 14, 15, 27, 28, 29):
                 products.write_number(index, column, values[column], money)
             if not line.accounting_quantity_valid:
                 products.write_blank(index, 11, None, qty_format)
             if not line.unit_cost_available:
                 products.write_blank(index, 12, None, money)
             for column, valid in ((7, line.so_quantity_valid), (8, line.po_ordered_quantity_valid),
-                                  (9, line.po_received_quantity_valid)):
+                                  (9, line.po_received_quantity_valid),
+                                  (24, line.po_full_ordered_quantity_valid),
+                                  (25, line.po_full_received_quantity_valid), (26, line.stock_quantity_valid)):
                 if not valid:
                     products.write_blank(index, column, None, qty_format)
+            for column, valid in ((27, line.so_delivered_amount_valid), (28, line.po_ordered_amount_valid),
+                                  (29, line.stock_amount_valid)):
+                if not valid:
+                    products.write_blank(index, column, None, money)
         products.autofilter(0, 0, len(self.product_line_ids), len(product_headers) - 1)
         total_row = len(self.product_line_ids) + 1
         products.write(total_row, 5, 'Total', total_format)
@@ -428,24 +574,35 @@ class CostSummary(models.TransientModel):
             products.write_number(total_row, column, value, total_format)
         products.write(total_row + 2, 5, 'Currency: %s. Hidden date, description and code columns can be unhidden in Excel.' % self.currency_id.name)
         products.write(total_row + 3, 5, 'Allocated unit cost uses accounting quantity, not SO delivered quantity. Full signed postings are retained in Cost Details.')
+        products.write(total_row + 4, 5, 'Project PO/received quantities use each original PO line current project share; unallocated quantities are excluded. Hidden Full PO/Received Qty columns preserve the original totals.')
+        products.write(total_row + 5, 5, 'Stock Qty is current company-owned internal on-hand visible under your access rules, including reserved units. Hidden quantity × allocated-rate amounts are reference comparisons; posted totals are unchanged.')
         detail = book.add_worksheet('Cost Details')
         detail.freeze_panes(1, 0)
         detail.set_column(0, 0, 7)
-        detail.set_column(1, 24, 20)
+        detail.set_column(1, 33, 20)
         detail.set_column(6, 6, 34)
         for column in (1, 3, 5, 7):
             detail.set_column(column, column, 26 if column not in (3, 7) else 45, None, {'hidden': True})
+        detail.set_column(26, 27, 20, None, {'hidden': True})
+        detail.set_column(28, 28, 28, None, {'hidden': True})
+        detail.set_column(30, 30, 20, None, {'hidden': True})
+        detail.set_column(31, 33, 24, None, {'hidden': True})
         detail_headers = [
             'No.', 'Date', 'Category', 'Description', 'Supplier', 'Product Code', 'Product',
-            'Product Description', 'SO Delivered Qty', 'SO Qty UoM', 'PO Ordered Qty',
-            'PO Received Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
+            'Product Description', 'SO Delivered Qty', 'SO Qty UoM', 'Project PO Qty',
+            'Project Received Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
             'Allocated unit cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
             'Journal item ID', 'Analytic source ID', 'Expense Account', 'Payment status', 'Allocated cost',
+            'Project Allocation %', 'Full PO Qty', 'Full Received Qty',
+            'Expense Group',
+            'Stock Qty', 'Stock UoM', 'Delivered Qty × Allocated Rate', 'Project PO Qty × Allocated Rate',
+            'Stock Qty × Allocated Rate',
         ]
         detail.write_row(0, 0, detail_headers, head)
         detail.set_row(0, 32)
         detail_categories = dict(self.env['dvz.delivery.cost.summary.line']._fields['category'].selection)
         sources = dict(self.env['dvz.delivery.cost.summary.line']._fields['cost_source'].selection)
+        expense_groups = dict(self.env['dvz.delivery.cost.summary.line']._fields['other_expense_reason'].selection)
         for index, line in enumerate(self.line_ids, 1):
             values = [
                 line.row_number, str(line.date or ''), detail_categories.get(line.category, ''),
@@ -456,15 +613,58 @@ class CostSummary(models.TransientModel):
                 line.purchase_id.name or '', line.po_line_id.id or '', sources.get(line.cost_source, ''),
                 line.move_id.name or '', line.journal_item_id.id or '', line.analytic_line_id.id or '',
                 line.expense_account_id.display_name or '', line.payment_status or '', line.amount,
+                line.po_project_percent, line.po_full_ordered_qty, line.po_full_received_qty,
+                expense_groups.get(line.other_expense_reason, ''),
+                line.stock_qty, line.stock_uom_id.name or '',
+                line.so_delivered_amount, line.po_ordered_amount, line.stock_amount,
             ]
             detail.write_row(index, 0, values)
-            for column in (8, 10, 11, 13):
+            for column in (8, 10, 11, 13, 26, 27, 29):
                 detail.write_number(index, column, values[column], qty_format)
-            for column in (15, 24):
+            detail.write_number(index, 25, line.po_project_percent, percent_format)
+            for column in (15, 24, 31, 32, 33):
                 detail.write_number(index, column, values[column], money)
+            if not line.stock_quantity_valid:
+                detail.write_blank(index, 29, None, qty_format)
+            for column, valid in ((31, line.so_delivered_amount_valid), (32, line.po_ordered_amount_valid),
+                                  (33, line.stock_amount_valid)):
+                if not valid:
+                    detail.write_blank(index, column, None, money)
         detail.autofilter(0, 0, len(self.line_ids), len(detail_headers) - 1)
         detail.write(len(self.line_ids) + 1, 6, 'Total', total_format)
         detail.write_number(len(self.line_ids) + 1, 24, self.total_cost, total_format)
+        expenses = book.add_worksheet('Other Expenses')
+        expenses.freeze_panes(1, 0)
+        expenses.set_column(0, 0, 7)
+        expenses.set_column(1, 16, 22)
+        expenses.set_column(2, 2, 30)
+        expenses.set_column(6, 7, 35)
+        for column in (1, 3, 5, 15, 16):
+            expenses.set_column(column, column, 42 if column == 3 else 22, None, {'hidden': True})
+        expense_headers = [
+            'Cost Detail No.', 'Date', 'Expense Group', 'Description', 'Supplier',
+            'Product Code', 'Product', 'Expense Account', 'PO', 'PO line ID',
+            'Bill / Journal', 'Journal item ID', 'Analytic source ID', 'Payment status',
+            'Allocated cost', 'Analytic Qty', 'Analytic UoM',
+        ]
+        expenses.write_row(0, 0, expense_headers, head)
+        expenses.set_row(0, 32)
+        other_lines = self._other_expense_lines()
+        for index, line in enumerate(other_lines, 1):
+            expenses.write_row(index, 0, [
+                line.row_number, str(line.date or ''), expense_groups.get(line.other_expense_reason, ''),
+                line.description or '', line.partner_id.display_name or '', line.dvz_product_code or '',
+                line.product_name or '', line.expense_account_id.display_name or '',
+                line.purchase_id.name or '', line.po_line_id.id or '', line.move_id.name or '',
+                line.journal_item_id.id or '', line.analytic_line_id.id or '', line.payment_status or '',
+                line.amount, line.quantity, line.uom_id.name or '',
+            ])
+            expenses.write_number(index, 14, line.amount, money)
+            expenses.write_number(index, 15, line.quantity, qty_format)
+        expenses.autofilter(0, 0, len(other_lines), len(expense_headers) - 1)
+        expenses.write(len(other_lines) + 1, 6, 'Other Expenses (included in Total Cost)', total_format)
+        expenses.write_number(len(other_lines) + 1, 14, self.other_expense_total, total_format)
+        expenses.write(len(other_lines) + 3, 6, 'This sheet is a subset of Cost Details. Its signed total is already included in project Total Cost and must not be added again.')
         summary = book.add_worksheet('Summary')
         summary.set_column(0, 0, 35)
         summary.set_column(1, 1, 95)
@@ -477,11 +677,17 @@ class CostSummary(models.TransientModel):
             ('Project outstanding incl VAT', self.outstanding), ('Products', self.product_count),
             ('Summary rows (including no-product expenses)', self.product_group_count),
             ('Included cost source entries', self.transaction_count),
-            ('SO filter', self.sale_order_id.name or 'All confirmed project SOs'), ('Scope', self.note),
+            ('Sales Orders', self.sale_order_count), ('Purchase Orders', self.purchase_order_count),
+            ('Vendor bills / credit notes', self.vendor_bill_count),
+            ('Customer invoices / credit notes', self.customer_invoice_count),
+            ('Other expense source entries', self.other_expense_count),
+            ('Other Expenses (included in Total Cost)', self.other_expense_total),
+            ('SO delivery scope', self.sale_order_id.name or 'All confirmed project SOs'), ('Scope', self.note),
         ]
         for index, (label, value) in enumerate(metrics, 1):
             summary.write(index, 0, label)
-            summary.write(index, 1, value, money if isinstance(value, (int, float)) else None)
+            number_format = count_format if isinstance(value, int) else money if isinstance(value, float) else None
+            summary.write(index, 1, value, number_format)
         invoices = book.add_worksheet('Customer Invoices')
         invoices.set_column(0, 4, 24)
         invoices.write_row(0, 0, ['Invoice', 'Date', 'Currency', 'Untaxed (signed)', 'Residual (signed)'], head)
@@ -510,14 +716,26 @@ class CostSummaryLine(models.TransientModel):
     date = fields.Date()
     description = fields.Char()
     category = fields.Selection([('direct', 'Direct Cost'), ('indirect', 'Indirect Cost')])
+    is_other_expense = fields.Boolean(string='Other Expense', readonly=True)
+    other_expense_reason = fields.Selection([
+        ('service', 'Service product'),
+        ('no_product', 'No product / project expense'),
+        ('other_product', 'Product outside project SOs'),
+    ], string='Expense Group', readonly=True)
     partner_id = fields.Many2one('res.partner')
     purchase_id = fields.Many2one('purchase.order')
     po_line_id = fields.Many2one('purchase.order.line', readonly=True, string='Matched PO Line',
                                help='Exact PO line linked to the posted journal item, with the same product.')
-    po_ordered_qty = fields.Float(string='PO Ordered Qty', compute='_compute_po_quantity', readonly=True,
-                                  digits='Product Unit of Measure', help='Matched PO quantity in PO Qty UoM. Repeats across accounting rows; do not sum it here.')
-    po_received_qty = fields.Float(string='PO Received Qty', compute='_compute_po_quantity', readonly=True,
-                                   digits='Product Unit of Measure', help='Received quantity of the exact PO line, in PO Qty UoM.')
+    po_ordered_qty = fields.Float(string='Project PO Qty', compute='_compute_po_quantity', readonly=True,
+                                  digits='Product Unit of Measure', help='Full matched PO line quantity × selected project allocation %, in PO Qty UoM. Unallocated share is excluded. Repeats across cost rows; do not sum here.')
+    po_received_qty = fields.Float(string='Project Received Qty', compute='_compute_po_quantity', readonly=True,
+                                   digits='Product Unit of Measure', help='Full received quantity × selected project allocation %, in PO Qty UoM.')
+    po_project_percent = fields.Float(string='Project Allocation %', compute='_compute_po_quantity', readonly=True,
+                                      digits=(16, 4), help='Exact selected account share in the original PO line analytic distribution. Partial shares are not normalized to 100%.')
+    po_full_ordered_qty = fields.Float(string='Full PO Qty', compute='_compute_po_quantity', readonly=True,
+                                       digits='Product Unit of Measure', help='Full original matched PO line quantity before project allocation, in PO Qty UoM.')
+    po_full_received_qty = fields.Float(string='Full Received Qty', compute='_compute_po_quantity', readonly=True,
+                                        digits='Product Unit of Measure', help='Full received quantity before project allocation, in PO Qty UoM.')
     po_uom_id = fields.Many2one('uom.uom', string='PO Qty UoM', compute='_compute_po_quantity')
     cost_source = fields.Selection([('po', 'PO-linked Bill'), ('analytic', 'Analytic / Other')],
                                    string='Cost Source', compute='_compute_po_quantity', readonly=True)
@@ -528,6 +746,18 @@ class CostSummaryLine(models.TransientModel):
     amount = fields.Monetary()
     payment_status = fields.Char()
     quantity = fields.Float(string='Analytic Quantity', digits='Product Unit of Measure')
+    stock_qty = fields.Float(string='Stock Qty', compute='_compute_stock_quantity', readonly=True,
+                              digits='Product Unit of Measure',
+                              help='Selected-company owned internal on-hand visible under your record rules, including reserved stock, in Stock UoM. Repeats across source rows; do not sum.')
+    stock_quantity_valid = fields.Boolean(compute='_compute_stock_quantity', readonly=True)
+    stock_uom_id = fields.Many2one('uom.uom', string='Stock UoM', compute='_compute_stock_quantity', readonly=True)
+    so_delivered_amount = fields.Monetary(string='Delivered Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
+    po_ordered_amount = fields.Monetary(string='Project PO Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    po_ordered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
+    stock_amount = fields.Monetary(string='Stock Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True,
+                                   help='Stock quantity converted to the analytic UoM × existing allocated accounting unit cost. Reference amount only; excluded from posted totals.')
+    stock_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     so_delivered_qty = fields.Float(
         string='SO Delivered Qty', compute='_compute_so_delivered_qty', digits='Product Unit of Measure', readonly=True,
         help='Odoo delivered quantity in SO Qty UoM across unique scope SO lines, including the effect '
@@ -549,12 +779,17 @@ class CostSummaryLine(models.TransientModel):
         for line in self:
             line.product_name = line.product_id.name or (_('No product - %s') % line.expense_account_id.display_name if line.expense_account_id else _('No product'))
 
-    @api.depends('po_line_id', 'po_line_id.product_qty', 'po_line_id.qty_received')
+    @api.depends('po_line_id', 'po_line_id.product_qty', 'po_line_id.qty_received',
+                 'po_line_id.analytic_distribution', 'wizard_id.account_id')
     def _compute_po_quantity(self):
         for line in self:
             po_line = line.po_line_id
-            line.po_ordered_qty = po_line.product_qty if po_line else 0.0
-            line.po_received_qty = po_line.qty_received if po_line else 0.0
+            line.po_project_percent = _po_project_percent(po_line, line.wizard_id.account_id)
+            line.po_full_ordered_qty = po_line.product_qty if po_line else 0.0
+            line.po_full_received_qty = po_line.qty_received if po_line else 0.0
+            share = line.po_project_percent / 100.0
+            line.po_ordered_qty = line.po_full_ordered_qty * share
+            line.po_received_qty = line.po_full_received_qty * share
             line.po_uom_id = _line_uom(po_line)
             line.cost_source = 'po' if po_line else 'analytic'
 
@@ -567,6 +802,32 @@ class CostSummaryLine(models.TransientModel):
             invalid = any(quantity is None for quantity in quantities)
             line.so_delivered_qty = 0.0 if invalid else fsum(quantities)
             line.so_quantity_warning = _('A Sales Order UoM cannot be converted to the product UoM.') if invalid else False
+
+    @api.depends('product_id', 'wizard_id.product_line_ids', 'wizard_id.product_line_ids.stock_qty',
+                 'wizard_id.product_line_ids.stock_quantity_valid', 'wizard_id.product_line_ids.uom_id')
+    def _compute_stock_quantity(self):
+        for line in self:
+            summary = next((item for item in line.wizard_id.product_line_ids
+                            if line.product_id and item.product_id == line.product_id), False)
+            line.stock_uom_id = summary.uom_id if summary else line.product_id.uom_id
+            line.stock_quantity_valid = bool(summary and summary.stock_quantity_valid)
+            line.stock_qty = summary.stock_qty if line.stock_quantity_valid else 0.0
+
+    @api.depends('so_delivered_qty', 'so_uom_id', 'so_quantity_warning', 'po_ordered_qty', 'po_uom_id',
+                 'stock_qty', 'stock_uom_id', 'stock_quantity_valid', 'quantity', 'uom_id', 'unit_cost')
+    def _compute_reference_amounts(self):
+        for line in self:
+            rate_valid = bool(line.quantity)
+            delivered = _normalized_quantity(line.so_delivered_qty, line.so_uom_id, line.uom_id)
+            ordered = _normalized_quantity(line.po_ordered_qty, line.po_uom_id, line.uom_id)
+            stock = _normalized_quantity(line.stock_qty, line.stock_uom_id, line.uom_id)
+            line.so_delivered_amount, line.so_delivered_amount_valid = quantity_rate_amount(
+                delivered, line.unit_cost, quantity_valid=not line.so_quantity_warning, rate_valid=rate_valid,
+            )
+            line.po_ordered_amount, line.po_ordered_amount_valid = quantity_rate_amount(ordered, line.unit_cost, rate_valid=rate_valid)
+            line.stock_amount, line.stock_amount_valid = quantity_rate_amount(
+                stock, line.unit_cost, quantity_valid=line.stock_quantity_valid, rate_valid=rate_valid,
+            )
 
     def _dvz_so_completed_delivery_moves(self):
         self.ensure_one()
@@ -621,14 +882,29 @@ class CostProductLine(models.TransientModel):
     dvz_product_description = fields.Char(string='Product Description', related='product_id.name', readonly=True)
     expense_account_id = fields.Many2one('account.account', readonly=True, string='Expense Account (no product)')
     uom_id = fields.Many2one('uom.uom', readonly=True)
+    stock_qty = fields.Float(string='Stock Qty', readonly=True, digits='Product Unit of Measure',
+                              help='Current selected-company owned internal on-hand visible under your record rules, including reserved units, in product UoM. No project allocation is applied.')
+    stock_quantity_valid = fields.Boolean(readonly=True)
+    so_delivered_amount = fields.Monetary(string='Delivered Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
+    po_ordered_amount = fields.Monetary(string='Project PO Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    po_ordered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
+    stock_amount = fields.Monetary(string='Stock Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True,
+                                   help='Current on-hand quantity × existing allocated accounting unit cost. Reference comparison only; excluded from posted totals.')
+    stock_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     so_delivered_qty = fields.Float(string='SO Delivered Qty', readonly=True, digits='Product Unit of Measure',
                                     help='Unique scope SO line quantities in product UoM. Accounting row count does not multiply this quantity.')
     so_quantity_valid = fields.Boolean(readonly=True)
-    po_ordered_qty = fields.Float(string='PO Ordered Qty', readonly=True, digits='Product Unit of Measure',
-                                  help='Unique PO lines actually linked to included accounting sources, normalized to product UoM. Unbilled/unlinked POs are not included.')
+    po_ordered_qty = fields.Float(string='Project PO Qty', readonly=True, digits='Product Unit of Measure',
+                                  help='Unique linked PO line quantities × each line\'s selected project share, normalized to product UoM. Only PO lines linked to included accounting sources are included; unallocated shares are excluded.')
     po_ordered_quantity_valid = fields.Boolean(readonly=True)
-    po_received_qty = fields.Float(string='PO Received Qty', readonly=True, digits='Product Unit of Measure')
+    po_received_qty = fields.Float(string='Project Received Qty', readonly=True, digits='Product Unit of Measure')
     po_received_quantity_valid = fields.Boolean(readonly=True)
+    po_full_ordered_qty = fields.Float(string='Full PO Qty', readonly=True, digits='Product Unit of Measure',
+                                       help='Unique original linked PO quantities before project allocation, normalized to product UoM.')
+    po_full_ordered_quantity_valid = fields.Boolean(readonly=True)
+    po_full_received_qty = fields.Float(string='Full Received Qty', readonly=True, digits='Product Unit of Measure')
+    po_full_received_quantity_valid = fields.Boolean(readonly=True)
     quantity = fields.Float(string='Accounting Qty', readonly=True, digits='Product Unit of Measure')
     accounting_quantity_valid = fields.Boolean(readonly=True)
     unit_cost_available = fields.Boolean(readonly=True)
@@ -655,6 +931,23 @@ class CostProductLine(models.TransientModel):
             line.source_count = len(line.source_line_ids)
             line.purchase_line_count = len(line.source_line_ids.mapped('po_line_id'))
             line.analytic_line_count = len(line.source_line_ids.mapped('analytic_line_id'))
+
+    @api.depends('so_delivered_qty', 'so_quantity_valid', 'po_ordered_qty', 'po_ordered_quantity_valid',
+                 'stock_qty', 'stock_quantity_valid', 'unit_cost', 'unit_cost_available')
+    def _compute_reference_amounts(self):
+        for line in self:
+            line.so_delivered_amount, line.so_delivered_amount_valid = quantity_rate_amount(
+                line.so_delivered_qty, line.unit_cost, quantity_valid=line.so_quantity_valid,
+                rate_valid=line.unit_cost_available,
+            )
+            line.po_ordered_amount, line.po_ordered_amount_valid = quantity_rate_amount(
+                line.po_ordered_qty, line.unit_cost, quantity_valid=line.po_ordered_quantity_valid,
+                rate_valid=line.unit_cost_available,
+            )
+            line.stock_amount, line.stock_amount_valid = quantity_rate_amount(
+                line.stock_qty, line.unit_cost, quantity_valid=line.stock_quantity_valid,
+                rate_valid=line.unit_cost_available,
+            )
 
     @api.depends('wizard_id.sale_order_id', 'wizard_id.order_ids', 'product_id')
     def _compute_has_so_delivery_moves(self):
@@ -695,6 +988,6 @@ class SaleOrder(models.Model):
             raise UserError(_('Select an Analytic Account under Other Info first.'))
         wizard = self.env['dvz.delivery.cost.summary'].create({
             'account_id': account.id, 'company_id': self.company_id.id,
-            'sale_order_id': self.id, 'so_products_only': True,
+            'sale_order_id': self.id, 'so_products_only': False,
         })
         return wizard.action_refresh()

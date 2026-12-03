@@ -1,7 +1,7 @@
 {
     'name': 'DVZ Project Delivery Costing',
-    'version': '19.0.2.3.1',
-    'summary': 'Project costing dashboard with product summaries and exact source links',
+    'version': '19.0.2.3.4',
+    'summary': 'Project costing with warehouse stock, quantity amounts and optional source columns',
     'category': 'Projects/Accounting',
     'license': 'LGPL-3',
     'depends': ['base_setup', 'project', 'sale_stock', 'analytic', 'account', 'purchase', 'dvz_project_purchase_report'],
@@ -16,7 +16,11 @@
         'views/project_dashboard_views.xml',
     ],
     'assets': {
-        'web.assets_backend': ['dvz_project_delivery_cost/static/src/scss/cost_dashboard.scss'],
+        'web.assets_backend': [
+            'dvz_project_delivery_cost/static/src/js/cost_action_field.js',
+            'dvz_project_delivery_cost/static/src/xml/cost_action_field.xml',
+            'dvz_project_delivery_cost/static/src/scss/cost_dashboard.scss',
+        ],
     },
     'external_dependencies': {'python': ['xlsxwriter']},
     'installable': True,

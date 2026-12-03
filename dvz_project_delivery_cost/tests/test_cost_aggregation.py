@@ -28,6 +28,8 @@ def cost(source_id, **changes):
 def po(identifier=51, **changes):
     values = {'id': identifier, 'product_id': 7, 'po_ordered_qty': 14.0, 'po_received_qty': 10.0}
     values.update(changes)
+    values.setdefault('po_full_ordered_qty', values['po_ordered_qty'])
+    values.setdefault('po_full_received_qty', values['po_received_qty'])
     return values
 
 
@@ -35,6 +37,98 @@ def so(identifier=61, **changes):
     values = {'id': identifier, 'product_id': 7, 'so_delivered_qty': 6.0}
     values.update(changes)
     return values
+
+
+def allocated_po(identifier=51, distribution=None, ordered=20, received=10):
+    share = AGG.project_distribution_percent(distribution, 77) / 100.0
+    return po(identifier, po_ordered_qty=ordered * share, po_received_qty=received * share,
+              po_full_ordered_qty=ordered, po_full_received_qty=received)
+
+
+class ProjectAllocationTests(unittest.TestCase):
+    def test_partial_project_share_is_not_normalized_to_full_po(self):
+        result = AGG.aggregate_cost_rows(
+            [cost(1, amount=4320.77, quantity=20)], [so(so_delivered_qty=16)],
+            [allocated_po(distribution={'77': 80})],
+        )[0]
+        self.assertEqual(result['po_ordered_qty'], 16)
+        self.assertEqual(result['po_received_qty'], 8)
+        self.assertEqual(result['po_full_ordered_qty'], 20)
+        self.assertEqual(result['po_full_received_qty'], 10)
+        self.assertEqual(result['po_full_ordered_qty'] - result['po_ordered_qty'], 4)
+        self.assertEqual(result['amount'], 4320.77)
+        self.assertEqual(result['quantity'], 20)
+        self.assertAlmostEqual(result['unit_cost'], 216.0385)
+        self.assertEqual(result['so_delivered_qty'], 16)
+
+    def test_missing_or_other_project_is_zero_and_raw_qty_retained(self):
+        for distribution in (None, False, {}, {'78': 80}, {'177': 80}):
+            with self.subTest(distribution=distribution):
+                result = AGG.aggregate_cost_rows([cost(1)], [], [allocated_po(distribution=distribution)])[0]
+                self.assertEqual(result['po_ordered_qty'], 0)
+                self.assertEqual(result['po_received_qty'], 0)
+                self.assertEqual(result['po_full_ordered_qty'], 20)
+                self.assertTrue(result['po_ordered_quantity_valid'])
+
+    def test_full_share_preserves_full_quantities(self):
+        result = AGG.aggregate_cost_rows([cost(1)], [], [allocated_po(distribution={'77': 100})])[0]
+        self.assertEqual(result['po_ordered_qty'], 20)
+        self.assertEqual(result['po_received_qty'], 10)
+
+    def test_composite_key_applies_share_once_for_exact_account(self):
+        percent = AGG.project_distribution_percent({'77,23': 80}, 77)
+        self.assertEqual(percent, 80)
+        self.assertEqual(AGG.project_distribution_percent({'77,77,23': 80}, 77), 80)
+        self.assertEqual(AGG.project_distribution_percent({'177,23': 80}, 77), 0)
+
+    def test_matching_composite_keys_sum_without_dividing_by_plan_count(self):
+        distribution = {'77,23': 50, '77,24': 30, '88,23': 20}
+        self.assertEqual(AGG.project_distribution_percent(distribution, 77), 80)
+        self.assertEqual(AGG.project_distribution_percent({'77': 80, '23': 100}, 77), 80)
+
+    def test_numeric_strings_and_whitespace_are_supported(self):
+        self.assertEqual(AGG.project_distribution_percent({' 77, 23 ': '79.5', '77,24': 0.5}, '77'), 80)
+
+    def test_invalid_distribution_never_becomes_full_allocation(self):
+        invalid = [
+            [], '80', {'77': None}, {'77': True}, {'77': 'unknown'},
+            {'77': float('nan')}, {'77': float('inf')}, {'77': -1}, {'77': 101},
+            {'77,': 80}, {'not_an_id': 80}, {'77': 80, '77,23': 30},
+        ]
+        for distribution in invalid:
+            with self.subTest(distribution=distribution):
+                with self.assertRaises(ValueError):
+                    AGG.project_distribution_percent(distribution, 77)
+
+    def test_multiple_pos_use_each_original_share_and_no_duplicate_quantities(self):
+        first = allocated_po(distribution={'77': 80})
+        second = allocated_po(52, distribution={'77': 50}, ordered=10, received=4)
+        result = AGG.aggregate_cost_rows(
+            [cost(1), cost(2), cost(3, po_line_id=52, purchase_id=6)], [so()],
+            [first, dict(first), second],
+        )[0]
+        self.assertEqual(result['po_ordered_qty'], 21)
+        self.assertEqual(result['po_received_qty'], 10)
+        self.assertEqual(result['po_full_ordered_qty'], 30)
+        self.assertEqual(result['po_full_received_qty'], 14)
+        self.assertEqual(result['amount'], 1800)
+        self.assertEqual(result['so_delivered_qty'], 6)
+
+    def test_changed_current_distribution_changes_only_po_context(self):
+        rows, sales = [cost(1, amount=4320.77, quantity=20)], [so(so_delivered_qty=16)]
+        first = AGG.aggregate_cost_rows(rows, sales, [allocated_po(distribution={'77': 80})])[0]
+        second = AGG.aggregate_cost_rows(rows, sales, [allocated_po(distribution={'77': 60})])[0]
+        self.assertEqual((first['po_ordered_qty'], second['po_ordered_qty']), (16, 12))
+        for key in ('amount', 'unit_cost', 'quantity', 'so_delivered_qty', 'source_ids'):
+            self.assertEqual(first[key], second[key])
+
+    def test_zero_project_share_can_be_valid_when_full_uom_is_unavailable(self):
+        result = AGG.aggregate_cost_rows([cost(1)], [], [
+            po(po_ordered_qty=0, po_received_qty=0, po_full_ordered_qty=None, po_full_received_qty=None),
+        ])[0]
+        self.assertTrue(result['po_ordered_quantity_valid'])
+        self.assertFalse(result['po_full_ordered_quantity_valid'])
+        self.assertEqual(result['amount'], 600)
 
 
 class AggregationTests(unittest.TestCase):
