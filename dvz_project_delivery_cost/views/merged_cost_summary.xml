@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='UTF-8'?>
 <odoo>
   <record id="actual_cost_summary_form" model="ir.ui.view">
     <field name="name">dvz.actual.cost.summary.form</field>
@@ -153,7 +153,7 @@
                   <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable." sum="Total Released/Used Stock"/>
                   <field name="accounting_quantity_valid" column_invisible="1"/>
                   <field name="quantity" string="Accounting Qty" sum="Total Accounting Qty" column_invisible="1"/>
-                  <field name="uom_id" invisible="1"/>
+                  <field name="uom_id" string="UoM" optional="hide"/>
                   <field name="unit_cost_available" column_invisible="1"/>
                   <field name="unit_cost" string="Avg. Cost" optional="show" invisible="not unit_cost_available"/>
                   <field name="so_delivered_amount_valid" column_invisible="1"/>
@@ -170,7 +170,7 @@
                   <field name="source_line_ids" string="Cost Sources" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_sources', 'icon': 'fa-search-plus'}" help="Inspect the exact transactions that make up this product's posted cost."/>
                   <field name="quantity_warning" string="Quantity Note" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_sources', 'icon': 'fa-exclamation-triangle', 'icon_only': True, 'value_as_title': True, 'warning': True}" help="Inspect source records for unavailable quantities or unit costs."/>
                   <field name="currency_id" column_invisible="1"/>
-                  <field name="amount" string="Posted Cost" invisible="1"/>
+                  <field name="amount" string="Posted Cost" optional="hide"/>
                 </list>
               </field>
             </page>
@@ -188,7 +188,7 @@
                   <field name="other_expense_reason" string="Expense Type" optional="hide"/>
                   <field name="partner_id" string="Supplier" optional="show"/>
                   <field name="so_delivered_qty" string="Delivered Qty" optional="show"/>
-                  <field name="so_uom_id" string="SO Qty UoM" invisible="1"/>
+                  <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
                   <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
                   <field name="po_ordered_qty" optional="show" string="Purchased Qty"/>
                   <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide"/>
@@ -197,10 +197,10 @@
                   <field name="po_full_received_qty" string="Full Received Qty" optional="hide"/>
                   <field name="stock_quantity_valid" column_invisible="1"/>
                   <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
-                  <field name="stock_uom_id" string="Stock UoM" invisible="1"/>
-                  <field name="po_uom_id" string="PO Qty UoM" invisible="1"/>
+                  <field name="stock_uom_id" string="Stock UoM" column_invisible="1"/>
+                  <field name="po_uom_id" string="PO Qty UoM" column_invisible="1"/>
                   <field name="quantity" string="Accounting Qty" column_invisible="1"/>
-                  <field name="uom_id" invisible="1"/>
+                  <field name="uom_id" string="UoM" optional="hide"/>
                   <field name="unit_cost" string="Avg. Cost" optional="show"/>
                   <field name="so_delivered_amount_valid" column_invisible="1"/>
                   <field name="so_delivered_amount" string="Delivered Amount" widget="monetary" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Avg. Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
@@ -216,7 +216,7 @@
                   <field name="payment_status" optional="hide"/>
                   <field name="cost_source" optional="hide"/>
                   <field name="currency_id" column_invisible="1"/>
-                  <field name="amount" string="Posted Cost" invisible="1"/>
+                  <field name="amount" string="Posted Cost" optional="hide"/>
                 </list>
               </field>
             </page>
@@ -243,7 +243,7 @@
         <field name="other_expense_reason" string="Expense Type" optional="hide"/>
         <field name="partner_id" string="Supplier" optional="show"/>
         <field name="so_delivered_qty" string="Delivered Qty" optional="show"/>
-        <field name="so_uom_id" string="SO Qty UoM" invisible="1"/>
+        <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
         <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
         <field name="po_ordered_qty" optional="show" string="Purchased Qty"/>
         <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide"/>
@@ -252,10 +252,10 @@
         <field name="po_full_received_qty" string="Full Received Qty" optional="hide"/>
         <field name="stock_quantity_valid" column_invisible="1"/>
         <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
-        <field name="stock_uom_id" string="Stock UoM" invisible="1"/>
-        <field name="po_uom_id" string="PO Qty UoM" invisible="1"/>
+        <field name="stock_uom_id" string="Stock UoM" column_invisible="1"/>
+        <field name="po_uom_id" string="PO Qty UoM" column_invisible="1"/>
         <field name="quantity" string="Accounting Qty" column_invisible="1"/>
-        <field name="uom_id" invisible="1"/>
+        <field name="uom_id" string="UoM" optional="hide"/>
         <field name="unit_cost" string="Avg. Cost" optional="show"/>
         <field name="so_delivered_amount_valid" column_invisible="1"/>
         <field name="so_delivered_amount" string="Delivered Amount" widget="monetary" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Avg. Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
@@ -271,7 +271,7 @@
         <field name="payment_status" optional="hide"/>
         <field name="cost_source" optional="hide"/>
         <field name="currency_id" column_invisible="1"/>
-        <field name="amount" string="Posted Cost" invisible="1"/>
+        <field name="amount" string="Posted Cost" optional="hide"/>
       </list>
     </field>
   </record>
@@ -296,7 +296,7 @@
         <field name="po_line_id" string="PO Line" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchase_line', 'icon': 'fa-list-ul'}" help="Open only the exact Purchase Order line behind this transaction."/>
         <field name="payment_status" optional="hide"/>
         <field name="currency_id" column_invisible="1"/>
-        <field name="amount" string="Posted Cost" invisible="1"/>
+        <field name="amount" string="Posted Cost" optional="hide"/>
       </list>
     </field>
   </record>
@@ -432,7 +432,7 @@
               <field name="other_expense_reason" string="Expense Type" optional="hide"/>
               <field name="partner_id" string="Supplier" optional="show"/>
               <field name="so_delivered_qty" string="Delivered Qty" optional="show"/>
-              <field name="so_uom_id" string="SO Qty UoM" invisible="1"/>
+              <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
               <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
               <field name="po_ordered_qty" optional="show" string="Purchased Qty"/>
               <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide"/>
@@ -441,10 +441,10 @@
               <field name="po_full_received_qty" string="Full Received Qty" optional="hide"/>
               <field name="stock_quantity_valid" column_invisible="1"/>
               <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
-              <field name="stock_uom_id" string="Stock UoM" invisible="1"/>
-              <field name="po_uom_id" string="PO Qty UoM" invisible="1"/>
+              <field name="stock_uom_id" string="Stock UoM" column_invisible="1"/>
+              <field name="po_uom_id" string="PO Qty UoM" column_invisible="1"/>
               <field name="quantity" string="Accounting Qty" column_invisible="1"/>
-              <field name="uom_id" invisible="1"/>
+              <field name="uom_id" string="UoM" optional="hide"/>
               <field name="unit_cost" string="Avg. Cost" optional="show"/>
               <field name="so_delivered_amount_valid" column_invisible="1"/>
               <field name="so_delivered_amount" string="Delivered Amount" widget="monetary" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Avg. Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
@@ -460,7 +460,7 @@
               <field name="payment_status" optional="hide"/>
               <field name="cost_source" optional="hide"/>
               <field name="currency_id" column_invisible="1"/>
-              <field name="amount" string="Posted Cost" invisible="1"/>
+              <field name="amount" string="Posted Cost" optional="hide"/>
             </list>
           </field>
         </sheet>

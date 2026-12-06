@@ -1,6 +1,6 @@
 {
     'name': 'DVZ Project Delivery Costing',
-    'version': '19.0.2.3.7',
+    'version': '19.0.2.3.9',
     'summary': 'Project costing with purchased-minus-delivered stock and quantity reference amounts',
     'category': 'Projects/Accounting',
     'license': 'LGPL-3',
