@@ -265,6 +265,8 @@ class ProjectQuantityMethodTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         result = rows[0]
         self.assertAlmostEqual(result['po_ordered_qty'], 19.2)
+        self.assertTrue(result['stock_quantity_valid'])
+        self.assertAlmostEqual(result['stock_qty'], 3.2)  # 19.2 purchased - 16 delivered
         self.assertAlmostEqual(result['po_received_qty'], 9.6)
         self.assertEqual((result['po_full_ordered_qty'], result['po_full_received_qty']), (24, 12))
         self.assertEqual((result['amount'], result['quantity'], result['so_delivered_qty']), (1200, 12, 16))
@@ -818,13 +820,16 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(book['Customer Invoices']['E2'].value, -115)
         self.assertEqual(details['A2'].value, 1)
         self.assertEqual(details['A3'].value, 2)
-        self.assertEqual((products['I1'].value, products['J1'].value), ('Project PO Qty', 'Project Received Qty'))
+        self.assertEqual((products['I1'].value, products['J1'].value), ('Purchased Qty', 'Project Received Qty'))
         self.assertEqual((products['I2'].value, products['J2'].value), (16, 8))
         self.assertEqual((products['Y2'].value, products['Z2'].value), (20, 10))
         self.assertEqual((details['K2'].value, details['L2'].value), (16, 8))
         self.assertEqual((details['Z2'].value, details['AA2'].value, details['AB2'].value), (80, 20, 10))
         self.assertTrue(products.column_dimensions['Y'].hidden)
+        self.assertTrue(products.column_dimensions['K'].hidden)  # UoM
+        self.assertTrue(products.column_dimensions['N'].hidden)  # Posted Cost
         self.assertTrue(details.column_dimensions['AA'].hidden)
+        self.assertTrue(details.column_dimensions['Y'].hidden)  # Posted Cost
         metrics = {row[0]: row[1] for row in book['Summary'].iter_rows(values_only=True)}
         self.assertEqual(metrics['Sales Orders'], 2)
         self.assertEqual(metrics['Purchase Orders'], 1)
@@ -837,7 +842,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(expenses['C2'].value, 'Service product')
         self.assertEqual(expenses['O3'].value, -100)
         self.assertTrue(all(expenses.column_dimensions[column].hidden for column in ('B', 'D', 'F')))
-        self.assertEqual((products['AA1'].value, products['AA2'].value), ('Stock Qty', -8))
+        self.assertEqual((products['AA1'].value, products['AA2'].value), ('Released/Used Stock', -8))
         self.assertEqual((products['AB2'].value, products['AC2'].value, products['AD2'].value), (300, 1600, -800))
         self.assertEqual((details['AD2'].value, details['AF2'].value, details['AG2'].value, details['AH2'].value), (-8, 300, 1600, -800))
         self.assertIsNone(details['AD3'].value)

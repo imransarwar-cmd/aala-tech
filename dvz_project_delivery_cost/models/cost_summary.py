@@ -357,7 +357,6 @@ class CostSummary(models.TransientModel):
                 if any(value is None for value in (ordered, received, full_ordered, full_received)) else '',
             })
         grouped = aggregate_cost_rows(snapshots, sale_snapshots, purchase_snapshots)
-        stock_snapshots, stock_access_warning = self._stock_snapshots(self.line_ids.mapped('product_id'))
         commands = []
         scalar_fields = (
             'row_number', 'product_id', 'product_name', 'expense_account_id', 'uom_id',
@@ -370,11 +369,17 @@ class CostSummary(models.TransientModel):
         )
         for group in grouped:
             values = {key: group[key] for key in scalar_fields}
-            stock_qty, stock_valid, stock_warning = stock_snapshots.get(
-                group['product_id'], (0.0, False, _('Stock quantity is not applicable to expense entries without a product.')),
-            )
+            # Project stock balance: allocated purchased quantity minus actual SO delivered quantity.
+            # Quantities were normalized to the product UoM by aggregate_cost_rows.
+            stock_valid = bool(group['product_id'] and group['po_ordered_quantity_valid']
+                               and group['so_quantity_valid'])
+            stock_qty = (group['po_ordered_qty'] - group['so_delivered_qty']) if stock_valid else 0.0
             values.update(stock_qty=stock_qty, stock_quantity_valid=stock_valid)
-            values['quantity_warning'] = '\n'.join(filter(None, [values['quantity_warning'], stock_warning]))
+            if group['product_id'] and not stock_valid:
+                values['quantity_warning'] = '\n'.join(filter(None, [
+                    values['quantity_warning'],
+                    _('Released/Used Stock cannot be calculated because purchased or delivered quantity is unavailable.'),
+                ]))
             for key in ('source_line_ids', 'purchase_ids', 'move_ids', 'partner_ids'):
                 values[key] = [fields.Command.set(group[key])]
             commands.append(fields.Command.create(values))
@@ -383,8 +388,6 @@ class CostSummary(models.TransientModel):
             'product_count': len({group['product_id'] for group in grouped if group['product_id']}),
             'product_group_count': len(grouped),
         }
-        if stock_access_warning:
-            update['note'] = '\n'.join(filter(None, [self.note, stock_access_warning]))
         self.write(update)
 
     def action_refresh(self):
@@ -464,11 +467,11 @@ class CostSummary(models.TransientModel):
             'without an SO product. Other Expenses is a subset already included in Total Cost: '
             'services, no-product costs, and products outside all confirmed project SOs. '
             'SO selling prices are not added as accounting costs. '
-            'Stock Qty is current company-owned on-hand across internal locations visible '
-            'under your access rules, including reserved units. It is not project-allocated. '
+            'Released/Used Stock = selected project Purchased Qty minus SO Delivered Qty, '
+            'both normalized to product UoM. It is a project balance, not warehouse on-hand. '
             'Quantity × allocated-rate amounts are reference comparisons, not additional '
             'posted costs, and must not be added to Total Cost. '
-            'Allocated unit cost = signed allocated cost / accounting quantity; it is not the '
+            'Avg. Cost = signed allocated cost / accounting quantity; it is not the '
             'supplier unit price and is not based on SO delivered quantity. SO/PO quantities '
             'are counted once per original order line in Product Summary. Project PO/received '
             'quantities use the selected project\'s exact share of the original PO line\'s current '
@@ -522,15 +525,17 @@ class CostSummary(models.TransientModel):
         for column in (1, 3, 4):
             products.set_column(column, column, 24 if column != 3 else 45, None, {'hidden': True})
         products.set_column(24, 25, 20, None, {'hidden': True})
+        for column in (10, 11, 13):
+            products.set_column(column, column, 20, None, {'hidden': True})
         products.set_column(27, 29, 24, None, {'hidden': True})
         product_headers = [
             'No.', 'Latest Date', 'Category', 'Description', 'Product Code', 'Product',
-            'Expense Account (no product)', 'SO Delivered Qty', 'Project PO Qty',
-            'Project Received Qty', 'UoM', 'Accounting Qty', 'Allocated unit cost',
-            'Allocated cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
+            'Expense Account (no product)', 'Delivered Qty', 'Purchased Qty',
+            'Project Received Qty', 'UoM', 'Accounting Qty', 'Avg. Cost',
+            'Allocated Cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
             'Bills / Journals', 'Source entries', 'Analytic source IDs', 'Quantity notes',
             'PO line IDs', 'Journal item IDs', 'Full PO Qty', 'Full Received Qty',
-            'Stock Qty', 'Delivered Qty × Allocated Rate', 'Project PO Qty × Allocated Rate', 'Stock Qty × Allocated Rate',
+            'Released/Used Stock', 'Delivered Amount', 'Purchased Amount', 'Stock Amount',
         ]
         products.write_row(0, 0, product_headers, head)
         products.set_row(0, 32)
@@ -594,9 +599,9 @@ class CostSummary(models.TransientModel):
             products.write_number(total_row, column, total, total_format)
         products.write_number(total_row, 19, sum(line.source_count for line in self.product_line_ids), total_count_format)
         products.write(total_row + 2, 5, 'Currency: %s. Hidden date, description and code columns can be unhidden in Excel.' % self.currency_id.name)
-        products.write(total_row + 3, 5, 'Allocated unit cost uses accounting quantity, not SO delivered quantity. Full signed postings are retained in Cost Details.')
+        products.write(total_row + 3, 5, 'Avg. Cost uses accounting quantity, not delivered quantity. Full signed postings are retained in Cost Details.')
         products.write(total_row + 4, 5, 'Project PO/received quantities use each original PO line current project share; unallocated quantities are excluded. Hidden Full PO/Received Qty columns preserve the original totals.')
-        products.write(total_row + 5, 5, 'Stock Qty is current company-owned internal on-hand visible under your access rules, including reserved units. Hidden quantity × allocated-rate amounts are reference comparisons; posted totals are unchanged.')
+        products.write(total_row + 5, 5, 'Released/Used Stock = Purchased Qty - Delivered Qty. Quantity × Avg. Cost amounts are reference comparisons; posted totals are unchanged.')
         detail = book.add_worksheet('Cost Details')
         detail.freeze_panes(1, 0)
         detail.set_column(0, 0, 7)
@@ -605,19 +610,21 @@ class CostSummary(models.TransientModel):
         for column in (1, 3, 5, 7):
             detail.set_column(column, column, 26 if column not in (3, 7) else 45, None, {'hidden': True})
         detail.set_column(26, 27, 20, None, {'hidden': True})
+        for column in (9, 12, 14, 24, 30):
+            detail.set_column(column, column, 20, None, {'hidden': True})
         detail.set_column(28, 28, 28, None, {'hidden': True})
         detail.set_column(30, 30, 20, None, {'hidden': True})
         detail.set_column(31, 33, 24, None, {'hidden': True})
         detail_headers = [
             'No.', 'Date', 'Category', 'Description', 'Supplier', 'Product Code', 'Product',
-            'Product Description', 'SO Delivered Qty', 'SO Qty UoM', 'Project PO Qty',
+            'Product Description', 'Delivered Qty', 'SO Qty UoM', 'Purchased Qty',
             'Project Received Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
-            'Allocated unit cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
-            'Journal item ID', 'Analytic source ID', 'Expense Account', 'Payment status', 'Allocated cost',
+            'Avg. Cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
+            'Journal item ID', 'Analytic source ID', 'Expense Account', 'Payment status', 'Allocated Cost',
             'Project Allocation %', 'Full PO Qty', 'Full Received Qty',
             'Expense Group',
-            'Stock Qty', 'Stock UoM', 'Delivered Qty × Allocated Rate', 'Project PO Qty × Allocated Rate',
-            'Stock Qty × Allocated Rate',
+            'Released/Used Stock', 'Stock UoM', 'Delivered Amount', 'Purchased Amount',
+            'Stock Amount',
         ]
         detail.write_row(0, 0, detail_headers, head)
         detail.set_row(0, 32)
@@ -666,7 +673,7 @@ class CostSummary(models.TransientModel):
             'Cost Detail No.', 'Date', 'Expense Group', 'Description', 'Supplier',
             'Product Code', 'Product', 'Expense Account', 'PO', 'PO line ID',
             'Bill / Journal', 'Journal item ID', 'Analytic source ID', 'Payment status',
-            'Allocated cost', 'Analytic Qty', 'Analytic UoM',
+            'Allocated Cost', 'Analytic Qty', 'Analytic UoM',
         ]
         expenses.write_row(0, 0, expense_headers, head)
         expenses.set_row(0, 32)
@@ -747,7 +754,7 @@ class CostSummaryLine(models.TransientModel):
     purchase_id = fields.Many2one('purchase.order')
     po_line_id = fields.Many2one('purchase.order.line', readonly=True, string='Matched PO Line',
                                help='Exact PO line linked to the posted journal item, with the same product.')
-    po_ordered_qty = fields.Float(string='Project PO Qty', compute='_compute_po_quantity', readonly=True,
+    po_ordered_qty = fields.Float(string='Purchased Qty', compute='_compute_po_quantity', readonly=True,
                                   digits='Product Unit of Measure', help='Full matched PO line quantity × selected project allocation %, in PO Qty UoM. Unallocated share is excluded. Repeats across cost rows; do not sum here.')
     po_received_qty = fields.Float(string='Project Received Qty', compute='_compute_po_quantity', readonly=True,
                                    digits='Product Unit of Measure', help='Full received quantity × selected project allocation %, in PO Qty UoM.')
@@ -767,26 +774,26 @@ class CostSummaryLine(models.TransientModel):
     amount = fields.Monetary()
     payment_status = fields.Char()
     quantity = fields.Float(string='Analytic Quantity', digits='Product Unit of Measure')
-    stock_qty = fields.Float(string='Stock Qty', compute='_compute_stock_quantity', readonly=True,
+    stock_qty = fields.Float(string='Released/Used Stock', compute='_compute_stock_quantity', readonly=True,
                               digits='Product Unit of Measure',
-                              help='Selected-company owned internal on-hand visible under your record rules, including reserved stock, in Stock UoM. Repeats across source rows; do not sum.')
+                              help='Purchased Qty minus Delivered Qty for this project, in product UoM; repeats across source rows.')
     stock_quantity_valid = fields.Boolean(compute='_compute_stock_quantity', readonly=True)
     stock_uom_id = fields.Many2one('uom.uom', string='Stock UoM', compute='_compute_stock_quantity', readonly=True)
-    so_delivered_amount = fields.Monetary(string='Delivered Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    so_delivered_amount = fields.Monetary(string='Delivered Amount', compute='_compute_reference_amounts', readonly=True)
     so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
-    po_ordered_amount = fields.Monetary(string='Project PO Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    po_ordered_amount = fields.Monetary(string='Purchased Amount', compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
-    stock_amount = fields.Monetary(string='Stock Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True,
-                                   help='Stock quantity converted to the analytic UoM × existing allocated accounting unit cost. Reference amount only; excluded from posted totals.')
+    stock_amount = fields.Monetary(string='Stock Amount', compute='_compute_reference_amounts', readonly=True,
+                                   help='Purchased Qty minus Delivered Qty converted to analytic UoM, multiplied by allocated unit cost.')
     stock_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     so_delivered_qty = fields.Float(
-        string='SO Delivered Qty', compute='_compute_so_delivered_qty', digits='Product Unit of Measure', readonly=True,
+        string='Delivered Qty', compute='_compute_so_delivered_qty', digits='Product Unit of Measure', readonly=True,
         help='Odoo delivered quantity in SO Qty UoM across unique scope SO lines, including the effect '
              'of returns reflected by Odoo. Repeats across accounting rows; do not sum it here.',
     )
     so_uom_id = fields.Many2one('uom.uom', string='SO Qty UoM', compute='_compute_so_delivered_qty')
     so_quantity_warning = fields.Char(compute='_compute_so_delivered_qty')
-    unit_cost = fields.Monetary(string='Allocated unit cost',
+    unit_cost = fields.Monetary(string='Avg. Cost',
                                 help='Signed allocated accounting cost divided by original analytic quantity, not SO delivered quantity or supplier unit price.')
     product_id = fields.Many2one('product.product')
     product_name = fields.Char(string='Product', compute='_compute_product_name')
@@ -903,20 +910,20 @@ class CostProductLine(models.TransientModel):
     dvz_product_description = fields.Char(string='Product Description', related='product_id.name', readonly=True)
     expense_account_id = fields.Many2one('account.account', readonly=True, string='Expense Account (no product)')
     uom_id = fields.Many2one('uom.uom', readonly=True)
-    stock_qty = fields.Float(string='Stock Qty', readonly=True, digits='Product Unit of Measure',
-                              help='Current selected-company owned internal on-hand visible under your record rules, including reserved units, in product UoM. No project allocation is applied.')
+    stock_qty = fields.Float(string='Released/Used Stock', readonly=True, digits='Product Unit of Measure',
+                              help='Purchased Qty minus Delivered Qty for this project, in product UoM; may be negative.')
     stock_quantity_valid = fields.Boolean(readonly=True)
-    so_delivered_amount = fields.Monetary(string='Delivered Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    so_delivered_amount = fields.Monetary(string='Delivered Amount', compute='_compute_reference_amounts', readonly=True)
     so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
-    po_ordered_amount = fields.Monetary(string='Project PO Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True)
+    po_ordered_amount = fields.Monetary(string='Purchased Amount', compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
-    stock_amount = fields.Monetary(string='Stock Qty × Allocated Rate', compute='_compute_reference_amounts', readonly=True,
-                                   help='Current on-hand quantity × existing allocated accounting unit cost. Reference comparison only; excluded from posted totals.')
+    stock_amount = fields.Monetary(string='Stock Amount', compute='_compute_reference_amounts', readonly=True,
+                                   help='Purchased Qty minus Delivered Qty, multiplied by allocated accounting unit cost. Reference comparison only.')
     stock_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
-    so_delivered_qty = fields.Float(string='SO Delivered Qty', readonly=True, digits='Product Unit of Measure',
+    so_delivered_qty = fields.Float(string='Delivered Qty', readonly=True, digits='Product Unit of Measure',
                                     help='Unique scope SO line quantities in product UoM. Accounting row count does not multiply this quantity.')
     so_quantity_valid = fields.Boolean(readonly=True)
-    po_ordered_qty = fields.Float(string='Project PO Qty', readonly=True, digits='Product Unit of Measure',
+    po_ordered_qty = fields.Float(string='Purchased Qty', readonly=True, digits='Product Unit of Measure',
                                   help='Unique linked PO line quantities × each line\'s selected project share, normalized to product UoM. Only PO lines linked to included accounting sources are included; unallocated shares are excluded.')
     po_ordered_quantity_valid = fields.Boolean(readonly=True)
     po_received_qty = fields.Float(string='Project Received Qty', readonly=True, digits='Product Unit of Measure')
@@ -930,9 +937,9 @@ class CostProductLine(models.TransientModel):
     accounting_quantity_valid = fields.Boolean(readonly=True)
     unit_cost_available = fields.Boolean(readonly=True)
     quantity_warning = fields.Text(string='Quantity Notes', readonly=True)
-    unit_cost = fields.Monetary(string='Allocated unit cost', readonly=True,
+    unit_cost = fields.Monetary(string='Avg. Cost', readonly=True,
                                 help='Signed allocated cost / normalized signed accounting quantity. Not supplier price or valuation of SO delivered quantity.')
-    amount = fields.Monetary(string='Allocated cost', readonly=True)
+    amount = fields.Monetary(string='Allocated Cost', readonly=True)
     direct_cost = fields.Monetary(readonly=True)
     indirect_cost = fields.Monetary(readonly=True)
     source_line_ids = fields.Many2many(

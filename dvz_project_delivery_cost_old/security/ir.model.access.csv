@@ -4,3 +4,5 @@ access_cost_summary,dvz.cost.summary,model_dvz_delivery_cost_summary,account.gro
 access_cost_summary_line,dvz.cost.summary.line,model_dvz_delivery_cost_summary_line,account.group_account_user,1,1,1,1
 access_cost_summary_manager,dvz.cost.summary manager,model_dvz_delivery_cost_summary,account.group_account_manager,1,1,1,1
 access_cost_summary_line_manager,dvz.cost.summary.line manager,model_dvz_delivery_cost_summary_line,account.group_account_manager,1,1,1,1
+access_cost_product_summary,dvz.cost.product.summary,model_dvz_delivery_cost_product_line,account.group_account_user,1,1,1,1
+access_cost_product_summary_manager,dvz.cost.product.summary manager,model_dvz_delivery_cost_product_line,account.group_account_manager,1,1,1,1
