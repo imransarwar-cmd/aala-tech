@@ -507,14 +507,14 @@ class CostSummary(models.TransientModel):
         book = xlsxwriter.Workbook(stream, {
             'in_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False,
         })
-        head = book.add_format({'bold': True, 'bg_color': '#17365D', 'font_color': 'white', 'text_wrap': True})
-        money = book.add_format({'num_format': '#,##0.00;[Red](#,##0.00)'})
-        qty_format = book.add_format({'num_format': '#,##0.####;[Red](#,##0.####)'})
-        count_format = book.add_format({'num_format': '0'})
-        percent_format = book.add_format({'num_format': '0.00"%"'})
-        total_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.00;[Red](#,##0.00)'})
-        total_qty_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.####;[Red](#,##0.####)'})
-        total_count_format = book.add_format({'bold': True, 'top': 1, 'num_format': '0'})
+        head = book.add_format({'bold': True, 'bg_color': '#17365D', 'font_color': 'white', 'text_wrap': True, 'align': 'left', 'valign': 'vcenter'})
+        money = book.add_format({'num_format': '"%s "#,##0.00;[Red]"%s "(#,##0.00)' % (self.currency_id.name, self.currency_id.name), 'align': 'center'})
+        qty_format = book.add_format({'num_format': '#,##0.####;[Red](#,##0.####)', 'align': 'center'})
+        count_format = book.add_format({'num_format': '0', 'align': 'center'})
+        percent_format = book.add_format({'num_format': '0.00"%"', 'align': 'center'})
+        total_format = book.add_format({'bold': True, 'top': 1, 'num_format': '"%s "#,##0.00;[Red]"%s "(#,##0.00)' % (self.currency_id.name, self.currency_id.name), 'align': 'center'})
+        total_qty_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.####;[Red](#,##0.####)', 'align': 'center'})
+        total_count_format = book.add_format({'bold': True, 'top': 1, 'num_format': '0', 'align': 'center'})
         products = book.add_worksheet('Product Summary')
         products.activate()
         products.freeze_panes(1, 0)
@@ -522,28 +522,30 @@ class CostSummary(models.TransientModel):
         products.set_column(1, 29, 20)
         products.set_column(5, 5, 34)
         products.set_column(21, 21, 55)
-        for column in (1, 3, 4):
-            products.set_column(column, column, 24 if column != 3 else 45, None, {'hidden': True})
+        for column in (1,):
+            products.set_column(column, column, 24, None, {'hidden': True})
+        products.set_column(3, 3, 20)
+        products.set_column(4, 4, 45)
         products.set_column(24, 25, 20, None, {'hidden': True})
         for column in (10, 11, 13):
             products.set_column(column, column, 20, None, {'hidden': True})
         products.set_column(27, 29, 24, None, {'hidden': True})
         product_headers = [
-            'No.', 'Latest Date', 'Category', 'Description', 'Product Code', 'Product',
+            'No.', 'Latest Date', 'Category', 'Product Code', 'Product Description', 'Product',
             'Expense Account (no product)', 'Delivered Qty', 'Purchased Qty',
-            'Project Received Qty', 'UoM', 'Accounting Qty', 'Avg. Cost',
+            'Project Received Qty', 'UoM', 'Accounting Qty', 'Unit Cost',
             'Allocated Cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
             'Bills / Journals', 'Source entries', 'Analytic source IDs', 'Quantity notes',
             'PO line IDs', 'Journal item IDs', 'Full PO Qty', 'Full Received Qty',
             'Released/Used Stock', 'Delivered Amount', 'Purchased Amount', 'Stock Amount',
         ]
         products.write_row(0, 0, product_headers, head)
-        products.set_row(0, 32)
+        products.set_row(0, 43)
         categories = dict(self.env['dvz.delivery.cost.product.line']._fields['category'].selection)
         for index, line in enumerate(self.product_line_ids, 1):
             values = [
                 line.row_number, str(line.date or ''), categories.get(line.category, ''),
-                line.description or '', line.dvz_product_code or '', line.product_name or '',
+                line.dvz_product_code or '', line.dvz_product_description or '', line.product_name or '',
                 line.expense_account_id.display_name or '', line.so_delivered_qty,
                 line.po_ordered_qty, line.po_received_qty, line.uom_id.name or '', line.quantity,
                 line.unit_cost, line.amount, line.direct_cost, line.indirect_cost,
@@ -598,10 +600,10 @@ class CostSummary(models.TransientModel):
             total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
             products.write_number(total_row, column, total, total_format)
         products.write_number(total_row, 19, sum(line.source_count for line in self.product_line_ids), total_count_format)
-        products.write(total_row + 2, 5, 'Currency: %s. Hidden date, description and code columns can be unhidden in Excel.' % self.currency_id.name)
-        products.write(total_row + 3, 5, 'Avg. Cost uses accounting quantity, not delivered quantity. Full signed postings are retained in Cost Details.')
+        products.write(total_row + 2, 5, 'Currency: %s. Other optional columns can be managed in Excel.' % self.currency_id.name)
+        products.write(total_row + 3, 5, 'Unit Cost uses accounting quantity, not delivered quantity. Full signed postings are retained in Cost Details.')
         products.write(total_row + 4, 5, 'Project PO/received quantities use each original PO line current project share; unallocated quantities are excluded. Hidden Full PO/Received Qty columns preserve the original totals.')
-        products.write(total_row + 5, 5, 'Released/Used Stock = Purchased Qty - Delivered Qty. Quantity × Avg. Cost amounts are reference comparisons; posted totals are unchanged.')
+        products.write(total_row + 5, 5, 'Released/Used Stock = Purchased Qty - Delivered Qty. Quantity × Unit Cost amounts are reference comparisons; posted totals are unchanged.')
         detail = book.add_worksheet('Cost Details')
         detail.freeze_panes(1, 0)
         detail.set_column(0, 0, 7)
@@ -619,7 +621,7 @@ class CostSummary(models.TransientModel):
             'No.', 'Date', 'Category', 'Description', 'Supplier', 'Product Code', 'Product',
             'Product Description', 'Delivered Qty', 'SO Qty UoM', 'Purchased Qty',
             'Project Received Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
-            'Avg. Cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
+            'Unit Cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
             'Journal item ID', 'Analytic source ID', 'Expense Account', 'Payment status', 'Allocated Cost',
             'Project Allocation %', 'Full PO Qty', 'Full Received Qty',
             'Expense Group',
@@ -627,7 +629,7 @@ class CostSummary(models.TransientModel):
             'Stock Amount',
         ]
         detail.write_row(0, 0, detail_headers, head)
-        detail.set_row(0, 32)
+        detail.set_row(0, 43)
         detail_categories = dict(self.env['dvz.delivery.cost.summary.line']._fields['category'].selection)
         sources = dict(self.env['dvz.delivery.cost.summary.line']._fields['cost_source'].selection)
         expense_groups = dict(self.env['dvz.delivery.cost.summary.line']._fields['other_expense_reason'].selection)
@@ -676,7 +678,7 @@ class CostSummary(models.TransientModel):
             'Allocated Cost', 'Analytic Qty', 'Analytic UoM',
         ]
         expenses.write_row(0, 0, expense_headers, head)
-        expenses.set_row(0, 32)
+        expenses.set_row(0, 43)
         other_lines = self._other_expense_lines()
         for index, line in enumerate(other_lines, 1):
             expenses.write_row(index, 0, [
@@ -793,7 +795,7 @@ class CostSummaryLine(models.TransientModel):
     )
     so_uom_id = fields.Many2one('uom.uom', string='SO Qty UoM', compute='_compute_so_delivered_qty')
     so_quantity_warning = fields.Char(compute='_compute_so_delivered_qty')
-    unit_cost = fields.Monetary(string='Avg. Cost',
+    unit_cost = fields.Monetary(string='Unit Cost',
                                 help='Signed allocated accounting cost divided by original analytic quantity, not SO delivered quantity or supplier unit price.')
     product_id = fields.Many2one('product.product')
     product_name = fields.Char(string='Product', compute='_compute_product_name')
@@ -937,7 +939,7 @@ class CostProductLine(models.TransientModel):
     accounting_quantity_valid = fields.Boolean(readonly=True)
     unit_cost_available = fields.Boolean(readonly=True)
     quantity_warning = fields.Text(string='Quantity Notes', readonly=True)
-    unit_cost = fields.Monetary(string='Avg. Cost', readonly=True,
+    unit_cost = fields.Monetary(string='Unit Cost', readonly=True,
                                 help='Signed allocated cost / normalized signed accounting quantity. Not supplier price or valuation of SO delivered quantity.')
     amount = fields.Monetary(string='Allocated Cost', readonly=True)
     direct_cost = fields.Monetary(readonly=True)
