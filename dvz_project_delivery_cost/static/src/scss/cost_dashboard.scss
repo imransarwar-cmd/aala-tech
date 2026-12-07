@@ -155,3 +155,26 @@
     @media (max-width: 850px) { .dvz_kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
     @media (max-width: 510px) { .dvz_kpis { grid-template-columns: 1fr; } }
 }
+
+// Align PO quantity header, numbers and totals consistently across project cost lists.
+.dvz_cost_dashboard .dvz_cost_table .o_list_table {
+    thead th[data-name="po_ordered_qty"],
+    thead th.dvz_po_qty_center,
+    tbody td[name="po_ordered_qty"],
+    tbody td[data-name="po_ordered_qty"],
+    tbody td.dvz_po_qty_center,
+    tfoot td[name="po_ordered_qty"],
+    tfoot td[data-name="po_ordered_qty"] { text-align: center !important; }
+    thead th[data-name="po_ordered_qty"] .o_column_title,
+    thead th.dvz_po_qty_center .o_column_title {
+        width: 100%;
+        text-align: center !important;
+        white-space: normal !important;
+    }
+    td[name="po_ordered_qty"] .o_field_widget,
+    td[data-name="po_ordered_qty"] .o_field_widget {
+        display: block;
+        width: 100%;
+        text-align: center !important;
+    }
+}
