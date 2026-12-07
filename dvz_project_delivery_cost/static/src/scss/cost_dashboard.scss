@@ -245,3 +245,32 @@
         .o_field_widget { text-align: center !important; }
     }
 }
+
+
+// v19.0.2.4.6: Keep Product compact (about 40% of the previous wide
+// column) and wrap long item names without widening the grid.
+.dvz_cost_dashboard .dvz_cost_table .o_list_table,
+.dvz_cost_table .o_list_table {
+    thead th[data-name="product_name"],
+    tbody td[name="product_name"],
+    tbody td[data-name="product_name"] {
+        width: 30rem !important;
+        max-width: 30rem !important;
+        min-width: 14rem;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal !important;
+        text-align: left !important;
+    }
+    tbody td[name="product_name"] .o_field_widget,
+    tbody td[data-name="product_name"] .o_field_widget,
+    tbody td[name="product_name"] span,
+    tbody td[data-name="product_name"] span {
+        display: inline !important;
+        max-width: 100% !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal !important;
+        text-overflow: clip !important;
+    }
+}
