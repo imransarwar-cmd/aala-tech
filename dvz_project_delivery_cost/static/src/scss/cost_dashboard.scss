@@ -178,3 +178,70 @@
         text-align: center !important;
     }
 }
+
+// v19.0.2.4.3: compact two-line headers and consistent alignment for quantities,
+// amounts and row numbers across every cost-table list (including optionals).
+.dvz_cost_dashboard .dvz_cost_table .o_list_table {
+    thead th {
+        vertical-align: middle !important;
+        padding: .4rem .35rem !important;
+        line-height: 1.15 !important;
+    }
+    thead th .o_column_title,
+    thead th .o_list_header_label {
+        white-space: normal !important;
+        overflow-wrap: break-word !important;
+        word-break: normal !important;
+        line-height: 1.15 !important;
+    }
+    thead th[data-name="product_name"],
+    tbody td[name="product_name"],
+    tbody td[data-name="product_name"] { text-align: left !important; }
+
+    // All numeric fields share center-aligned headings, data and sum rows.
+    thead th[data-name="row_number"],
+    thead th[data-name="so_delivered_qty"],
+    thead th[data-name="po_ordered_qty"],
+    thead th[data-name="po_full_ordered_qty"],
+    thead th[data-name="po_received_qty"],
+    thead th[data-name="po_full_received_qty"],
+    thead th[data-name="receipt_stock_qty"],
+    thead th[data-name="stock_qty"],
+    thead th[data-name="quantity"],
+    thead th[data-name="unit_cost"],
+    thead th[data-name="so_delivered_amount"],
+    thead th[data-name="po_ordered_amount"],
+    thead th[data-name="po_received_amount"],
+    thead th[data-name="stock_amount"],
+    thead th[data-name="amount"],
+    thead th[data-name="source_count"],
+    thead th[data-name="purchase_line_count"],
+    thead th[data-name="analytic_line_count"],
+    thead th[data-name="po_project_percent"] {
+        text-align: center !important;
+        .o_column_title, .o_list_header_label, .o_column_sortable { text-align: center !important; }
+    }
+    tbody td.o_list_number,
+    tbody td[name="row_number"],
+    tbody td[data-name="row_number"],
+    tbody td[name$="_qty"],
+    tbody td[data-name$="_qty"],
+    tbody td[name$="_amount"],
+    tbody td[data-name$="_amount"],
+    tbody td[name="unit_cost"],
+    tbody td[data-name="unit_cost"],
+    tbody td[name="amount"],
+    tbody td[data-name="amount"],
+    tbody td[name="receipt_stock_qty"],
+    tbody td[data-name="receipt_stock_qty"],
+    tbody td[name="stock_qty"],
+    tbody td[data-name="stock_qty"],
+    tfoot td.o_list_number,
+    tfoot td[name$="_qty"],
+    tfoot td[data-name$="_qty"],
+    tfoot td[name$="_amount"],
+    tfoot td[data-name$="_amount"] {
+        text-align: center !important;
+        .o_field_widget { text-align: center !important; }
+    }
+}

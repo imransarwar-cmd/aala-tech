@@ -531,6 +531,7 @@ class CostSummary(models.TransientModel):
             products.set_column(column, column, 20, None, {'hidden': True})
         products.set_column(27, 29, 24, None, {'hidden': True})
         products.set_column(30, 30, 24)
+        products.set_column(31, 31, 23, None, {'hidden': True})
         product_headers = [
             'No.', 'Latest Date', 'Category', 'Product Code', 'Product Description', 'Product',
             'Expense Account (no product)', 'Delivered Qty', 'PO Qty',
@@ -538,7 +539,7 @@ class CostSummary(models.TransientModel):
             'Allocated Cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
             'Bills / Journals', 'Source entries', 'Analytic source IDs', 'Quantity notes',
             'PO line IDs', 'Journal item IDs', 'Full PO Qty', 'Full Received Qty',
-            'Released/Used Stock', 'Delivered Amount', 'PO Amount', 'Stock Amount', 'Receipt Amount',
+            'Released/Used Stock', 'Delivered Amount', 'PO Amount', 'Stock Amount', 'Receipt Amount', 'Stock Qty',
         ]
         products.write_row(0, 0, product_headers, head)
         products.set_row(0, 43)
@@ -557,10 +558,10 @@ class CostSummary(models.TransientModel):
                 ', '.join(map(str, line.source_line_ids.mapped('journal_item_id').ids)),
                 line.po_full_ordered_qty, line.po_full_received_qty,
                 line.stock_qty, line.so_delivered_amount, line.po_ordered_amount, line.stock_amount,
-                line.po_received_amount,
+                line.po_received_amount, line.receipt_stock_qty,
             ]
             products.write_row(index, 0, values)
-            for column in (7, 8, 9, 11, 24, 25, 26):
+            for column in (7, 8, 9, 11, 24, 25, 26, 31):
                 products.write_number(index, column, values[column], qty_format)
             for column in (12, 13, 14, 15, 27, 28, 29, 30):
                 products.write_number(index, column, values[column], money)
@@ -571,7 +572,8 @@ class CostSummary(models.TransientModel):
             for column, valid in ((7, line.so_quantity_valid), (8, line.po_ordered_quantity_valid),
                                   (9, line.po_received_quantity_valid),
                                   (24, line.po_full_ordered_quantity_valid),
-                                  (25, line.po_full_received_quantity_valid), (26, line.stock_quantity_valid)):
+                                  (25, line.po_full_received_quantity_valid), (26, line.stock_quantity_valid),
+                                  (31, line.receipt_stock_qty_valid)):
                 if not valid:
                     products.write_blank(index, column, None, qty_format)
             for column, valid in ((27, line.so_delivered_amount_valid), (28, line.po_ordered_amount_valid),
@@ -591,6 +593,7 @@ class CostSummary(models.TransientModel):
             (24, 'po_full_ordered_qty', 'po_full_ordered_quantity_valid'),
             (25, 'po_full_received_qty', 'po_full_received_quantity_valid'),
             (26, 'stock_qty', 'stock_quantity_valid'),
+            (31, 'receipt_stock_qty', 'receipt_stock_qty_valid'),
         ):
             total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
             products.write_number(total_row, column, total, total_qty_format)
@@ -927,6 +930,18 @@ class CostProductLine(models.TransientModel):
     stock_qty = fields.Float(string='Released/Used Stock', readonly=True, digits='Product Unit of Measure',
                               help='Purchased Qty minus Delivered Qty for this project, in product UoM; may be negative.')
     stock_quantity_valid = fields.Boolean(readonly=True)
+    receipt_stock_qty = fields.Float(string='Stock Qty', compute='_compute_receipt_stock_qty',
+        readonly=True, digits='Product Unit of Measure',
+        help='Project allocated Receipt Quantity minus Delivered Quantity, in product UoM. This is a project balance, not warehouse on-hand.')
+    receipt_stock_qty_valid = fields.Boolean(compute='_compute_receipt_stock_qty', readonly=True)
+
+    @api.depends('po_received_qty', 'po_received_quantity_valid', 'so_delivered_qty', 'so_quantity_valid')
+    def _compute_receipt_stock_qty(self):
+        for line in self:
+            valid = bool(line.product_id and line.po_received_quantity_valid and line.so_quantity_valid)
+            line.receipt_stock_qty_valid = valid
+            line.receipt_stock_qty = (line.po_received_qty - line.so_delivered_qty) if valid else 0.0
+
     so_delivered_amount = fields.Monetary(string='Delivered Amount', compute='_compute_reference_amounts', readonly=True)
     so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount = fields.Monetary(string='Purchased Amount', compute='_compute_reference_amounts', readonly=True)
