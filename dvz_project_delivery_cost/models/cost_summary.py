@@ -519,7 +519,7 @@ class CostSummary(models.TransientModel):
         products.activate()
         products.freeze_panes(1, 0)
         products.set_column(0, 0, 7)
-        products.set_column(1, 29, 20)
+        products.set_column(1, 30, 20)
         products.set_column(5, 5, 34)
         products.set_column(21, 21, 55)
         for column in (1,):
@@ -530,14 +530,15 @@ class CostSummary(models.TransientModel):
         for column in (10, 11, 13):
             products.set_column(column, column, 20, None, {'hidden': True})
         products.set_column(27, 29, 24, None, {'hidden': True})
+        products.set_column(30, 30, 24)
         product_headers = [
             'No.', 'Latest Date', 'Category', 'Product Code', 'Product Description', 'Product',
-            'Expense Account (no product)', 'Delivered Qty', 'Purchased Qty',
-            'Project Received Qty', 'UoM', 'Accounting Qty', 'Unit Cost',
+            'Expense Account (no product)', 'Delivered Qty', 'PO Qty',
+            'Receipt Qty', 'UoM', 'Accounting Qty', 'Unit Cost',
             'Allocated Cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
             'Bills / Journals', 'Source entries', 'Analytic source IDs', 'Quantity notes',
             'PO line IDs', 'Journal item IDs', 'Full PO Qty', 'Full Received Qty',
-            'Released/Used Stock', 'Delivered Amount', 'Purchased Amount', 'Stock Amount',
+            'Released/Used Stock', 'Delivered Amount', 'PO Amount', 'Stock Amount', 'Receipt Amount',
         ]
         products.write_row(0, 0, product_headers, head)
         products.set_row(0, 43)
@@ -556,11 +557,12 @@ class CostSummary(models.TransientModel):
                 ', '.join(map(str, line.source_line_ids.mapped('journal_item_id').ids)),
                 line.po_full_ordered_qty, line.po_full_received_qty,
                 line.stock_qty, line.so_delivered_amount, line.po_ordered_amount, line.stock_amount,
+                line.po_received_amount,
             ]
             products.write_row(index, 0, values)
             for column in (7, 8, 9, 11, 24, 25, 26):
                 products.write_number(index, column, values[column], qty_format)
-            for column in (12, 13, 14, 15, 27, 28, 29):
+            for column in (12, 13, 14, 15, 27, 28, 29, 30):
                 products.write_number(index, column, values[column], money)
             if not line.accounting_quantity_valid:
                 products.write_blank(index, 11, None, qty_format)
@@ -573,7 +575,7 @@ class CostSummary(models.TransientModel):
                 if not valid:
                     products.write_blank(index, column, None, qty_format)
             for column, valid in ((27, line.so_delivered_amount_valid), (28, line.po_ordered_amount_valid),
-                                  (29, line.stock_amount_valid)):
+                                  (29, line.stock_amount_valid), (30, line.po_received_amount_valid)):
                 if not valid:
                     products.write_blank(index, column, None, money)
         products.autofilter(0, 0, len(self.product_line_ids), len(product_headers) - 1)
@@ -596,6 +598,7 @@ class CostSummary(models.TransientModel):
             (27, 'so_delivered_amount', 'so_delivered_amount_valid'),
             (28, 'po_ordered_amount', 'po_ordered_amount_valid'),
             (29, 'stock_amount', 'stock_amount_valid'),
+            (30, 'po_received_amount', 'po_received_amount_valid'),
         ):
             total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
             products.write_number(total_row, column, total, total_format)
@@ -607,7 +610,7 @@ class CostSummary(models.TransientModel):
         detail = book.add_worksheet('Cost Details')
         detail.freeze_panes(1, 0)
         detail.set_column(0, 0, 7)
-        detail.set_column(1, 33, 20)
+        detail.set_column(1, 34, 20)
         detail.set_column(6, 6, 34)
         for column in (1, 3, 5, 7):
             detail.set_column(column, column, 26 if column not in (3, 7) else 45, None, {'hidden': True})
@@ -619,14 +622,14 @@ class CostSummary(models.TransientModel):
         detail.set_column(31, 33, 24, None, {'hidden': True})
         detail_headers = [
             'No.', 'Date', 'Category', 'Description', 'Supplier', 'Product Code', 'Product',
-            'Product Description', 'Delivered Qty', 'SO Qty UoM', 'Purchased Qty',
-            'Project Received Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
+            'Product Description', 'Delivered Qty', 'SO Qty UoM', 'PO Qty',
+            'Receipt Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
             'Unit Cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
             'Journal item ID', 'Analytic source ID', 'Expense Account', 'Payment status', 'Allocated Cost',
             'Project Allocation %', 'Full PO Qty', 'Full Received Qty',
             'Expense Group',
             'Released/Used Stock', 'Stock UoM', 'Delivered Amount', 'Purchased Amount',
-            'Stock Amount',
+            'Stock Amount', 'Receipt Amount',
         ]
         detail.write_row(0, 0, detail_headers, head)
         detail.set_row(0, 43)
@@ -647,17 +650,19 @@ class CostSummary(models.TransientModel):
                 expense_groups.get(line.other_expense_reason, ''),
                 line.stock_qty, line.stock_uom_id.name or '',
                 line.so_delivered_amount, line.po_ordered_amount, line.stock_amount,
+                line.po_received_amount,
             ]
             detail.write_row(index, 0, values)
             for column in (8, 10, 11, 13, 26, 27, 29):
                 detail.write_number(index, column, values[column], qty_format)
             detail.write_number(index, 25, line.po_project_percent, percent_format)
-            for column in (15, 24, 31, 32, 33):
+            for column in (15, 24, 31, 32, 33, 34):
                 detail.write_number(index, column, values[column], money)
             if not line.stock_quantity_valid:
                 detail.write_blank(index, 29, None, qty_format)
             for column, valid in ((31, line.so_delivered_amount_valid), (32, line.po_ordered_amount_valid),
-                                  (33, line.stock_amount_valid)):
+                                  (33, line.stock_amount_valid),
+                                  (34, line.po_received_amount_valid)):
                 if not valid:
                     detail.write_blank(index, column, None, money)
         detail.autofilter(0, 0, len(self.line_ids), len(detail_headers) - 1)
@@ -785,6 +790,9 @@ class CostSummaryLine(models.TransientModel):
     so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount = fields.Monetary(string='Purchased Amount', compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
+    po_received_amount = fields.Monetary(string='Receipt Amount', compute='_compute_reference_amounts', readonly=True,
+        help='Reference only: project-allocated received quantity multiplied by allocated accounting unit cost; not supplier invoice value.')
+    po_received_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     stock_amount = fields.Monetary(string='Stock Amount', compute='_compute_reference_amounts', readonly=True,
                                    help='Purchased Qty minus Delivered Qty converted to analytic UoM, multiplied by allocated unit cost.')
     stock_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
@@ -843,18 +851,22 @@ class CostSummaryLine(models.TransientModel):
             line.stock_quantity_valid = bool(summary and summary.stock_quantity_valid)
             line.stock_qty = summary.stock_qty if line.stock_quantity_valid else 0.0
 
-    @api.depends('so_delivered_qty', 'so_uom_id', 'so_quantity_warning', 'po_ordered_qty', 'po_uom_id',
+    @api.depends('so_delivered_qty', 'so_uom_id', 'so_quantity_warning', 'po_ordered_qty', 'po_received_qty', 'po_uom_id',
                  'stock_qty', 'stock_uom_id', 'stock_quantity_valid', 'quantity', 'uom_id', 'unit_cost')
     def _compute_reference_amounts(self):
         for line in self:
             rate_valid = bool(line.quantity)
             delivered = _normalized_quantity(line.so_delivered_qty, line.so_uom_id, line.uom_id)
             ordered = _normalized_quantity(line.po_ordered_qty, line.po_uom_id, line.uom_id)
+            received = _normalized_quantity(line.po_received_qty, line.po_uom_id, line.uom_id)
             stock = _normalized_quantity(line.stock_qty, line.stock_uom_id, line.uom_id)
             line.so_delivered_amount, line.so_delivered_amount_valid = quantity_rate_amount(
                 delivered, line.unit_cost, quantity_valid=not line.so_quantity_warning, rate_valid=rate_valid,
             )
             line.po_ordered_amount, line.po_ordered_amount_valid = quantity_rate_amount(ordered, line.unit_cost, rate_valid=rate_valid)
+            line.po_received_amount, line.po_received_amount_valid = quantity_rate_amount(
+                received, line.unit_cost, rate_valid=rate_valid,
+            )
             line.stock_amount, line.stock_amount_valid = quantity_rate_amount(
                 stock, line.unit_cost, quantity_valid=line.stock_quantity_valid, rate_valid=rate_valid,
             )
@@ -919,6 +931,9 @@ class CostProductLine(models.TransientModel):
     so_delivered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount = fields.Monetary(string='Purchased Amount', compute='_compute_reference_amounts', readonly=True)
     po_ordered_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
+    po_received_amount = fields.Monetary(string='Receipt Amount', compute='_compute_reference_amounts', readonly=True,
+        help='Reference only: project-allocated received quantity multiplied by allocated accounting unit cost; not supplier invoice value.')
+    po_received_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
     stock_amount = fields.Monetary(string='Stock Amount', compute='_compute_reference_amounts', readonly=True,
                                    help='Purchased Qty minus Delivered Qty, multiplied by allocated accounting unit cost. Reference comparison only.')
     stock_amount_valid = fields.Boolean(compute='_compute_reference_amounts', readonly=True)
@@ -963,7 +978,7 @@ class CostProductLine(models.TransientModel):
             line.analytic_line_count = len(line.source_line_ids.mapped('analytic_line_id'))
 
     @api.depends('so_delivered_qty', 'so_quantity_valid', 'po_ordered_qty', 'po_ordered_quantity_valid',
-                 'stock_qty', 'stock_quantity_valid', 'unit_cost', 'unit_cost_available')
+                 'po_received_qty', 'po_received_quantity_valid', 'stock_qty', 'stock_quantity_valid', 'unit_cost', 'unit_cost_available')
     def _compute_reference_amounts(self):
         for line in self:
             line.so_delivered_amount, line.so_delivered_amount_valid = quantity_rate_amount(
@@ -972,6 +987,10 @@ class CostProductLine(models.TransientModel):
             )
             line.po_ordered_amount, line.po_ordered_amount_valid = quantity_rate_amount(
                 line.po_ordered_qty, line.unit_cost, quantity_valid=line.po_ordered_quantity_valid,
+                rate_valid=line.unit_cost_available,
+            )
+            line.po_received_amount, line.po_received_amount_valid = quantity_rate_amount(
+                line.po_received_qty, line.unit_cost, quantity_valid=line.po_received_quantity_valid,
                 rate_valid=line.unit_cost_available,
             )
             line.stock_amount, line.stock_amount_valid = quantity_rate_amount(

@@ -128,7 +128,7 @@
           </div>
           <notebook>
             <page string="Product Summary" name="dvz_products">
-              <p class="dvz_table_hint">One row per product, with services and other posted project expenses included. Purchased Qty uses this project's PO-line allocation. Released/Used Stock = Purchased Qty − Delivered Qty (project balance, not warehouse on-hand). Quantity × Unit Cost amounts are reference values and do not change Total Posted Cost. Choose extra amounts and source links from the column selector.</p>
+              <p class="dvz_table_hint">One row per product, with services and other posted project expenses included. PO Qty and Receipt Qty use this project's PO-line allocation. Released/Used Stock = Purchased Qty − Delivered Qty (project balance, not warehouse on-hand). Quantity × Unit Cost amounts are reference values and do not change Total Posted Cost. Choose extra amounts and source links from the column selector.</p>
               <field name="product_line_ids" nolabel="1" class="dvz_cost_table">
                 <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
                   <field name="row_number" string="No." optional="show"/>
@@ -142,11 +142,11 @@
                   <field name="so_delivered_qty" string="Delivered Qty" invisible="not so_quantity_valid" optional="show" sum="Total Delivered Qty"/>
                   <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
                   <field name="po_ordered_quantity_valid" column_invisible="1"/>
-                  <field name="po_ordered_qty" string="Purchased Qty" optional="show" invisible="not po_ordered_quantity_valid" sum="Total Purchased Qty"/>
+                  <field name="po_ordered_qty" string="PO Qty" optional="show" invisible="not po_ordered_quantity_valid" sum="Total Purchased Qty"/>
                   <field name="po_full_ordered_quantity_valid" column_invisible="1"/>
                   <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide" invisible="not po_full_ordered_quantity_valid" sum="Total Full PO Qty"/>
                   <field name="po_received_quantity_valid" column_invisible="1"/>
-                  <field name="po_received_qty" string="Allocated Received Qty" optional="hide" invisible="not po_received_quantity_valid" sum="Total Allocated Received Qty"/>
+                  <field name="po_received_qty" string="Receipt Qty" optional="show" invisible="not po_received_quantity_valid" sum="Total Allocated Received Qty"/>
                   <field name="po_full_received_quantity_valid" column_invisible="1"/>
                   <field name="po_full_received_qty" string="Full Received Qty" optional="hide" invisible="not po_full_received_quantity_valid" sum="Total Full Received Qty"/>
                   <field name="stock_quantity_valid" column_invisible="1"/>
@@ -159,7 +159,9 @@
                   <field name="so_delivered_amount_valid" column_invisible="1"/>
                   <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Delivered Amount"/>
                   <field name="po_ordered_amount_valid" column_invisible="1"/>
-                  <field name="po_ordered_amount" string="Purchased Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Purchased Amount"/>
+                  <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Purchased Amount"/>
+                  <field name="po_received_amount_valid" column_invisible="1"/>
+                  <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Qty × Unit Cost. Excluded from Total Posted Cost."/>
                   <field name="stock_amount_valid" column_invisible="1"/>
                   <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Stock Amount"/>
                   <field name="purchase_ids" string="Full Purchase Orders" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchases', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete linked Purchase Orders."/>
@@ -190,10 +192,10 @@
                   <field name="so_delivered_qty" string="Delivered Qty" optional="show"/>
                   <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
                   <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
-                  <field name="po_ordered_qty" optional="show" string="Purchased Qty"/>
+                  <field name="po_ordered_qty" optional="show" string="PO Qty"/>
                   <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide"/>
                   <field name="po_project_percent" string="Project Allocation %" optional="hide"/>
-                  <field name="po_received_qty" optional="hide" string="Allocated Received Qty"/>
+                  <field name="po_received_qty" optional="show" string="Receipt Qty"/>
                   <field name="po_full_received_qty" string="Full Received Qty" optional="hide"/>
                   <field name="stock_quantity_valid" column_invisible="1"/>
                   <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
@@ -205,7 +207,9 @@
                   <field name="so_delivered_amount_valid" column_invisible="1"/>
                   <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
                   <field name="po_ordered_amount_valid" column_invisible="1"/>
-                  <field name="po_ordered_amount" string="Purchased Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="po_received_amount_valid" column_invisible="1"/>
+                  <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Qty × Unit Cost. Excluded from Total Posted Cost."/>
                   <field name="stock_amount_valid" column_invisible="1"/>
                   <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
                   <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
@@ -245,10 +249,10 @@
         <field name="so_delivered_qty" string="Delivered Qty" optional="show"/>
         <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
         <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
-        <field name="po_ordered_qty" optional="show" string="Purchased Qty"/>
+        <field name="po_ordered_qty" optional="show" string="PO Qty"/>
         <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide"/>
         <field name="po_project_percent" string="Project Allocation %" optional="hide"/>
-        <field name="po_received_qty" optional="hide" string="Allocated Received Qty"/>
+        <field name="po_received_qty" optional="show" string="Receipt Qty"/>
         <field name="po_full_received_qty" string="Full Received Qty" optional="hide"/>
         <field name="stock_quantity_valid" column_invisible="1"/>
         <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
@@ -260,7 +264,9 @@
         <field name="so_delivered_amount_valid" column_invisible="1"/>
         <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
         <field name="po_ordered_amount_valid" column_invisible="1"/>
-        <field name="po_ordered_amount" string="Purchased Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+        <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+        <field name="po_received_amount_valid" column_invisible="1"/>
+        <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Qty × Unit Cost. Excluded from Total Posted Cost."/>
         <field name="stock_amount_valid" column_invisible="1"/>
         <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
         <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
@@ -327,10 +333,10 @@
             <group>
               <field name="currency_id" invisible="1"/>
               <field name="so_delivered_qty"/>
-              <field name="po_ordered_qty" string="Purchased Qty"/>
+              <field name="po_ordered_qty" string="PO Qty"/>
               <field name="po_full_ordered_qty" string="Full PO Qty"/>
               <field name="po_project_percent" string="Project Allocation %"/>
-              <field name="po_received_qty" string="Allocated Received Qty"/>
+              <field name="po_received_qty" string="Receipt Qty"/>
               <field name="po_full_received_qty" string="Full Received Qty"/>
               <field name="stock_quantity_valid" invisible="1"/>
               <field name="stock_qty" string="Released/Used Stock" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
@@ -345,7 +351,9 @@
             <field name="so_delivered_amount_valid" invisible="1"/>
             <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" invisible="not so_delivered_amount_valid" help="Delivered Qty × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
             <field name="po_ordered_amount_valid" invisible="1"/>
-            <field name="po_ordered_amount" string="Purchased Amount" widget="dvz_currency_prefix" invisible="not po_ordered_amount_valid" help="Purchased Qty × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" invisible="not po_ordered_amount_valid" help="Purchased Qty × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_received_amount_valid" invisible="1"/>
+            <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Qty × Unit Cost. Excluded from Total Posted Cost."/>
             <field name="stock_amount_valid" invisible="1"/>
             <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" invisible="not stock_amount_valid" help="Released/Used Stock × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
           </group>
@@ -392,11 +400,11 @@
               <field name="so_quantity_valid" invisible="1"/>
               <field name="so_delivered_qty" invisible="not so_quantity_valid"/>
               <field name="po_ordered_quantity_valid" invisible="1"/>
-              <field name="po_ordered_qty" invisible="not po_ordered_quantity_valid" string="Purchased Qty"/>
+              <field name="po_ordered_qty" invisible="not po_ordered_quantity_valid" string="PO Qty"/>
               <field name="po_full_ordered_quantity_valid" invisible="1"/>
               <field name="po_full_ordered_qty" string="Full PO Qty" invisible="not po_full_ordered_quantity_valid"/>
               <field name="po_received_quantity_valid" invisible="1"/>
-              <field name="po_received_qty" invisible="not po_received_quantity_valid" string="Allocated Received Qty"/>
+              <field name="po_received_qty" invisible="not po_received_quantity_valid" string="Receipt Qty"/>
               <field name="po_full_received_quantity_valid" invisible="1"/>
               <field name="po_full_received_qty" string="Full Received Qty" invisible="not po_full_received_quantity_valid"/>
               <field name="stock_quantity_valid" invisible="1"/>
@@ -415,7 +423,9 @@
             <field name="so_delivered_amount_valid" invisible="1"/>
             <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" invisible="not so_delivered_amount_valid" help="Delivered Qty × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
             <field name="po_ordered_amount_valid" invisible="1"/>
-            <field name="po_ordered_amount" string="Purchased Amount" widget="dvz_currency_prefix" invisible="not po_ordered_amount_valid" help="Purchased Qty × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" invisible="not po_ordered_amount_valid" help="Purchased Qty × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_received_amount_valid" invisible="1"/>
+            <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Qty × Unit Cost. Excluded from Total Posted Cost."/>
             <field name="stock_amount_valid" invisible="1"/>
             <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" invisible="not stock_amount_valid" help="Released/Used Stock × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
           </group>
@@ -434,10 +444,10 @@
               <field name="so_delivered_qty" string="Delivered Qty" optional="show"/>
               <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
               <field name="has_so_delivery_moves" string="SO Delivery Lines" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
-              <field name="po_ordered_qty" optional="show" string="Purchased Qty"/>
+              <field name="po_ordered_qty" optional="show" string="PO Qty"/>
               <field name="po_full_ordered_qty" string="Full PO Qty" optional="hide"/>
               <field name="po_project_percent" string="Project Allocation %" optional="hide"/>
-              <field name="po_received_qty" optional="hide" string="Allocated Received Qty"/>
+              <field name="po_received_qty" optional="show" string="Receipt Qty"/>
               <field name="po_full_received_qty" string="Full Received Qty" optional="hide"/>
               <field name="stock_quantity_valid" column_invisible="1"/>
               <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Qty − Delivered Qty for this project in product UoM. Blank when quantity data is unavailable."/>
@@ -449,7 +459,9 @@
               <field name="so_delivered_amount_valid" column_invisible="1"/>
               <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
               <field name="po_ordered_amount_valid" column_invisible="1"/>
-              <field name="po_ordered_amount" string="Purchased Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+              <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Qty × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+              <field name="po_received_amount_valid" column_invisible="1"/>
+              <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Qty × Unit Cost. Excluded from Total Posted Cost."/>
               <field name="stock_amount_valid" column_invisible="1"/>
               <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
               <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="show" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
