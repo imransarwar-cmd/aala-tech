@@ -1,5 +1,5 @@
 <odoo>
-<record id="employee_payslip_form" model="ir.ui.view"><field name="name">hr.employee.aala.payslip</field><field name="model">hr.employee</field><field name="inherit_id" ref="hr.view_employee_form"/><field name="arch" type="xml"><xpath expr="//notebook" position="inside"><page string="Payslip Details" groups="hr.group_hr_user"><group><field name="dvz_joining_date"/><field name="dvz_employment_status"/></group></page></xpath></field></record>
+
 <record id="rule_mapping_list" model="ir.ui.view"><field name="name">hr.salary.rule.aala.mapping</field><field name="model">hr.salary.rule</field><field name="arch" type="xml"><list editable="bottom" create="false" delete="false"><field name="name" readonly="1"/><field name="code" readonly="1"/><field name="dvz_print_kind"/><field name="dvz_print_bucket"/></list></field></record>
 <record id="rule_config_action" model="ir.actions.act_window"><field name="name">Payslip Rule Mapping</field><field name="res_model">hr.salary.rule</field><field name="view_mode">list,form</field><field name="view_id" ref="rule_mapping_list"/></record>
 <menuitem id="menu_aala_payroll" name="Aala Payslip Setup" groups="hr.group_hr_manager" sequence="95"/><menuitem id="menu_aala_rules" parent="menu_aala_payroll" name="Salary Rule Mapping" action="rule_config_action"/>

@@ -1,1 +1,0 @@
-Upgrade dvz_project_delivery_cost only after backup. If extension remains installed, stop and resolve module ownership before removing its files. No automatic uninstall or stock cleanup. Financial report requires accounting access.

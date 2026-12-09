@@ -1,6 +1,12 @@
 from odoo import api, fields, models, _
 from lxml import etree
 
+
+def _dvz_print_label(value):
+    """Fix legacy mojibake in print labels, without modifying salary records."""
+    return (value or "").replace("â€”", "-").replace("–", "-").replace("—", "-").replace("Â", "")
+
+
 ROWS = {
  'SA': [('Salary','BASIC',False),('Sales Incentive','INCENTIVE',False),('Over Time','OT',False),('Lunch','LUNCH',True),('Loan / Advances','LOAN',True),('Other Deduction','OTHER_DED',True)],
  'PK': [('Basic Salary','BASIC',False),('Medical Allowance','MEDICAL',False),('House Rent Allowance','HRA',False),('Fuel and Travelling Allowance','FUEL',False),('Income Tax','TAX',True),('Lunch','LUNCH',True),('Loan / Advances','LOAN',True),('Other Deduction','OTHER_DED',True)]}
@@ -96,7 +102,7 @@ class Payslip(models.Model):
         date = self.date_to or fields.Date.context_today(self)
         def convert(amount):
             return currency.round(amount)
-        rows = [{'label': label, 'code': code, 'ded': ded, 'amount': 0.0} for label, code, ded in ROWS.get(country, [])]
+        rows = [{'label': _dvz_print_label(label), 'code': code, 'ded': ded, 'amount': 0.0} for label, code, ded in ROWS.get(country, [])]
         lookup = {r['code']: r for r in rows}
         aliases = {'DVZ_FBR':'TAX', 'DVZ_FUEL':'FUEL', 'DVZ_OT':'OT', 'DVZ_INCENTIVE':'INCENTIVE', 'DVZ_ADVANCE':'LOAN'}
         net_lines = self.line_ids.filtered(lambda l: (l.code or '').upper() == 'NET')
@@ -113,7 +119,7 @@ class Payslip(models.Model):
             row = lookup.get(bucket)
             ded = kind == 'deduction' if kind else (row['ded'] if row else line.total < 0)
             if row is None or row['ded'] != ded:
-                row = {'label': line.name, 'code': code, 'ded': ded, 'amount': 0.0}
+                row = {'label': _dvz_print_label(line.name), 'code': code, 'ded': ded, 'amount': 0.0}
                 rows.append(row)
             row['amount'] += abs(line.total) if ded else line.total
         for row in rows:
