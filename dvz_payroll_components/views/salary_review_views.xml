@@ -12,20 +12,20 @@
         <field name="state" widget="statusbar" statusbar_visible="draft,pending,approved,rejected"/>
       </header>
       <sheet>
-        <group><group><field name="employee_id" readonly="state != 'draft'"/>
+        <group string="Review Details"><group><field name="employee_id" readonly="state != 'draft'"/>
           <field name="review_type" readonly="state != 'draft'"/>
           <field name="effective_date" readonly="state != 'draft'"/></group>
-        <group><field name="currency_id" invisible="1"/>
-          <field name="current_wage" readonly="1"/>
-          <field name="proposed_wage" readonly="state != 'draft'"/>
-          <field name="increase_amount" readonly="1"/>
-          <field name="increase_percent" readonly="1"/></group></group>
-        <group><field name="reason" readonly="state != 'draft'"/></group>
+        <group string="Salary Comparison"><field name="currency_id" invisible="1"/>
+          <field name="current_wage" readonly="1" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+          <field name="proposed_wage" readonly="state != 'draft'" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+          <field name="increase_amount" readonly="1" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+          <field name="increase_percent" string="Increase %" readonly="1"/></group></group>
+        <group string="Reason for Review"><field name="reason" readonly="state != 'draft'" placeholder="Explain why the salary should change"/></group>
         <group string="Approval Audit" invisible="state == 'draft'">
           <group><field name="requested_by"/><field name="requested_on"/></group>
           <group><field name="decided_by"/><field name="decided_on"/><field name="decision_remark"/></group>
         </group>
-        <div class="text-muted">Approval schedules a salary change for HR processing; it does not immediately overwrite Odoo Wage or historical payslips.</div>
+        <div class="text-muted">Current wage comes from the active native Employment Version. Proposed wage is entered by HR; increase and percentage are automatic. Approval schedules a salary change for HR processing; it does not immediately overwrite Odoo Wage or historical payslips.</div>
       </sheet>
     </form>
   </field>

@@ -234,6 +234,27 @@ class DvzPayrollEmployee(models.Model):
 
     dvz_component_ids = fields.One2many('dvz.employee.component', 'employee_id', string='Payroll Components', groups='hr.group_hr_user')
     dvz_salary_review_ids = fields.One2many('dvz.employee.salary.review', 'employee_id', string='Salary Reviews')
+    dvz_allowance_ids = fields.One2many('dvz.employee.component', 'employee_id',
+        string='Allowances', domain=[('component_id.kind', '=', 'allowance')], groups='hr.group_hr_user')
+    dvz_deduction_ids = fields.One2many('dvz.employee.component', 'employee_id',
+        string='Deductions', domain=[('component_id.kind', '=', 'deduction')], groups='hr.group_hr_user')
+    dvz_is_pk_payroll = fields.Boolean(compute='_compute_dvz_is_pk_payroll')
+    dvz_current_native_wage = fields.Monetary(string='Current Official Wage',
+        currency_field='dvz_payroll_currency_id', compute='_compute_dvz_current_native_wage',
+        help='Read-only wage from the active native Employment Version/Contract.')
+
+    @api.depends('company_id', 'company_id.country_id')
+    def _compute_dvz_is_pk_payroll(self):
+        for employee in self:
+            employee.dvz_is_pk_payroll = employee.company_id.country_id.code == 'PK'
+
+    def _compute_dvz_current_native_wage(self):
+        for employee in self:
+            try:
+                employee.dvz_current_native_wage = dvz_employee_version_wage(employee, fields.Date.context_today(employee))
+            except UserError:
+                employee.dvz_current_native_wage = 0.0
+
     dvz_payroll_currency_id = fields.Many2one('res.currency', string='Expected Payroll Currency', compute='_compute_dvz_payroll_currency')
     dvz_payroll_currency_warning = fields.Char(string='Payroll Currency Warning', compute='_compute_dvz_payroll_currency')
 

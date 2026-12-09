@@ -37,14 +37,38 @@ class EmployeeSalaryReview(models.Model):
             rec.increase_amount = rec.proposed_wage - rec.current_wage
             rec.increase_percent = (100 * rec.increase_amount / rec.current_wage) if rec.current_wage else 0
 
+    @api.onchange('employee_id', 'review_type')
+    def _onchange_salary_defaults(self):
+        for rec in self:
+            if not rec.employee_id:
+                continue
+            from .payroll import dvz_employee_version_wage
+            try:
+                rec.current_wage = dvz_employee_version_wage(rec.employee_id, fields.Date.context_today(rec.employee_id))
+            except UserError:
+                rec.current_wage = 0.0
+            if rec.review_type == 'probation':
+                if rec.employee_id.dvz_confirmed_salary > 0:
+                    rec.proposed_wage = rec.employee_id.dvz_confirmed_salary
+                if rec.employee_id.dvz_probation_end:
+                    from datetime import timedelta
+                    rec.effective_date = rec.employee_id.dvz_probation_end + timedelta(days=1)
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if vals.get('employee_id') and vals.get('review_type', 'probation') == 'probation':
+                employee = self.env['hr.employee'].browse(vals['employee_id'])
+                if 'proposed_wage' not in vals and employee.dvz_confirmed_salary > 0:
+                    vals['proposed_wage'] = employee.dvz_confirmed_salary
+                if 'effective_date' not in vals and employee.dvz_probation_end:
+                    from datetime import timedelta
+                    vals['effective_date'] = employee.dvz_probation_end + timedelta(days=1)
             if 'current_wage' not in vals and vals.get('employee_id'):
                 employee = self.env['hr.employee'].browse(vals['employee_id'])
                 from .payroll import dvz_employee_version_wage
                 try:
-                    vals['current_wage'] = dvz_employee_version_wage(employee, vals.get('effective_date'))
+                    vals['current_wage'] = dvz_employee_version_wage(employee, fields.Date.context_today(employee))
                 except UserError:
                     vals['current_wage'] = 0
         return super().create(vals_list)
