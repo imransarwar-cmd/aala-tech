@@ -183,21 +183,3 @@ class Settings(models.TransientModel):
             ('company_id','=',self.env.company.id), ('state','=','done'),
             ('location_dest_id.usage','=','customer'), ('picking_id','!=',False)])
         return _notification(self.env['dvz.delivery.sync']._dvz_sync_line_analytics(moves))
-
-
-class StockMove(models.Model):
-    _inherit = 'stock.move'
-
-    def _action_done(self, *args, **kwargs):
-        """Synchronize completed customer deliveries without blocking stock validation."""
-        done = super()._action_done(*args, **kwargs)
-        eligible = done.filtered(lambda m: m.state == 'done' and m.picking_id
-                                 and m.location_dest_id.usage == 'customer'
-                                 and _delivery_order_and_line(m)[0])
-        if eligible:
-            try:
-                with self.env.cr.savepoint():
-                    self.env['dvz.delivery.sync']._dvz_sync_line_analytics(eligible)
-            except Exception:
-                _logger.exception('Delivery costing synchronization failed after stock validation')
-        return done
