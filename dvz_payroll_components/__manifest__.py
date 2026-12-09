@@ -1,6 +1,6 @@
 {
     'name': 'Payroll Components & FBR Tax',
-    'version': '19.0.3.10.0',
+    'version': '19.0.3.11.0',
     'category': 'Human Resources/Payroll',
     'summary': 'Existing payslip Other Inputs, native Worked Days and Pakistan FBR salary tax',
     'author': 'Aala Tech',
