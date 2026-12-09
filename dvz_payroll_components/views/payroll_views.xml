@@ -4,14 +4,14 @@
         <field name="arch" type="xml"><list string="Allowance and Deduction Types">
             <field name="sequence" widget="handle"/><field name="code"/><field name="name"/><field name="kind"/>
             <field name="tax_effect"/><field name="calculation"/><field name="default_amount" optional="show"/>
-            <field name="proration" optional="hide"/><field name="active" optional="hide"/>
+            <field name="default_recurrence" optional="show"/><field name="proration" optional="show"/><field name="active" optional="hide"/>
         </list></field>
     </record>
     <record id="view_dvz_payroll_component_form" model="ir.ui.view">
         <field name="name">dvz.payroll.component.form</field><field name="model">dvz.payroll.component</field>
         <field name="arch" type="xml"><form string="Payroll Component"><sheet><group>
             <group><field name="name"/><field name="code"/><field name="kind"/><field name="tax_effect"/></group>
-            <group><field name="calculation"/><field name="default_amount"/><field name="proration"/><field name="sequence"/><field name="active"/></group>
+            <group><field name="calculation"/><field name="default_amount"/><field name="default_recurrence"/><field name="proration"/><field name="sequence"/><field name="active"/></group>
         </group><field name="description"/></sheet></form></field>
     </record>
     <record id="view_dvz_assignment_list" model="ir.ui.view">
@@ -150,9 +150,20 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet/notebook" position="inside">
                 <page name="dvz_employee_salary_components" string="Salary Components" groups="dvz_payroll_components.group_dvz_payroll_user">
+                    <group string="Probation / Confirmation (reference dates)">
+                        <group><field name="dvz_probation_status"/><field name="dvz_probation_start"/><field name="dvz_probation_end"/></group>
+                        <group><field name="dvz_probation_salary"/><field name="dvz_confirmed_salary"/></group>
+                    </group>
+                    <group string="Provident Fund Policy">
+                        <group><field name="dvz_pf_enabled"/><field name="dvz_pf_percent" invisible="not dvz_pf_enabled"/></group>
+                        <group><field name="dvz_pf_after_probation" invisible="not dvz_pf_enabled"/></group>
+                    </group>
+                    <div class="text-muted">Probation salary and confirmed salary are reference values; adjust the official Employment Version/Contract to apply wage changes. Assign PF_EMPLOYEE below for PF deductions.</div>
+
                     <field name="dvz_component_ids">
                         <list editable="bottom">
                             <field name="component_id"/>
+                            <field name="calculation" optional="show"/>
                             <field name="amount"/>
                             <field name="recurrence"/>
                             <field name="date_from"/>

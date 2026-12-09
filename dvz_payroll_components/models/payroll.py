@@ -48,10 +48,35 @@ class DvzPayrollComponent(models.Model):
         ('pretax', 'Eligible Pre-tax Deduction (Approved Only)'),
         ('posttax', 'Post-tax Deduction'),
     ], required=True, default='taxable')
-    calculation = fields.Selection([('fixed', 'Fixed'), ('percent_basic', '% of Basic Salary')], default='fixed', required=True)
+    calculation = fields.Selection([('fixed', 'Fixed Amount'), ('percent_basic', '% of Full Basic Salary'), ('percent_prorated_basic', '% of Prorated Basic Salary'), ('percent_full_basic', '% of Full Basic Salary (Legacy Alias)'), ('percent_gross', '% of Gross Salary')], default='fixed', required=True)
     default_amount = fields.Float(string='Default Amount / Rate', digits=(16, 2))
-    proration = fields.Boolean(string='Prorate with Payable Days')
+    proration = fields.Boolean(string='Prorate with Payable Days', default=False, help='OFF by default. Basic salary alone is automatically prorated. When enabled, this component is prorated once by payable/period days.')
+    default_recurrence = fields.Selection([('monthly', 'Every Payroll'), ('once', 'Only Once')], default='monthly', required=True, string='Default Frequency')
     description = fields.Text()
+
+    def _dvz_calculate_amount(self, configured_amount, full_basic, prorated_basic, gross_base, payable_days, period_days):
+        """Fixed/percentage component calculation; never prorate by default.
+
+        Gross-based percentages use gross BEFORE the current component and
+        are evaluated after non-gross-based earnings to avoid cycles.
+        """
+        self.ensure_one()
+        rate = money(configured_amount)
+        if self.calculation == 'percent_prorated_basic':
+            amount = money(money(prorated_basic) * rate / 100)
+        elif self.calculation in ('percent_basic', 'percent_full_basic'):
+            amount = money(money(full_basic) * rate / 100)
+        elif self.calculation == 'percent_gross':
+            amount = money(money(gross_base) * rate / 100)
+        else:
+            amount = rate
+        if self.proration:
+            if period_days <= 0:
+                raise ValidationError(_('Payroll period days must be positive.'))
+            # A % of prorated basic already reflects payable days: do not prorate again.
+            if self.calculation != 'percent_prorated_basic':
+                amount = money(amount * Decimal(str(payable_days)) / Decimal(str(period_days)))
+        return money(amount)
 
     @api.constrains('code', 'kind', 'tax_effect', 'default_amount')
     def _check_component(self):
@@ -80,6 +105,13 @@ class DvzEmployeeComponent(models.Model):
     date_to = fields.Date()
     recurrence = fields.Selection([('monthly', 'Every Payroll'), ('once', 'Once')], default='monthly', required=True)
     note = fields.Char()
+
+    @api.onchange('component_id')
+    def _onchange_component_id(self):
+        for rec in self:
+            if rec.component_id:
+                rec.amount = rec.component_id.default_amount
+                rec.recurrence = rec.component_id.default_recurrence
 
     @api.constrains('amount', 'date_from', 'date_to')
     def _validate_assignment(self):
@@ -195,6 +227,27 @@ class DvzPayrollEmployee(models.Model):
     _inherit = 'hr.employee'
 
     dvz_component_ids = fields.One2many('dvz.employee.component', 'employee_id', string='Payroll Components', groups='hr.group_hr_user')
+    dvz_probation_start = fields.Date(string='Probation Start')
+    dvz_probation_end = fields.Date(string='Probation End')
+    dvz_probation_status = fields.Selection([
+        ('not_started', 'Not Started'), ('probation', 'On Probation'),
+        ('extended', 'Extended'), ('confirmed', 'Confirmed')],
+        string='Probation Status', default='not_started')
+    dvz_probation_salary = fields.Float(string='Probation Monthly Salary (PKR)', digits=(16, 2))
+    dvz_confirmed_salary = fields.Float(string='Confirmed Monthly Salary (PKR)', digits=(16, 2),
+        help='Reference only: change the official Employment Version/Contract wage to apply any increment.')
+    dvz_pf_percent = fields.Float(string='Employee PF Percentage', digits=(16, 2), default=5.0)
+    dvz_pf_enabled = fields.Boolean(string='PF Eligible', default=False)
+    dvz_pf_after_probation = fields.Boolean(string='PF After Probation', default=True)
+
+    @api.constrains('dvz_probation_start', 'dvz_probation_end', 'dvz_pf_percent')
+    def _dvz_check_employee_payroll(self):
+        for employee in self:
+            if employee.dvz_probation_start and employee.dvz_probation_end and employee.dvz_probation_end < employee.dvz_probation_start:
+                raise ValidationError(_('Probation end cannot precede the start date.'))
+            if not 0 <= employee.dvz_pf_percent <= 100:
+                raise ValidationError(_('PF percentage must be between 0 and 100.'))
+
 
 
 class DvzPayrollRun(models.Model):
@@ -333,6 +386,8 @@ class DvzPayrollRun(models.Model):
             assignments = self.env['dvz.employee.component'].search([
                 ('employee_id', '=', rec.employee_id.id), ('active', '=', True),
                 ('date_from', '<=', rec.date_to), '|', ('date_to', '=', False), ('date_to', '>=', rec.date_from)])
+            # Evaluate gross-based percentages last, on gross already built by other allowances.
+            assignments = assignments.sorted(key=lambda a: a.component_id.calculation == 'percent_gross')
             for assignment in assignments:
                 if assignment.recurrence == 'once':
                     already = self.env['dvz.payroll.run.line'].search_count([
@@ -345,11 +400,7 @@ class DvzPayrollRun(models.Model):
                 # assignment of the same code for this one payroll run.
                 if comp.code in named_inputs and money(named_inputs[comp.code]):
                     continue
-                amount = money(assignment.amount)
-                if comp.calculation == 'percent_basic':
-                    amount = money(basic * amount / 100)
-                if comp.proration and comp.calculation == 'fixed':
-                    amount = money(amount * Decimal(str(rec.payable_days)) / Decimal(str(rec.period_days)))
+                amount = comp._dvz_calculate_amount(assignment.amount, rec.base_salary, basic, gross, rec.payable_days, rec.period_days)
                 apply_component(comp, amount, assignment.id)
 
             for manual in rec.manual_line_ids:
@@ -359,8 +410,7 @@ class DvzPayrollRun(models.Model):
                 amount = money(manual.amount)
                 if amount < 0:
                     raise UserError(_('Manual additional component amounts must be non-negative.'))
-                if comp.calculation == 'percent_basic':
-                    amount = money(basic * amount / 100)
+                amount = comp._dvz_calculate_amount(amount, rec.base_salary, basic, gross, rec.payable_days, rec.period_days)
                 apply_component(comp, amount)
 
             current_taxable = max(Decimal('0.00'), money(current_taxable))

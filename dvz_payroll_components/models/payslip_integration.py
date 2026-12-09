@@ -17,6 +17,7 @@ class DvzPayslipComponent(models.Model):
     _order = 'sequence, id'
 
     sequence = fields.Integer(default=10)
+    assignment_id = fields.Many2one('dvz.employee.component', string='Employee Assignment', readonly=True, ondelete='set null', index=True)
     payslip_id = fields.Many2one('hr.payslip', required=True, ondelete='cascade', index=True)
     component_id = fields.Many2one('dvz.payroll.component', required=True, ondelete='restrict')
     name = fields.Char(related='component_id.name', readonly=True)
@@ -127,6 +128,8 @@ class DvzPayslipExtension(models.Model):
     dvz_tax_year_id = fields.Many2one('dvz.fbr.tax.year',readonly=True,string='FBR Tax Year')
     dvz_payable_days = fields.Float(readonly=True)
     dvz_period_days = fields.Float(readonly=True)
+    dvz_full_basic = fields.Float(readonly=True, string='Full Monthly Basic PKR')
+    dvz_prorated_basic = fields.Float(readonly=True, string='Prorated Basic PKR')
     dvz_gross = fields.Float(readonly=True,string='Gross / Preview PKR')
     dvz_allowances = fields.Float(readonly=True,string='Total Allowances PKR')
     dvz_deductions = fields.Float(readonly=True,string='Total Other Deductions PKR')
@@ -148,12 +151,13 @@ class DvzPayslipExtension(models.Model):
             for a in assignments:
                 if a.component_id.id in existing:
                     continue
+                # Once is per employee assignment, not per component type.
                 if a.recurrence == 'once' and self.env['dvz.payslip.component'].search_count([
-                    ('component_id','=',a.component_id.id),('payslip_id.employee_id','=',slip.employee_id.id),
-                    ('payslip_id.state','not in',['draft','cancel'])]):
+                    ('assignment_id','=',a.id), ('payslip_id.state','not in',['draft','cancel'])]):
                     continue
                 self.env['dvz.payslip.component'].create({
-                    'payslip_id':slip.id,'component_id':a.component_id.id,'amount':a.amount})
+                    'payslip_id':slip.id,'component_id':a.component_id.id,
+                    'assignment_id':a.id,'amount':a.amount})
 
     def action_dvz_fetch_days(self):
         """Read native om_hr_payroll worked-days lines; unresolved days stay unpaid.
@@ -221,19 +225,20 @@ class DvzPayslipExtension(models.Model):
             wage = dvz_employee_version_wage(slip.employee_id, slip.date_to, version=version)
             if wage<=0:
                 raise UserError(_('Set the wage on the employee Employment Version/Contract in the standard Payroll tab.'))
-            # Preserve the native contract wage; only opted-in components are prorated.
-            basic=money(Decimal(str(wage)))
+            # Only basic salary is prorated automatically.
+            full_basic=money(Decimal(str(wage)))
+            basic=money(full_basic * Decimal(str(payable)) / Decimal(str(period)))
             taxable=basic; gross=basic; allowances=Decimal('0'); deductions=Decimal('0')
             for row in lines:
                 if row.days<0:
                     raise UserError(_('Worked days cannot be negative.'))
-            for line in slip.dvz_monthly_component_ids:
+            # Non-gross-based items first, then gross-percentage items to avoid
+            # circular calculations and make the applied base predictable.
+            component_lines = slip.dvz_monthly_component_ids.sorted(
+                key=lambda line: line.component_id.calculation == 'percent_gross')
+            for line in component_lines:
                 c=line.component_id
-                amount=money(line.amount)
-                if c.calculation=='percent_basic':
-                    amount=money(basic*amount/100)
-                if c.proration and c.calculation=='fixed':
-                    amount=money(amount*Decimal(str(payable))/Decimal(str(period)))
+                amount=c._dvz_calculate_amount(line.amount, full_basic, basic, gross, payable, period)
                 if c.kind=='allowance':
                     gross+=amount; allowances+=amount
                     if c.tax_effect=='taxable': taxable+=amount
@@ -256,6 +261,7 @@ class DvzPayslipExtension(models.Model):
             withheld=monthly_withholding(tax, money(slip.dvz_opening_tax_withheld)+money(slip.dvz_ytd_withheld_prior),slip.dvz_remaining_periods)
             net=money(gross-deductions-withheld)
             slip.write({'dvz_tax_year_id':year.id,'dvz_payable_days':payable,'dvz_period_days':period,
+               'dvz_full_basic':float(full_basic),'dvz_prorated_basic':float(basic),
                'dvz_gross':float(gross),'dvz_allowances':float(allowances),
                'dvz_deductions':float(deductions),'dvz_taxable':float(taxable),
                'dvz_annual_tax':float(tax),'dvz_tax_amount':float(withheld),'dvz_net':float(net),
@@ -281,7 +287,16 @@ class DvzPayslipExtension(models.Model):
                 raise UserError(_('This structure must include the standard GROSS and NET rules. Verify the payroll structure before enabling the extension.'))
             if min(net.mapped('sequence')) <= 160 or min(gross.mapped('sequence')) <= 35:
                 raise UserError(_('Salary rule sequence incompatible: GROSS must follow 35 and NET must follow 160.'))
+            basic_rules = rules.filtered(lambda r: r.code == 'BASIC')
+            if not basic_rules:
+                raise UserError(_('This structure must include a native BASIC salary rule.'))
+            basic_sequence = max(basic_rules.mapped('sequence'))
+            gross_sequence = min(gross.mapped('sequence'))
+            if basic_sequence + 1 >= gross_sequence:
+                raise UserError(_('No safe sequence exists between native BASIC and GROSS rules.'))
             specs = [
+                ('DVZ_BASIC_ADJ', 'Basic Salary Proration Adjustment', basic_sequence + 1,
+                 'BASIC', 'result = payslip.dvz_prorated_basic - rules.BASIC'),
                 ('DVZ_ALW','Monthly Allowances',30,'ALW','result = payslip.dict.dvz_allowances'),
                 ('DVZ_DED','Monthly Other Deductions',150,'DED','result = -payslip.dict.dvz_deductions'),
                 ('DVZ_FBR','Pakistan FBR Income Tax',160,'DED','result = -payslip.dict.dvz_tax_amount'),
@@ -346,10 +361,10 @@ class DvzPayslipExtension(models.Model):
             slip.action_dvz_sync_attendance()
             slip.action_dvz_fill_components()
             slip._dvz_remove_zero_input_placeholders()
-            if slip.struct_id and any(rule.code == 'DVZ_FBR' for rule in slip.struct_id.rule_ids):
+            if slip.struct_id and any(rule.code in ('DVZ_FBR', 'DVZ_BASIC_ADJ') for rule in slip.struct_id.rule_ids):
                 slip.action_dvz_calculate()
         result = super().compute_sheet()
-        # BASIC is owned by om_hr_payroll; no DVZ attendance guard on BASIC.
+        # Native BASIC stays untouched; optional DVZ_BASIC_ADJ reconciles it to prorated basic.
         return result
 
     def dvz_salary_rule_allowances(self):

@@ -1,0 +1,50 @@
+<odoo><data noupdate="1">
+  <!-- Starting tax classifications are conservative and must be approved by payroll/tax manager. -->
+  <record id="component_appraisal" model="dvz.payroll.component">
+    <field name="name">Appraisal / Freeze Adjustment</field><field name="code">APPRAISAL</field>
+    <field name="kind">allowance</field><field name="tax_effect">taxable</field>
+    <field name="calculation">fixed</field><field name="default_amount">0</field>
+  </record>
+  <record id="component_pf_employee" model="dvz.payroll.component">
+    <field name="name">Employee Provident Fund Contribution</field><field name="code">PF_EMPLOYEE</field>
+    <field name="kind">deduction</field><field name="tax_effect">posttax</field>
+    <field name="calculation">fixed</field>
+  </record>
+  <record id="component_arrears" model="dvz.payroll.component">
+    <field name="name">Arrears</field><field name="code">ARREARS</field>
+    <field name="kind">allowance</field><field name="tax_effect">taxable</field>
+  </record>
+  <record id="component_leave_encash" model="dvz.payroll.component">
+    <field name="name">Leave Encashment</field><field name="code">LEAVE_ENCASH</field>
+    <field name="kind">allowance</field><field name="tax_effect">taxable</field>
+  </record>
+  <record id="component_fuel" model="dvz.payroll.component">
+    <field name="name">Fuel</field><field name="code">FUEL</field>
+    <field name="kind">allowance</field><field name="tax_effect">taxable</field>
+    <field name="description">Default taxable. Change only for legally supported reimbursements under approved policy.</field>
+  </record>
+  <record id="component_cash" model="dvz.payroll.component">
+    <field name="name">Cash Allowance</field><field name="code">CASH</field>
+    <field name="kind">allowance</field><field name="tax_effect">taxable</field>
+  </record>
+  <record id="component_advance" model="dvz.payroll.component">
+    <field name="name">Salary Advance Adjustment</field><field name="code">ADVANCE_ADJ</field>
+    <field name="kind">deduction</field><field name="tax_effect">posttax</field>
+  </record>
+  <record id="component_incentive" model="dvz.payroll.component">
+    <field name="name">Incentive</field><field name="code">INCENTIVE</field>
+    <field name="kind">allowance</field><field name="tax_effect">taxable</field>
+  </record>
+  <record id="component_native_accommodation" model="dvz.payroll.component"><field name="name">Accommodation Allowance</field><field name="code">ACCOMMODATION</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_eosb" model="dvz.payroll.component"><field name="name">End of Service Benefits</field><field name="code">EOSB</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_travel" model="dvz.payroll.component"><field name="name">Travel Allowance</field><field name="code">TRAVEL</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_ex_gratia" model="dvz.payroll.component"><field name="name">Ex-Gratia Payment</field><field name="code">EX_GRATIA</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_mobile" model="dvz.payroll.component"><field name="name">Mobile / Telephone Allowance</field><field name="code">MOBILE</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_meal" model="dvz.payroll.component"><field name="name">Meal / Food Allowance</field><field name="code">MEAL</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_ot" model="dvz.payroll.component"><field name="name">Overtime Pay</field><field name="code">OT</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_special_duty" model="dvz.payroll.component"><field name="name">Special Duty Allowance</field><field name="code">SPECIAL_DUTY</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_car_maint" model="dvz.payroll.component"><field name="name">Car Maintenance Allowance</field><field name="code">CAR_MAINT</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_medical" model="dvz.payroll.component"><field name="name">Medical Allowance</field><field name="code">MEDICAL</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_welfare" model="dvz.payroll.component"><field name="name">Staff Welfare Allowance</field><field name="code">WELFARE</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+  <record id="component_native_notice" model="dvz.payroll.component"><field name="name">Notice Period Allowance</field><field name="code">NOTICE</field><field name="kind">allowance</field><field name="tax_effect">taxable</field></record>
+</data></odoo>
