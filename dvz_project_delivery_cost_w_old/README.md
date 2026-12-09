@@ -248,3 +248,28 @@ The historical rename procedure is retained separately in LEGACY_RENAME_GUIDE.md
 
 See VALIDATION.md for executed checks and limitations. A live installation
 against the user's database and browser interaction remain deployment checks.
+
+## Reference workbook alignment (19.0.2.4.7)
+
+`Export Excel` now follows `Project_Costing 12.07.26 (1).xlsx` for the
+39-column Product Summary, including SALE MODULE and PURCHASE MODULE heading
+bands and the exact original header sequence. Cost Details and Other Expenses
+preserve their reference headings. The Odoo Product Summary list also follows
+the available reference field order, with SO ordered/balance fields added.
+
+The Excel Product Summary contains formulas for ordered/delivered/received
+quantity differences and the reference costs calculated as quantity times
+Unit Cost. These values are *not* replacements for `Allocated Cost`, `Direct
+cost`, `Indirect cost` or the project's posted accounting totals.
+
+For upgrades, install/upgrade module `dvz_project_delivery_cost` in Odoo 19
+on a test database before promoting to production. Existing accounting and
+posted transactions are never altered by the report export.
+
+
+### 19.0.2.4.8 display adjustment
+Product Description is displayed as Description; all SR headings now say SAR. Excel export labels and formats values as SAR only when the project currency is SAR. Five-sheet export sequence and formulas are preserved.
+
+
+### 19.0.2.4.9 — List column visibility
+Every visible Odoo costing list column can be toggled with the list column Show/Hide menu. The Excel export preserves all reference columns and allows Hide/Unhide through Excel.

@@ -1,9 +1,26 @@
 from collections import Counter
+import logging
 
 from odoo import fields, models, _
 from odoo.exceptions import AccessError
 from .delivery_costing_policy import get_delivery_costing_policy
 from .analytic_account import _distribution_account_ids
+
+_logger = logging.getLogger(__name__)
+
+
+def _delivery_order_and_line(move):
+    """Identify SO deliveries through the line or an explicit picking/group link."""
+    line = move.sale_line_id
+    if line:
+        return line.order_id, line
+    picking = move.picking_id
+    if picking and 'sale_id' in picking._fields and picking.sale_id:
+        return picking.sale_id, False
+    group = move.group_id
+    if group and 'sale_id' in group._fields and group.sale_id:
+        return group.sale_id, False
+    return False, False
 
 
 def _header_account(order):
@@ -44,15 +61,23 @@ class DeliverySync(models.AbstractModel):
             if move.state != 'done' or move.location_dest_id.usage != 'customer' or not move.picking_id:
                 stats['not_completed_customer'] += 1
                 continue
-            line = move.sale_line_id
-            if not line:
+            order, line = _delivery_order_and_line(move)
+            if not order:
                 stats['no_sale_line'] += 1
                 continue
-            if line.company_id != move.company_id:
+            if order.company_id != move.company_id or (line and line.company_id != move.company_id):
                 stats['company_mismatch'] += 1
                 continue
-            header = _header_account(line.order_id)
-            ids = {header.id} if header else _distribution_account_ids(line.analytic_distribution)
+            header = _header_account(order)
+            ids = {header.id} if header else (_distribution_account_ids(line.analytic_distribution) if line else set())
+            if not ids and not line:
+                # Only an unambiguous product-level project link is acceptable.
+                candidates = order.order_line.filtered(
+                    lambda r: r.product_id == move.product_id and not r.display_type)
+                candidates_ids = {account_id for candidate in candidates
+                                  for account_id in _distribution_account_ids(candidate.analytic_distribution)}
+                if len(candidates_ids) == 1:
+                    ids = candidates_ids
             if not ids:
                 stats['no_analytic'] += 1
                 continue
@@ -73,15 +98,18 @@ class DeliverySync(models.AbstractModel):
                 continue
             company = move.company_id
             currency = company.currency_id
-            sale_uom = line.product_uom_id if 'product_uom_id' in line._fields else line.product_uom
+            sale_uom = (line.product_uom_id if 'product_uom_id' in line._fields
+                        else line.product_uom) if line else move.product_uom
             if move.product_uom != sale_uom:
                 qty = move.product_uom._compute_quantity(qty, sale_uom)
             date = move.picking_id.date_done or move.date
-            price = line.order_id.currency_id._convert(line.price_unit, currency, company, fields.Date.to_date(date), round=False)
+            # Delivery-only additions have no SO price: show quantity, never invent a value.
+            price = (order.currency_id._convert(line.price_unit, currency, company,
+                     fields.Date.to_date(date), round=False) if line else 0.0)
             for account in accounts:
                 vals = dict(analytic_account_id=account.id, stock_move_id=move.id,
-                    picking_id=move.picking_id.id, sale_order_id=line.order_id.id,
-                    sale_line_id=line.id, product_id=move.product_id.id,
+                    picking_id=move.picking_id.id, sale_order_id=order.id,
+                    sale_line_id=line.id if line else False, product_id=move.product_id.id,
                     product_uom_id=sale_uom.id, delivered_qty=qty, analytic_percent=100,
                     unit_cost=price, amount=currency.round(qty * price), currency_id=currency.id,
                     company_id=company.id, delivery_date=date)
@@ -135,7 +163,8 @@ class SaleOrder(models.Model):
             ('company_id','=',self.company_id.id), ('state','=','done'),
             ('location_dest_id.usage','=','customer'), '|',
             ('sale_line_id.order_id','=',self.id), ('picking_id','in',self.picking_ids.ids)])
-        stats = self.env['dvz.delivery.sync']._dvz_sync_line_analytics(moves.filtered(lambda m: not m.sale_line_id or m.sale_line_id.order_id == self))
+        stats = self.env['dvz.delivery.sync']._dvz_sync_line_analytics(
+            moves.filtered(lambda m: _delivery_order_and_line(m)[0] == self))
         return _notification(stats)
 
 
@@ -154,3 +183,21 @@ class Settings(models.TransientModel):
             ('company_id','=',self.env.company.id), ('state','=','done'),
             ('location_dest_id.usage','=','customer'), ('picking_id','!=',False)])
         return _notification(self.env['dvz.delivery.sync']._dvz_sync_line_analytics(moves))
+
+
+class StockMove(models.Model):
+    _inherit = 'stock.move'
+
+    def _action_done(self, *args, **kwargs):
+        """Synchronize completed customer deliveries without blocking stock validation."""
+        done = super()._action_done(*args, **kwargs)
+        eligible = done.filtered(lambda m: m.state == 'done' and m.picking_id
+                                 and m.location_dest_id.usage == 'customer'
+                                 and _delivery_order_and_line(m)[0])
+        if eligible:
+            try:
+                with self.env.cr.savepoint():
+                    self.env['dvz.delivery.sync']._dvz_sync_line_analytics(eligible)
+            except Exception:
+                _logger.exception('Delivery costing synchronization failed after stock validation')
+        return done
