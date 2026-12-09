@@ -13,3 +13,7 @@ V3.2: Removes the extra employee Payslip Details tab on upgrade (employee data p
 
 ## v19.0.1.3.4
 Report-only design change: centered 155 mm body width, consistent single font family, smaller logo, refined tables, spacing, header and footer. No model, payroll field, employee view or calculation changes.
+
+
+## v19.0.1.3.5
+PDF-only width correction: increase centered body to 176 mm, rebalance table and employee columns, prevent Net Payable label wrapping, and tidy vertical rhythm. Existing Python/models, XML views, payroll calculation rules and field mappings unchanged.

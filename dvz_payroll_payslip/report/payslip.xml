@@ -26,9 +26,9 @@
         <t t-set="c" t-value="o.company_id"/>
         <!-- Single font family throughout. The reference salary-slip visual uses
              restrained typography and simple navy section bars. -->
-        <div class="page" style="font-family:Arial,'Liberation Sans',sans-serif;font-size:11px;line-height:1.42;color:#253044;">
-          <table align="center" style="width:155mm;max-width:155mm;margin:0 auto;border:0;border-collapse:collapse;"><tr><td style="padding:0;border:0;">
-          <table style="width:100%;border-collapse:collapse;margin:0 0 16px 0;">
+        <div class="page" style="font-family:Arial,'Liberation Sans',sans-serif;font-size:11px;line-height:1.48;color:#253044;">
+          <table align="center" style="width:176mm;max-width:176mm;margin:0 auto;border:0;border-collapse:collapse;"><tr><td style="padding:0;border:0;">
+          <table style="width:100%;border-collapse:collapse;margin:0 0 13px 0;">
             <tr>
               <td style="width:65%;vertical-align:top;text-align:left;">
                 <img t-if="c.logo" t-att-src="image_data_uri(c.logo)" style="max-width:170px;max-height:58px;object-fit:contain;"/>
@@ -41,17 +41,17 @@
             </tr>
           </table>
 
-          <div style="text-align:center;font-size:14px;font-weight:bold;color:#263f67;margin:0 0 18px 0;">
+          <div style="text-align:center;font-size:14px;font-weight:bold;color:#263f67;margin:0 0 15px 0;">
             Salary Slip for the Month of <span t-esc="o.date_to.strftime('%b %Y') if o.date_to else ''"/>
           </div>
 
           <div style="background:#344e77;color:white;font-size:11px;font-weight:bold;padding:5px 8px;border:1px solid #233b63;">Employee Information</div>
-          <table style="width:100%;border-collapse:collapse;margin:0 0 16px 0;border:1px solid #d3d8e0;table-layout:fixed;">
+          <table style="width:100%;border-collapse:collapse;margin:0 0 13px 0;border:1px solid #d3d8e0;table-layout:fixed;">
             <tr>
-              <td style="width:18%;padding:5px 8px;font-weight:bold;">Name</td>
-              <td style="width:32%;padding:5px 8px;" t-esc="e.name or ''"/>
-              <td style="width:18%;padding:5px 8px;font-weight:bold;">Designation</td>
-              <td style="width:32%;padding:5px 8px;" t-esc="e.job_id.name or ''"/>
+              <td style="width:17%;padding:6px 7px;font-weight:bold;">Name</td>
+              <td style="width:33%;padding:6px 7px;" t-esc="e.name or ''"/>
+              <td style="width:17%;padding:6px 7px;font-weight:bold;">Designation</td>
+              <td style="width:33%;padding:6px 7px;" t-esc="e.job_id.name or ''"/>
             </tr>
             <tr style="background:#f5f7fa;">
               <td style="padding:5px 8px;font-weight:bold;" t-esc="'Iqama' if d['country']=='SA' else 'CNIC / ID'"/>
@@ -75,9 +75,9 @@
           <table style="width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #9aa9bd;">
             <thead>
               <tr style="background:#344e77;color:white;">
-                <th style="width:48%;text-align:left;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:11px;">Description</th>
-                <th style="width:26%;text-align:right;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:11px;">Payments Amount</th>
-                <th style="width:26%;text-align:right;padding:7px 8px;font-size:11px;">Deductions Amount</th>
+                <th style="width:44%;text-align:left;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:11px;">Description</th>
+                <th style="width:28%;text-align:right;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:11px;">Payments Amount</th>
+                <th style="width:28%;text-align:right;padding:7px 8px;font-size:11px;">Deductions Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -97,9 +97,9 @@
           </table>
           <table style="width:100%;border-collapse:collapse;margin-top:12px;">
             <tr>
-              <td style="width:59%;"></td>
-              <td style="width:19%;text-align:right;font-weight:bold;padding:7px 8px 7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;">Net Payable</td>
-              <td style="width:22%;text-align:right;font-size:12px;font-weight:bold;white-space:nowrap;padding:7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
+              <td style="width:54%;"></td>
+              <td style="width:20%;text-align:right;font-weight:bold;padding:7px 8px 7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;white-space:nowrap;">Net Payable</td>
+              <td style="width:26%;text-align:right;font-size:12px;font-weight:bold;white-space:nowrap;padding:7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
             </tr>
           </table>
 
