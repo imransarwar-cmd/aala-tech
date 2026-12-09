@@ -433,10 +433,7 @@ class DvzPayslipExtension(models.Model):
             if nationality == 'PK':
                 if not slip.struct_id:
                     raise UserError(_('Select a payroll salary structure before computing Pakistan income tax.'))
-                if not any(rule.code == 'DVZ_FBR' for rule in slip.struct_id.rule_ids):
-                    raise UserError(_(
-                        'Pakistan FBR tax rule DVZ_FBR is missing. An HR Administrator or Payroll Tax Manager '
-                        'must click Link FBR Tax Salary Rule on this draft payslip, then Compute Sheet again.'))
+
                 slip._dvz_calculate_employee_fbr()
         result = super().compute_sheet()
         # Native BASIC stays untouched; optional DVZ_BASIC_ADJ reconciles it to prorated basic.
