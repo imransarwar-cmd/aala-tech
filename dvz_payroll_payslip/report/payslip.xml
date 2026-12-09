@@ -1,10 +1,10 @@
 <odoo>
   <record id="paper_aala" model="report.paperformat">
-    <field name="name">Aala Professional Salary Slip A4</field>
+    <field name="name">Aala Compact Professional Salary Slip A4</field>
     <field name="format">A4</field>
     <field name="orientation">Portrait</field>
-    <field name="margin_top">13</field>
-    <field name="margin_bottom">13</field>
+    <field name="margin_top">15</field>
+    <field name="margin_bottom">15</field>
     <field name="margin_left">13</field>
     <field name="margin_right">13</field>
     <field name="dpi">96</field>
@@ -26,11 +26,12 @@
         <t t-set="c" t-value="o.company_id"/>
         <!-- Single font family throughout. The reference salary-slip visual uses
              restrained typography and simple navy section bars. -->
-        <div class="page" style="font-family:Arial,'Liberation Sans',sans-serif;font-size:11px;line-height:1.38;color:#20242b;">
-          <table style="width:100%;border-collapse:collapse;margin:0 0 27px 0;">
+        <div class="page" style="font-family:Arial,'Liberation Sans',sans-serif;font-size:11px;line-height:1.42;color:#253044;">
+          <table align="center" style="width:155mm;max-width:155mm;margin:0 auto;border:0;border-collapse:collapse;"><tr><td style="padding:0;border:0;">
+          <table style="width:100%;border-collapse:collapse;margin:0 0 16px 0;">
             <tr>
               <td style="width:65%;vertical-align:top;text-align:left;">
-                <img t-if="c.logo" t-att-src="image_data_uri(c.logo)" style="max-width:225px;max-height:75px;object-fit:contain;"/>
+                <img t-if="c.logo" t-att-src="image_data_uri(c.logo)" style="max-width:170px;max-height:58px;object-fit:contain;"/>
                 <div t-if="not c.logo" style="font-size:17px;font-weight:bold;color:#173d68;" t-esc="c.name"/>
               </td>
               <td style="width:35%;vertical-align:top;text-align:right;font-size:10px;color:#545b65;">
@@ -40,74 +41,75 @@
             </tr>
           </table>
 
-          <div style="text-align:center;font-size:16px;font-weight:bold;color:#405a89;margin:0 0 24px 0;">
+          <div style="text-align:center;font-size:14px;font-weight:bold;color:#263f67;margin:0 0 18px 0;">
             Salary Slip for the Month of <span t-esc="o.date_to.strftime('%b %Y') if o.date_to else ''"/>
           </div>
 
-          <div style="background:#405a89;color:white;font-size:11px;font-weight:bold;padding:6px 10px;border:1px solid #233b63;">Employee Information</div>
-          <table style="width:100%;border-collapse:collapse;margin:0 0 24px 0;border:1px solid #d3d8e0;table-layout:fixed;">
+          <div style="background:#344e77;color:white;font-size:11px;font-weight:bold;padding:5px 8px;border:1px solid #233b63;">Employee Information</div>
+          <table style="width:100%;border-collapse:collapse;margin:0 0 16px 0;border:1px solid #d3d8e0;table-layout:fixed;">
             <tr>
-              <td style="width:18%;padding:6px 10px;font-weight:bold;">Name</td>
-              <td style="width:32%;padding:6px 10px;" t-esc="e.name or ''"/>
-              <td style="width:18%;padding:6px 10px;font-weight:bold;">Designation</td>
-              <td style="width:32%;padding:6px 10px;" t-esc="e.job_id.name or ''"/>
+              <td style="width:18%;padding:5px 8px;font-weight:bold;">Name</td>
+              <td style="width:32%;padding:5px 8px;" t-esc="e.name or ''"/>
+              <td style="width:18%;padding:5px 8px;font-weight:bold;">Designation</td>
+              <td style="width:32%;padding:5px 8px;" t-esc="e.job_id.name or ''"/>
             </tr>
             <tr style="background:#f5f7fa;">
-              <td style="padding:6px 10px;font-weight:bold;" t-esc="'Iqama' if d['country']=='SA' else 'CNIC / ID'"/>
-              <td style="padding:6px 10px;" t-esc="e.identification_id or ''"/>
-              <td style="padding:6px 10px;font-weight:bold;">Department</td>
-              <td style="padding:6px 10px;" t-esc="e.department_id.name or ''"/>
+              <td style="padding:5px 8px;font-weight:bold;" t-esc="'Iqama' if d['country']=='SA' else 'CNIC / ID'"/>
+              <td style="padding:5px 8px;" t-esc="e.identification_id or ''"/>
+              <td style="padding:5px 8px;font-weight:bold;">Department</td>
+              <td style="padding:5px 8px;" t-esc="e.department_id.name or ''"/>
             </tr>
             <tr>
-              <td style="padding:6px 10px;font-weight:bold;">Joining Date</td>
-              <td style="padding:6px 10px;" t-esc="o.dvz_report_joining_date()"/>
-              <td style="padding:6px 10px;font-weight:bold;">Employment Status</td>
-              <td style="padding:6px 10px;" t-esc="e.dvz_employment_status or ''"/>
+              <td style="padding:5px 8px;font-weight:bold;">Joining Date</td>
+              <td style="padding:5px 8px;" t-esc="o.dvz_report_joining_date()"/>
+              <td style="padding:5px 8px;font-weight:bold;">Employment Status</td>
+              <td style="padding:5px 8px;" t-esc="e.dvz_employment_status or ''"/>
             </tr>
             <tr style="background:#f5f7fa;">
-              <td style="padding:6px 10px;font-weight:bold;">Pay Period</td>
-              <td colspan="3" style="padding:6px 10px;" t-esc="('%s - %s' % (o.date_from.strftime('%d %b %Y'), o.date_to.strftime('%d %b %Y'))) if o.date_from and o.date_to else ''"/>
+              <td style="padding:5px 8px;font-weight:bold;">Pay Period</td>
+              <td colspan="3" style="padding:5px 8px;" t-esc="('%s - %s' % (o.date_from.strftime('%d %b %Y'), o.date_to.strftime('%d %b %Y'))) if o.date_from and o.date_to else ''"/>
             </tr>
           </table>
 
           <div style="font-size:11px;font-weight:bold;margin-bottom:7px;">Breakup of salary earned is as under:</div>
-          <table style="width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #263a61;">
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #9aa9bd;">
             <thead>
-              <tr style="background:#405a89;color:white;">
-                <th style="width:50%;text-align:left;padding:7px 10px;border-right:1px solid #263a61;font-size:11px;">Description</th>
-                <th style="width:25%;text-align:right;padding:7px 10px;border-right:1px solid #263a61;font-size:11px;">Payments Amount</th>
-                <th style="width:25%;text-align:right;padding:7px 10px;font-size:11px;">Deductions Amount</th>
+              <tr style="background:#344e77;color:white;">
+                <th style="width:48%;text-align:left;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:11px;">Description</th>
+                <th style="width:26%;text-align:right;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:11px;">Payments Amount</th>
+                <th style="width:26%;text-align:right;padding:7px 8px;font-size:11px;">Deductions Amount</th>
               </tr>
             </thead>
             <tbody>
               <t t-foreach="[r for r in d['rows'] if r['amount']]" t-as="r">
                 <tr t-att-style="'background:#f5f7fa;' if r_index % 2 else 'background:#ffffff;'">
-                  <td style="padding:6px 10px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;" t-esc="r['label']"/>
-                  <td style="padding:6px 10px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('%s %s' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if not r['ded'] else ''"/>
-                  <td style="padding:6px 10px;border-bottom:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('(%s %s)' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if r['ded'] else ''"/>
+                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;" t-esc="r['label']"/>
+                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('%s %s' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if not r['ded'] else ''"/>
+                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('(%s %s)' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if r['ded'] else ''"/>
                 </tr>
               </t>
               <tr style="background:#edf1f7;font-weight:bold;">
-                <td style="padding:8px 10px;border-top:1px solid #263a61;border-right:1px solid #d0d7e0;">Total Pay and Other Earnings</td>
-                <td style="padding:8px 10px;border-top:1px solid #263a61;border-right:1px solid #d0d7e0;text-align:right;white-space:nowrap;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['gross']))"/>
-                <td style="padding:8px 10px;border-top:1px solid #263a61;text-align:right;white-space:nowrap;" t-esc="'(%s %s)' % (d['currency'].name, '{:,.2f}'.format(d['deductions']))"/>
+                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;border-right:1px solid #d0d7e0;">Total Pay and Other Earnings</td>
+                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;border-right:1px solid #d0d7e0;text-align:right;white-space:nowrap;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['gross']))"/>
+                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;text-align:right;white-space:nowrap;" t-esc="'(%s %s)' % (d['currency'].name, '{:,.2f}'.format(d['deductions']))"/>
               </tr>
             </tbody>
           </table>
-          <table style="width:100%;border-collapse:collapse;margin-top:18px;">
+          <table style="width:100%;border-collapse:collapse;margin-top:12px;">
             <tr>
               <td style="width:59%;"></td>
-              <td style="width:19%;text-align:right;font-weight:bold;padding:8px 8px 8px 0;border-top:2px solid #263a61;border-bottom:2px solid #263a61;">Net Payable</td>
-              <td style="width:22%;text-align:right;font-size:13px;font-weight:bold;white-space:nowrap;padding:8px 0;border-top:2px solid #263a61;border-bottom:2px solid #263a61;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
+              <td style="width:19%;text-align:right;font-weight:bold;padding:7px 8px 7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;">Net Payable</td>
+              <td style="width:22%;text-align:right;font-size:12px;font-weight:bold;white-space:nowrap;padding:7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
             </tr>
           </table>
 
-          <div style="text-align:center;margin-top:36px;font-size:10px;">This is a computer generated slip and does not require a signature.</div>
-          <div style="margin-top:63px;border-top:1px solid #263a61;padding-top:12px;text-align:center;font-size:10px;line-height:1.45;">
+          <div style="text-align:center;margin-top:25px;font-size:10px;">This is a computer generated slip and does not require a signature.</div>
+          <div style="margin-top:34px;border-top:1px solid #9aa9bd;padding-top:12px;text-align:center;font-size:10px;line-height:1.45;">
             <div style="font-weight:bold;color:#273449;" t-esc="c.name or ''"/>
             <div t-esc="', '.join([x for x in [c.street,c.street2,c.city,c.zip,c.country_id.name] if x])"/>
             <div><span t-esc="c.phone or ''"/><span t-if="c.phone and c.email"> | </span><span t-esc="c.email or ''"/></div>
           </div>
+          </td></tr></table>
         </div>
       </t>
     </t>

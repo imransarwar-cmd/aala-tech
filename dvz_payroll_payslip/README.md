@@ -9,3 +9,7 @@ V3.2: Removes the extra employee Payslip Details tab on upgrade (employee data p
 
 
 19.0.1.3.3: PDF-only typography refresh based on supplied salary slip: consistent Arial/Liberation Sans, uniform 11px body text, centered title, blue section headers, aligned amount columns and restrained footer. No changes to Python calculations, salary-rule mappings, or employee form views.
+
+
+## v19.0.1.3.4
+Report-only design change: centered 155 mm body width, consistent single font family, smaller logo, refined tables, spacing, header and footer. No model, payroll field, employee view or calculation changes.
