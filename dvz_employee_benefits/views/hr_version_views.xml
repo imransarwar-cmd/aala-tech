@@ -6,7 +6,7 @@
         <field name="inherit_id" ref="om_hr_payroll.hr_contract_form_inherit"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='salary_info']" position="after">
-                <group string="Employee Benefits and Allowances" name="dvz_native_allowances" groups="hr.group_hr_manager">
+                <group string="Employee Benefits — Monthly Amount or Percentage" name="dvz_native_allowances" groups="hr.group_hr_manager">
                     <group>
                         <field name="dvz_fuel_allowance"/>
                         <field name="dvz_accommodation_allowance"/>
@@ -20,6 +20,17 @@
                         <field name="dvz_medical_allowance"/>
                         <field name="dvz_air_ticket_allowance"/>
                     </group>
+                </group>
+                <group string="Benefit Calculation Policies" name="employee_benefit_policies" groups="hr.group_hr_manager">
+                    <group string="Fuel"><field name="dvz_fuel_method"/><field name="dvz_fuel_frequency"/><field name="dvz_fuel_prorate"/><field name="dvz_fuel_taxable"/></group>
+                    <group string="Accommodation"><field name="dvz_accommodation_method"/><field name="dvz_accommodation_frequency"/><field name="dvz_accommodation_prorate"/><field name="dvz_accommodation_taxable"/></group>
+                    <group string="Travel"><field name="dvz_travel_method"/><field name="dvz_travel_frequency"/><field name="dvz_travel_prorate"/><field name="dvz_travel_taxable"/></group>
+                    <group string="Mobile"><field name="dvz_mobile_method"/><field name="dvz_mobile_frequency"/><field name="dvz_mobile_prorate"/><field name="dvz_mobile_taxable"/></group>
+                    <group string="Meal"><field name="dvz_meal_method"/><field name="dvz_meal_frequency"/><field name="dvz_meal_prorate"/><field name="dvz_meal_taxable"/></group>
+                    <group string="Special Duty"><field name="dvz_special_duty_method"/><field name="dvz_special_duty_frequency"/><field name="dvz_special_duty_prorate"/><field name="dvz_special_duty_taxable"/></group>
+                    <group string="Car Maintenance"><field name="dvz_car_maintenance_method"/><field name="dvz_car_maintenance_frequency"/><field name="dvz_car_maintenance_prorate"/><field name="dvz_car_maintenance_taxable"/></group>
+                    <group string="Medical"><field name="dvz_medical_method"/><field name="dvz_medical_frequency"/><field name="dvz_medical_prorate"/><field name="dvz_medical_taxable"/></group>
+                    <group string="Air Ticket"><field name="dvz_air_ticket_method"/><field name="dvz_air_ticket_frequency"/><field name="dvz_air_ticket_prorate"/><field name="dvz_air_ticket_taxable"/></group>
                 </group>
                 <group string="Daily and Hourly Benefit Rates" name="dvz_native_daily_hourly" groups="hr.group_hr_manager">
                     <group>

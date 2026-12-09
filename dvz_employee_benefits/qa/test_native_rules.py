@@ -109,9 +109,18 @@ def calculate(contract=None, inputs=None, rows=None):
     rows = list(rows or [])
     rows.extend((code, contract.id, amount) for code, amount in (inputs or {}).items())
     categories = Categories()
+    class CompatWrapper(InputWrapper):
+        def _eb_basic_adjustment(self, ctr):
+            return 0.0
+        def _eb_allowance_amount(self, ctr, key, code):
+            amount = getattr(ctr, 'dvz_%s_allowance' % key)
+            method = getattr(ctr, 'dvz_%s_method' % key, 'fixed')
+            if method in ('percent_basic', 'percent_paid_basic'):
+                amount = round(ctr.wage * amount / 100, 2)
+            return amount + self._dvz_input_amount(code, ctr.id)
     context = {
         "contract": contract,
-        "payslip": SimpleNamespace(dict=InputWrapper(rows)),
+        "payslip": SimpleNamespace(dict=CompatWrapper(rows)),
         "categories": categories,
         "result": 0.0,
     }
@@ -150,7 +159,7 @@ class NativeRuleArithmeticTests(unittest.TestCase):
                 totals, _categories = calculate(contract_values(**{field: amount}))
                 self.assertEqual(totals[code], amount)
                 self.assertEqual(totals["NET"], 10000 + amount)
-                self.assertEqual(set(totals) - {"BASIC", "GROSS", "NET"}, {code})
+                self.assertEqual(set(totals) - {"BASIC", "GROSS", "NET", "EB_BASIC_ADJ"}, {code})
 
     def test_all_nine_recurring_allowances_enter_gross_and_net(self):
         fields = {field: number * 100.0 for number, field in enumerate(RECURRING_FIELDS.values(), 1)}
@@ -224,7 +233,7 @@ class NativeRuleArithmeticTests(unittest.TestCase):
 
     def test_zero_inputs_and_zero_parameters_do_not_create_payments(self):
         totals, _categories = calculate(inputs={code: 0 for code in EARNING_CODES})
-        self.assertEqual(totals, {"BASIC": 10000, "GROSS": 10000, "NET": 10000})
+        self.assertEqual(totals, {"BASIC": 10000, "EB_BASIC_ADJ": 0, "GROSS": 10000, "NET": 10000})
 
     def test_native_inputs_match_the_requested_version_and_exact_code(self):
         totals, _categories = calculate(rows=[
@@ -293,9 +302,9 @@ class NativeDefinitionTests(unittest.TestCase):
         self.assertEqual(structure.find("field[@name='parent_id']").get("ref"), "om_hr_payroll.structure_base")
         expression = structure.find("field[@name='rule_ids']").get("eval")
         references = re.findall(r"ref\(['\"]([^'\"]+)['\"]\)", expression)
-        self.assertEqual(len(references), 17)
+        self.assertEqual(len(references), 18)
         self.assertEqual(set(references), {rule.get("id") for rule in RULES})
-        self.assertEqual(len({text(rule, "code") for rule in RULES}), 17)
+        self.assertEqual(len({text(rule, "code") for rule in RULES}), 18)
 
     def test_eighteen_native_inputs_have_unique_codes_and_valid_rule_owners(self):
         inputs = RULE_TREE.findall(".//record[@model='hr.rule.input']")
@@ -318,13 +327,23 @@ class NativeDefinitionTests(unittest.TestCase):
         self.assertNotIn("DVZ_COMP", NATIVE_NET)
 
     def test_native_rules_use_ordered_unique_codes_and_preserve_admin_edits(self):
-        self.assertTrue(all(20 <= int(text(rule, "sequence")) < 100 for rule in RULES))
+        self.assertTrue(all((int(text(rule, 'sequence')) == 9 if text(rule, 'code') == 'EB_BASIC_ADJ' else 20 <= int(text(rule, 'sequence')) < 100) for rule in RULES))
         self.assertEqual(RULE_TREE.find("data").get("noupdate"), "1")
         self.assertEqual(STRUCTURE_TREE.find("data").get("noupdate"), "1")
         for rule in RULES:
             self.assertEqual(rule.get("model"), "hr.salary.rule")
-            self.assertEqual(rule.find("field[@name='dvz_benefit_rule']").get("eval"), "True")
+            self.assertEqual(rule.find("field[@name='dvz_benefit_rule']").get("eval"), "False" if text(rule, "code") == "EB_BASIC_ADJ" else "True")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpgradePolicyTests(unittest.TestCase):
+    def test_native_percentage_of_basic(self):
+        totals, _ = calculate(contract_values(wage=85000, dvz_fuel_allowance=5, dvz_fuel_method='percent_basic'))
+        self.assertEqual(totals['DVZ_FUEL'], 4250)
+
+    def test_full_fixed_allowance_unchanged(self):
+        totals, _ = calculate(contract_values(wage=85000, dvz_mobile_allowance=2000))
+        self.assertEqual(totals['DVZ_MOBILE'], 2000)

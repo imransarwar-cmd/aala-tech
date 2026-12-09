@@ -16,16 +16,17 @@
     </record>
     <record id="view_dvz_assignment_list" model="ir.ui.view">
         <field name="name">dvz.employee.component.list</field><field name="model">dvz.employee.component</field>
-        <field name="arch" type="xml"><list string="Employee Salary Components">
+        <field name="arch" type="xml"><list string="Employee Benefits">
             <field name="employee_id"/><field name="component_id"/><field name="amount"/><field name="calculation"/>
+            <field name="tax_effect" optional="show"/><field name="proration" optional="show"/>
             <field name="recurrence"/><field name="date_from"/><field name="date_to" optional="hide"/>
             <field name="note" optional="hide"/><field name="active" optional="hide"/>
         </list></field>
     </record>
     <record id="view_dvz_assignment_form" model="ir.ui.view">
         <field name="name">dvz.employee.component.form</field><field name="model">dvz.employee.component</field>
-        <field name="arch" type="xml"><form string="Employee Component"><sheet><group>
-            <group><field name="employee_id"/><field name="component_id"/><field name="amount"/><field name="calculation" readonly="1"/></group>
+        <field name="arch" type="xml"><form string="Employee Benefit"><sheet><group>
+            <group><field name="employee_id"/><field name="component_id"/><field name="amount"/><field name="calculation" readonly="1"/><field name="tax_effect" readonly="1"/><field name="proration" readonly="1"/></group>
             <group><field name="recurrence"/><field name="date_from"/><field name="date_to"/><field name="active"/></group>
         </group><field name="note"/></sheet></form></field>
     </record>
@@ -144,12 +145,13 @@
     </record>
     <!-- Extend the STANDARD Employee form, never replace it with a reduced form. -->
     <record id="view_dvz_employee_salary_form" model="ir.ui.view">
+        <field name="active" eval="False"/>
         <field name="name">dvz.hr.employee.salary.inherit</field>
         <field name="model">hr.employee</field>
         <field name="inherit_id" ref="hr.view_employee_form"/>
         <field name="arch" type="xml">
             <xpath expr="//sheet/notebook" position="inside">
-                <page name="dvz_employee_salary_components" string="Salary Components" groups="dvz_payroll_components.group_dvz_payroll_user">
+                <page name="dvz_employee_salary_components" string="Employee Benefits" groups="dvz_payroll_components.group_dvz_payroll_user">
                     <group string="Probation / Confirmation (reference dates)">
                         <group><field name="dvz_probation_status"/><field name="dvz_probation_start"/><field name="dvz_probation_end"/></group>
                         <group><field name="dvz_probation_salary"/><field name="dvz_confirmed_salary"/></group>
@@ -160,11 +162,15 @@
                     </group>
                     <div class="text-muted">Probation salary and confirmed salary are reference values; adjust the official Employment Version/Contract to apply wage changes. Assign PF_EMPLOYEE below for PF deductions.</div>
 
+                    <separator string="Employee Benefits — Fixed or Percentage, Every Payroll or Once"/>
+                    <div class="text-muted">Only basic salary is prorated automatically. Benefit proration is OFF by default and configured under Allowance &amp; Deduction Types. Tax treatment follows the selected benefit.</div>
                     <field name="dvz_component_ids">
                         <list editable="bottom">
                             <field name="component_id"/>
                             <field name="calculation" optional="show"/>
                             <field name="amount"/>
+                            <field name="tax_effect" optional="show"/>
+                            <field name="proration" optional="show"/>
                             <field name="recurrence"/>
                             <field name="date_from"/>
                             <field name="date_to" optional="hide"/>
@@ -215,8 +221,8 @@
     <menuitem id="menu_dvz_payroll_root" name="Payroll" sequence="45" groups="dvz_payroll_components.group_dvz_payroll_user" web_icon="dvz_payroll_components,static/description/icon.png"/>
     <menuitem id="menu_dvz_runs" name="Payroll Tax Previews" parent="menu_dvz_payroll_root" action="action_dvz_runs" sequence="10"/>
     <!-- Keep the original XML ID but deactivate the obsolete standalone employee menu on upgrades. -->
-    <menuitem id="menu_dvz_assignments" name="Employee Components" parent="menu_dvz_payroll_root" action="action_dvz_assignments" sequence="20"/>
-    <menuitem id="menu_dvz_components" name="Allowance &amp; Deduction Types" parent="menu_dvz_payroll_root" action="action_dvz_components" sequence="30" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+    <menuitem id="menu_dvz_assignments" name="Employee Benefits" parent="menu_dvz_payroll_root" action="action_dvz_assignments" sequence="20" active="False"/>
+    <menuitem id="menu_dvz_components" name="Allowance &amp; Deduction Types" parent="menu_dvz_payroll_root" action="action_dvz_components" sequence="30" groups="dvz_payroll_components.group_dvz_payroll_tax_manager" active="False"/>
     <menuitem id="menu_dvz_tax_years" name="Pakistan FBR Tax Years" parent="menu_dvz_payroll_root" action="action_dvz_years" sequence="40" groups="dvz_payroll_components.group_dvz_payroll_tax_manager"/>
     <!-- Hide old standalone app on upgrade; retain saved preview records and XML IDs. -->
     <record id="menu_dvz_payroll_root" model="ir.ui.menu"><field name="active" eval="False"/></record>

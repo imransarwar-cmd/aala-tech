@@ -1,11 +1,11 @@
 {
     'name': 'Payroll Components & FBR Tax',
-    'version': '19.0.3.3.0',
+    'version': '19.0.3.5.0',
     'category': 'Human Resources/Payroll',
     'summary': 'Existing payslip Other Inputs, native Worked Days and Pakistan FBR salary tax',
     'author': 'Aala Tech',
     'license': 'LGPL-3',
-    'depends': ['hr', 'hr_attendance', 'hr_holidays', 'om_hr_payroll'],
+    'depends': ['hr', 'hr_attendance', 'hr_holidays', 'om_hr_payroll', 'dvz_employee_benefits'],
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="view_payslip_basic_days" model="ir.ui.view">
+    <field name="name">hr.payslip.basic.proration.days</field>
+    <field name="model">hr.payslip</field>
+    <field name="inherit_id" ref="om_hr_payroll.view_hr_payslip_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//form/sheet" position="inside">
+        <group string="Basic Salary Proration" groups="hr.group_hr_manager">
+          <field name="eb_payable_days_override"/>
+          <div class="text-muted">Leave at zero to use reviewed payroll attendance days (if available); otherwise the full period is payable. Use a positive override for partial periods without reviewed attendance.</div>
+        </group>
+      </xpath>
+    </field>
+  </record>
+</odoo>

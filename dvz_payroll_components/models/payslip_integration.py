@@ -23,6 +23,9 @@ class DvzPayslipComponent(models.Model):
     name = fields.Char(related='component_id.name', readonly=True)
     code = fields.Char(related='component_id.code', readonly=True)
     kind = fields.Selection(related='component_id.kind', readonly=True)
+    calculation = fields.Selection(related='component_id.calculation', string='Calculation Method', readonly=True)
+    proration = fields.Boolean(related='component_id.proration', string='Prorate Benefit', readonly=True)
+    recurrence = fields.Selection(related='assignment_id.recurrence', string='Frequency', readonly=True)
     tax_effect = fields.Selection(related='component_id.tax_effect', readonly=True)
     amount = fields.Float(string='Monthly Amount / Rate (PKR)', digits=(16,2), required=True)
     calculated_amount = fields.Float(string='Applied Amount (PKR)', digits=(16,2), readonly=True)
@@ -229,6 +232,7 @@ class DvzPayslipExtension(models.Model):
             full_basic=money(Decimal(str(wage)))
             basic=money(full_basic * Decimal(str(payable)) / Decimal(str(period)))
             taxable=basic; gross=basic; allowances=Decimal('0'); deductions=Decimal('0')
+            one_time_taxable=Decimal('0')
             for row in lines:
                 if row.days<0:
                     raise UserError(_('Worked days cannot be negative.'))
@@ -241,11 +245,35 @@ class DvzPayslipExtension(models.Model):
                 amount=c._dvz_calculate_amount(line.amount, full_basic, basic, gross, payable, period)
                 if c.kind=='allowance':
                     gross+=amount; allowances+=amount
-                    if c.tax_effect=='taxable': taxable+=amount
+                    if c.tax_effect=='taxable':
+                        taxable+=amount
+                        if line.assignment_id and line.assignment_id.recurrence == 'once':
+                            one_time_taxable+=amount
                 else:
                     deductions+=amount
-                    if c.tax_effect=='pretax': taxable-=amount
+                    if c.tax_effect=='pretax':
+                        taxable-=amount
+                        if line.assignment_id and line.assignment_id.recurrence == 'once':
+                            one_time_taxable-=amount
                 line.calculated_amount=float(amount)
+            # Include native Employee Benefits once in the FBR preview. The
+            # amount/rate and tax treatment are configured on Employment Version.
+            # Generated legacy payroll allowance rules are disabled on upgrade.
+            if version and hasattr(slip, '_eb_allowance_amount'):
+                for key, code in (
+                    ('fuel', 'DVZ_FUEL'), ('accommodation', 'DVZ_ACCOMMODATION'),
+                    ('travel', 'DVZ_TRAVEL'), ('mobile', 'DVZ_MOBILE'),
+                    ('meal', 'DVZ_MEAL'), ('special_duty', 'DVZ_SPECIAL_DUTY'),
+                    ('car_maintenance', 'DVZ_CAR_MAINT'), ('medical', 'DVZ_MEDICAL'),
+                    ('air_ticket', 'DVZ_AIR_TICKET'),
+                ):
+                    amount = money(slip._eb_allowance_amount(version, key, code))
+                    gross += amount
+                    allowances += amount
+                    if version['dvz_%s_taxable' % key]:
+                        taxable += amount
+                        if version['dvz_%s_frequency' % key] == 'once':
+                            one_time_taxable += amount
             taxable=max(Decimal('0'),money(taxable))
             year=self.env['dvz.fbr.tax.year'].search([
                 ('state','=','approved'),('date_from','<=',slip.date_to),('date_to','>=',slip.date_to)],limit=1)
@@ -255,8 +283,11 @@ class DvzPayslipExtension(models.Model):
                 raise UserError(_('Remaining payroll periods must be at least one.'))
             if slip.dvz_opening_exempt_salary>slip.dvz_opening_paid_salary:
                 raise UserError(_('Opening exempt salary cannot exceed opening paid salary.'))
-            annual=money(max(0,slip.dvz_opening_paid_salary-slip.dvz_opening_exempt_salary)+
-                max(0,slip.dvz_ytd_taxable_prior)+float(taxable)*slip.dvz_remaining_periods)
+            # Current period includes one-time awards. Future projection excludes them.
+            recurring_taxable=max(Decimal('0'),money(taxable-one_time_taxable))
+            annual=money(money(max(0,slip.dvz_opening_paid_salary-slip.dvz_opening_exempt_salary))+
+                money(max(0,slip.dvz_ytd_taxable_prior))+taxable+
+                recurring_taxable*(slip.dvz_remaining_periods-1))
             tax=progressive_tax(annual, year._get_brackets())
             withheld=monthly_withholding(tax, money(slip.dvz_opening_tax_withheld)+money(slip.dvz_ytd_withheld_prior),slip.dvz_remaining_periods)
             net=money(gross-deductions-withheld)
@@ -295,15 +326,14 @@ class DvzPayslipExtension(models.Model):
             if basic_sequence + 1 >= gross_sequence:
                 raise UserError(_('No safe sequence exists between native BASIC and GROSS rules.'))
             specs = [
-                ('DVZ_BASIC_ADJ', 'Basic Salary Proration Adjustment', basic_sequence + 1,
-                 'BASIC', 'result = payslip.dvz_prorated_basic - rules.BASIC'),
-                ('DVZ_ALW','Monthly Allowances',30,'ALW','result = payslip.dict.dvz_allowances'),
-                ('DVZ_DED','Monthly Other Deductions',150,'DED','result = -payslip.dict.dvz_deductions'),
-                ('DVZ_FBR','Pakistan FBR Income Tax',160,'DED','result = -payslip.dict.dvz_tax_amount'),
+                ('DVZ_FBR','Pakistan FBR Income Tax',160,'DED','result = -payslip.dvz_tax_amount'),
             ]
+            for legacy in rules.filtered(lambda r: r.code in ('DVZ_BASIC_ADJ', 'DVZ_ALW', 'DVZ_DED')):
+                legacy.write({'amount_python_compute': 'result = 0.0', 'name': 'Legacy Basic Adjustment (Disabled)'})
             for code, name, seq, cat, expression in specs:
                 matches = rules.filtered(lambda r: r.code == code)
                 if matches:
+                    matches.write({'name': name})
                     continue
                 if self.env['hr.salary.rule'].search_count([('code','=',code),('id','in',rules.ids)]):
                     continue
@@ -359,9 +389,10 @@ class DvzPayslipExtension(models.Model):
             if slip.state != 'draft':
                 continue
             slip.action_dvz_sync_attendance()
-            slip.action_dvz_fill_components()
+            # Employee Benefits is the authoritative benefit source.
+            # Old payroll-component assignments remain stored for audit, not auto-loaded.
             slip._dvz_remove_zero_input_placeholders()
-            if slip.struct_id and any(rule.code in ('DVZ_FBR', 'DVZ_BASIC_ADJ') for rule in slip.struct_id.rule_ids):
+            if slip.struct_id and any(rule.code == 'DVZ_FBR' for rule in slip.struct_id.rule_ids):
                 slip.action_dvz_calculate()
         result = super().compute_sheet()
         # Native BASIC stays untouched; optional DVZ_BASIC_ADJ reconciles it to prorated basic.

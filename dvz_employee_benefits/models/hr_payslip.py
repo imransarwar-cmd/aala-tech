@@ -1,7 +1,7 @@
 from collections import Counter
 import math
 
-from odoo import api, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
 
@@ -24,6 +24,82 @@ class HrPayslip(models.Model):
         if not math.isfinite(total):
             raise ValidationError(_('The total for input %s is too large.') % code)
         return total
+
+    eb_payable_days_override = fields.Float(
+        string='Basic Salary Payable Days (Override)', digits=(12, 2),
+        help='Zero uses reviewed payroll attendance days when available, otherwise a full period. '
+             'Enter paid calendar days for a partial period if no reviewed attendance is available.',
+    )
+
+    def _eb_proration(self):
+        """Basic alone prorates by default; never infer calendar days from WORK100."""
+        self.ensure_one()
+        if not self.date_from or not self.date_to:
+            raise ValidationError(_('Set both payslip period dates before calculation.'))
+        period = (self.date_to - self.date_from).days + 1
+        if period <= 0:
+            raise ValidationError(_('Invalid payslip date range.'))
+        if self.eb_payable_days_override:
+            payable = self.eb_payable_days_override
+        elif 'dvz_day_line_ids' in self._fields and self.dvz_day_line_ids:
+            entries = self.dvz_day_line_ids
+            if abs(sum(entries.mapped('days')) - period) > 0.02:
+                raise ValidationError(_('Review the attendance day breakdown before prorating basic salary.'))
+            payable = sum(entry.days for entry in entries if entry.payable)
+        else:
+            # Native worked-days rows may represent weekdays only, not calendar
+            # days. Never divide their day count by calendar days implicitly.
+            payable = period
+        if not math.isfinite(payable) or payable < 0 or payable > period + 0.00001:
+            raise ValidationError(_('Basic salary payable days must be between 0 and %s.') % period)
+        return min(payable, period), period
+
+    def _eb_paid_basic(self, contract):
+        self.ensure_one()
+        days, period = self._eb_proration()
+        return round(contract.wage * days / period, 2)
+
+    def _eb_basic_adjustment(self, contract):
+        """Add a BASIC-category adjustment after native BASIC but before GROSS."""
+        self.ensure_one()
+        return self._eb_paid_basic(contract) - contract.wage
+
+    def _eb_allowance_amount(self, contract, key, code):
+        """Read the version's fixed/rate policy and independent payslip cash input."""
+        self.ensure_one()
+        configured = contract['dvz_%s_allowance' % key]
+        method = contract['dvz_%s_method' % key]
+        frequency = contract['dvz_%s_frequency' % key]
+        prorate = contract['dvz_%s_prorate' % key]
+        full_basic = contract.wage
+        paid_basic = self._eb_paid_basic(contract)
+        if method == 'percent_basic':
+            base_amount = round(full_basic * configured / 100.0, 2)
+        elif method == 'percent_paid_basic':
+            base_amount = round(paid_basic * configured / 100.0, 2)
+        else:
+            base_amount = configured
+        if prorate and method != 'percent_paid_basic':
+            payable, period = self._eb_proration()
+            base_amount = round(base_amount * payable / period, 2)
+        # A recurring contract entitlement marked Once is consumed only by an
+        # approved payslip, never by a draft/compute preview.
+        if frequency == 'once' and base_amount:
+            previous = self.search([
+                ('employee_id', '=', self.employee_id.id),
+                ('id', '!=', self.id),
+                ('state', 'not in', ['draft', 'cancel']),
+                ('date_to', '<=', self.date_to),
+            ])
+            for prior in previous:
+                if prior.version_id.id != contract.id:
+                    continue
+                if prior.line_ids.filtered(lambda row: row.code == code and row.total):
+                    base_amount = 0.0
+                    break
+        # One-time native Other Inputs are entered only on the requested slip;
+        # they do not become a recurring contract field.
+        return round(base_amount + self._dvz_input_amount(code, contract.id), 2)
 
     @api.model
     def get_inputs(self, versions, date_from, date_to):

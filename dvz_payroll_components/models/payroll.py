@@ -82,7 +82,9 @@ class DvzPayrollComponent(models.Model):
     def _check_component(self):
         for rec in self:
             if rec.default_amount < 0:
-                raise ValidationError(_('Component amounts must be positive.'))
+                raise ValidationError(_('Component amounts must be non-negative.'))
+            if rec.calculation != 'fixed' and rec.default_amount > 100:
+                raise ValidationError(_('Default percentage cannot exceed 100%.'))
             if rec.kind == 'allowance' and rec.tax_effect not in ('taxable', 'exempt'):
                 raise ValidationError(_('An allowance must be taxable or exempt.'))
             if rec.kind == 'deduction' and rec.tax_effect not in ('pretax', 'posttax'):
@@ -99,7 +101,9 @@ class DvzEmployeeComponent(models.Model):
     active = fields.Boolean(default=True)
     employee_id = fields.Many2one('hr.employee', required=True, ondelete='cascade', index=True)
     component_id = fields.Many2one('dvz.payroll.component', required=True, ondelete='restrict')
-    calculation = fields.Selection(related='component_id.calculation')
+    calculation = fields.Selection(related='component_id.calculation', string='Calculation Method')
+    tax_effect = fields.Selection(related='component_id.tax_effect', string='Tax Treatment')
+    proration = fields.Boolean(related='component_id.proration', string='Prorate This Benefit')
     amount = fields.Float(string='Amount / Rate', digits=(16, 2), required=True)
     date_from = fields.Date(required=True, default=fields.Date.today)
     date_to = fields.Date()
@@ -118,6 +122,8 @@ class DvzEmployeeComponent(models.Model):
         for rec in self:
             if rec.amount < 0:
                 raise ValidationError(_('Amount / Rate must not be negative.'))
+            if rec.component_id.calculation != 'fixed' and rec.amount > 100:
+                raise ValidationError(_('Employee benefit percentage cannot exceed 100%.'))
             if rec.date_to and rec.date_to < rec.date_from:
                 raise ValidationError(_('End date precedes start date.'))
 
@@ -340,19 +346,24 @@ class DvzPayrollRun(models.Model):
             current_taxable = basic
             gross = basic
             deductions = Decimal('0.00')
+            one_time_taxable = Decimal('0.00')
             vals = []
 
-            def apply_component(comp, amount, assignment_id=False):
-                nonlocal gross, deductions, current_taxable
+            def apply_component(comp, amount, assignment_id=False, one_time=False):
+                nonlocal gross, deductions, current_taxable, one_time_taxable
                 amount = money(amount)
                 if comp.kind == 'allowance':
                     gross += amount
                     if comp.tax_effect == 'taxable':
                         current_taxable += amount
+                        if one_time:
+                            one_time_taxable += amount
                 else:
                     deductions += amount
                     if comp.tax_effect == 'pretax':
                         current_taxable -= amount
+                        if one_time:
+                            one_time_taxable -= amount
                 vals.append((0, 0, {'component_id': comp.id, 'assignment_id': assignment_id or False,
                                     'name': comp.name, 'kind': comp.kind, 'tax_effect': comp.tax_effect,
                                     'amount': float(amount)}))
@@ -401,7 +412,7 @@ class DvzPayrollRun(models.Model):
                 if comp.code in named_inputs and money(named_inputs[comp.code]):
                     continue
                 amount = comp._dvz_calculate_amount(assignment.amount, rec.base_salary, basic, gross, rec.payable_days, rec.period_days)
-                apply_component(comp, amount, assignment.id)
+                apply_component(comp, amount, assignment.id, one_time=(assignment.recurrence == 'once'))
 
             for manual in rec.manual_line_ids:
                 comp = manual.component_id
@@ -415,7 +426,9 @@ class DvzPayrollRun(models.Model):
 
             current_taxable = max(Decimal('0.00'), money(current_taxable))
             opening_taxable = money(rec.opening_paid_salary - rec.opening_exempt_salary)
-            projected = money(rec.projected_monthly_taxable) if rec.projected_monthly_taxable > 0 else current_taxable
+            # Never annualize confirmed one-time employee benefits as recurring income.
+            projected = (money(rec.projected_monthly_taxable) if rec.projected_monthly_taxable > 0
+                         else max(Decimal('0.00'), money(current_taxable - one_time_taxable)))
             annual = money(opening_taxable + money(rec.ytd_taxable_prior)
                            + current_taxable + projected * (rec.remaining_periods - 1))
             previously_withheld = money(rec.opening_tax_withheld) + money(rec.ytd_tax_paid_prior)

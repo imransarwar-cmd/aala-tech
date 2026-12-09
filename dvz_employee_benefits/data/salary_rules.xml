@@ -3,10 +3,27 @@
     <!-- Native Odoo Mates payroll rules; administrator changes survive upgrades. -->
     <data noupdate="1">
         <record id="category_dvz_company_contribution" model="hr.salary.rule.category">
-            <field name="name">DVZ Employer Contributions</field>
+            <field name="name">Employer Contributions</field>
             <field name="code">DVZ_COMP</field>
             <field name="parent_id" eval="False"/>
             <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- Retain native BASIC for audit, then reconcile to paid calendar days. -->
+        <record id="salary_rule_basic_proration_adjustment" model="hr.salary.rule">
+            <field name="name">Basic Salary Proration Adjustment</field>
+            <field name="code">EB_BASIC_ADJ</field>
+            <field name="sequence">9</field>
+            <field name="company_id" eval="False"/>
+            <field name="category_id" ref="om_hr_payroll.BASIC"/>
+            <field name="dvz_benefit_rule" eval="False"/>
+            <field name="appears_on_payslip" eval="True"/>
+            <field name="condition_select">none</field>
+            <field name="amount_select">code</field>
+            <field name="amount_python_compute"><![CDATA[
+result = payslip.dict._eb_basic_adjustment(contract)
+]]></field>
+            <field name="note">Automatic basic-only proration. All allowances default to full value unless their own Prorate switch is enabled.</field>
         </record>
 
         <record id="salary_rule_dvz_leave_encash" model="hr.salary.rule">
@@ -52,11 +69,11 @@ if dvz_days:
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_fuel_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_FUEL', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'fuel', 'DVZ_FUEL') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_fuel_allowance + payslip.dict._dvz_input_amount('DVZ_FUEL', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'fuel', 'DVZ_FUEL')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -76,11 +93,11 @@ result = contract.dvz_fuel_allowance + payslip.dict._dvz_input_amount('DVZ_FUEL'
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_accommodation_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_ACCOMMODATION', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'accommodation', 'DVZ_ACCOMMODATION') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_accommodation_allowance + payslip.dict._dvz_input_amount('DVZ_ACCOMMODATION', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'accommodation', 'DVZ_ACCOMMODATION')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -124,11 +141,11 @@ result = payslip.dict._dvz_input_amount('DVZ_EOSB', contract.id)
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_travel_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_TRAVEL', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'travel', 'DVZ_TRAVEL') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_travel_allowance + payslip.dict._dvz_input_amount('DVZ_TRAVEL', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'travel', 'DVZ_TRAVEL')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -172,11 +189,11 @@ result = payslip.dict._dvz_input_amount('DVZ_EX_GRATIA', contract.id)
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_mobile_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_MOBILE', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'mobile', 'DVZ_MOBILE') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_mobile_allowance + payslip.dict._dvz_input_amount('DVZ_MOBILE', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'mobile', 'DVZ_MOBILE')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -196,11 +213,11 @@ result = contract.dvz_mobile_allowance + payslip.dict._dvz_input_amount('DVZ_MOB
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_meal_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_MEAL', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'meal', 'DVZ_MEAL') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_meal_allowance + payslip.dict._dvz_input_amount('DVZ_MEAL', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'meal', 'DVZ_MEAL')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -253,11 +270,11 @@ if dvz_hours:
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_special_duty_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_SPECIAL_DUTY', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'special_duty', 'DVZ_SPECIAL_DUTY') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_special_duty_allowance + payslip.dict._dvz_input_amount('DVZ_SPECIAL_DUTY', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'special_duty', 'DVZ_SPECIAL_DUTY')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -277,11 +294,11 @@ result = contract.dvz_special_duty_allowance + payslip.dict._dvz_input_amount('D
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_car_maintenance_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_CAR_MAINT', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'car_maintenance', 'DVZ_CAR_MAINT') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_car_maintenance_allowance + payslip.dict._dvz_input_amount('DVZ_CAR_MAINT', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'car_maintenance', 'DVZ_CAR_MAINT')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -301,11 +318,11 @@ result = contract.dvz_car_maintenance_allowance + payslip.dict._dvz_input_amount
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_medical_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_MEDICAL', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'medical', 'DVZ_MEDICAL') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_medical_allowance + payslip.dict._dvz_input_amount('DVZ_MEDICAL', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'medical', 'DVZ_MEDICAL')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
@@ -382,11 +399,11 @@ if dvz_days:
             <field name="appears_on_payslip" eval="True"/>
             <field name="condition_select">python</field>
             <field name="condition_python"><![CDATA[
-result = contract.dvz_air_ticket_allowance != 0.0 or payslip.dict._dvz_input_amount('DVZ_AIR_TICKET', contract.id) != 0.0
+result = payslip.dict._eb_allowance_amount(contract, 'air_ticket', 'DVZ_AIR_TICKET') != 0.0
 ]]></field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute"><![CDATA[
-result = contract.dvz_air_ticket_allowance + payslip.dict._dvz_input_amount('DVZ_AIR_TICKET', contract.id)
+result = payslip.dict._eb_allowance_amount(contract, 'air_ticket', 'DVZ_AIR_TICKET')
 ]]></field>
             <field name="note">Pays the fixed amount from the selected employment version plus any cash adjustment entered in this payslip's native Other Inputs. The contract amount is paid once per payslip; this rule does not automatically prorate for attendance, absence, or partial periods.</field>
         </record>
