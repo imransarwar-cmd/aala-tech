@@ -8,3 +8,5 @@ def hide_legacy_menus(env):
 
 def post_init_hook(env):
     hide_legacy_menus(env)
+    from .tools.merge_employee_payroll_tabs import configure_employee_tabs
+    configure_employee_tabs(env)
