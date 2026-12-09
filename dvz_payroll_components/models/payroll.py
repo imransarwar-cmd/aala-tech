@@ -157,7 +157,7 @@ class DvzTaxYear(models.Model):
         return [(s.lower, s.upper if not s.open_ended else None, s.fixed_tax, s.rate) for s in slabs]
 
     def action_approve(self):
-        if not self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager'):
+        if not (self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager') or self.env.user.has_group('hr.group_hr_manager')):
             raise UserError(_('Only a tax manager can approve FBR slabs.'))
         for rec in self:
             if not rec.source_url and not rec.source_document:
@@ -176,7 +176,7 @@ class DvzTaxYear(models.Model):
                        'approved_on': fields.Datetime.now()})
 
     def action_draft(self):
-        if not self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager'):
+        if not (self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager') or self.env.user.has_group('hr.group_hr_manager')):
             raise UserError(_('Only a tax manager may unlock tax rules.'))
         for rec in self:
             if self.env['dvz.payroll.run'].search_count([('tax_year_id', '=', rec.id), ('state', '=', 'approved')]):
@@ -233,14 +233,34 @@ class DvzPayrollEmployee(models.Model):
     _inherit = 'hr.employee'
 
     dvz_component_ids = fields.One2many('dvz.employee.component', 'employee_id', string='Payroll Components', groups='hr.group_hr_user')
+    dvz_payroll_currency_id = fields.Many2one('res.currency', string='Expected Payroll Currency', compute='_compute_dvz_payroll_currency')
+    dvz_payroll_currency_warning = fields.Char(string='Payroll Currency Warning', compute='_compute_dvz_payroll_currency')
+
+    @api.depends('company_id', 'company_id.country_id', 'company_id.currency_id')
+    def _compute_dvz_payroll_currency(self):
+        for employee in self:
+            company = employee.company_id or self.env.company
+            country_code = company.country_id.code
+            expected_code = {'PK': 'PKR', 'SA': 'SAR'}.get(country_code)
+            expected = (self.env['res.currency'].search([('name', '=', expected_code)], limit=1)
+                        if expected_code else company.currency_id)
+            employee.dvz_payroll_currency_id = expected or company.currency_id
+            employee.dvz_payroll_currency_warning = (
+                _('Company currency is %s, but %s payroll is expected for this country. '
+                  'Update the company currency/accounting configuration before payroll; '
+                  'this module does not silently convert the contract wage.') %
+                (company.currency_id.name, expected_code)
+                if expected_code and company.currency_id != expected else False
+            )
+
     dvz_probation_start = fields.Date(string='Probation Start')
     dvz_probation_end = fields.Date(string='Probation End')
     dvz_probation_status = fields.Selection([
         ('not_started', 'Not Started'), ('probation', 'On Probation'),
         ('extended', 'Extended'), ('confirmed', 'Confirmed')],
         string='Probation Status', default='not_started')
-    dvz_probation_salary = fields.Float(string='Probation Monthly Salary (PKR)', digits=(16, 2))
-    dvz_confirmed_salary = fields.Float(string='Confirmed Monthly Salary (PKR)', digits=(16, 2),
+    dvz_probation_salary = fields.Float(string='Probation Monthly Salary', digits=(16, 2))
+    dvz_confirmed_salary = fields.Float(string='Confirmed Monthly Salary', digits=(16, 2),
         help='Reference only: change the official Employment Version/Contract wage to apply any increment.')
     dvz_pf_percent = fields.Float(string='Employee PF Percentage', digits=(16, 2), default=5.0)
     dvz_pf_enabled = fields.Boolean(string='PF Eligible', default=False)
@@ -451,7 +471,7 @@ class DvzPayrollRun(models.Model):
                        'state': 'calculated'})
 
     def action_approve(self):
-        if not self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager'):
+        if not (self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager') or self.env.user.has_group('hr.group_hr_manager')):
             raise UserError(_('Only Payroll Tax Managers may approve calculations.'))
         for rec in self:
             if rec.state != 'calculated':

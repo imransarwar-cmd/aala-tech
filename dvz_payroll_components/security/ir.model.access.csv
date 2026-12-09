@@ -19,3 +19,11 @@ access_dvz_payslip_workday_user,payslip day lines,model_dvz_payslip_workday,dvz_
 access_dvz_payslip_workday_manager,payslip days manager,model_dvz_payslip_workday,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
 access_dvz_fbr_opening_user,opening balance officer,model_dvz_employee_fbr_opening,dvz_payroll_components.group_dvz_payroll_user,1,0,0,0
 access_dvz_fbr_opening_manager,opening balance manager,model_dvz_employee_fbr_opening,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_component_hr_manager,component hr manager,model_dvz_payroll_component,hr.group_hr_manager,1,1,1,1
+access_dvz_assignment_hr_manager,assignment hr manager,model_dvz_employee_component,hr.group_hr_manager,1,1,1,1
+access_dvz_year_hr_manager,year hr manager,model_dvz_fbr_tax_year,hr.group_hr_manager,1,1,1,1
+access_dvz_slab_hr_manager,slab hr manager,model_dvz_fbr_tax_slab,hr.group_hr_manager,1,1,1,1
+access_dvz_run_hr_manager,run hr manager,model_dvz_payroll_run,hr.group_hr_manager,1,1,1,1
+access_dvz_run_line_hr_manager,run_line hr manager,model_dvz_payroll_run_line,hr.group_hr_manager,1,1,1,1
+access_dvz_manual_line_hr_manager,manual_line hr manager,model_dvz_payroll_manual_line,hr.group_hr_manager,1,1,1,1
+access_dvz_fbr_opening_hr_manager,fbr_opening hr manager,model_dvz_employee_fbr_opening,hr.group_hr_manager,1,1,1,1

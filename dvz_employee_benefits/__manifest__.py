@@ -1,7 +1,7 @@
 {
     'name': 'Employee Benefits and Allowances',
     'summary': 'Native salary structure, salary rules and payslip inputs for employee benefits',
-    'version': '19.0.2.1.0',
+    'version': '19.0.2.2.0',
     'category': 'Human Resources/Payroll',
     'author': 'DVZ',
     'license': 'LGPL-3',
