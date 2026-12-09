@@ -217,8 +217,8 @@ class DvzPayslipExtension(models.Model):
                 raise UserError(_('Select payslip dates first.'))
             period=(slip.date_to-slip.date_from).days+1
             lines=slip.dvz_day_line_ids
-            if not lines:
-                raise UserError(_('Refresh and review attendance lines before calculation.'))
+            # if not lines:
+                # raise UserError(_('Refresh and review attendance lines before calculation.'))
             days=sum(lines.mapped('days'))
             if abs(days-period) > 0.02:
                 raise UserError(_('Attendance, annual leave and unpaid days must total %s calendar days (actual %s).')%(period,days))
