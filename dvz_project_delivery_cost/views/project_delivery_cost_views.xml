@@ -11,8 +11,8 @@
                 <field name="product_id" optional="show"/>
                 <field name="delivered_qty" optional="show"/>
                 <field name="product_uom_id" optional="show"/>
-                <field name="unit_cost" widget="monetary" options="{'currency_field': 'currency_id'}" optional="show"/>
-                <field name="amount" widget="monetary" options="{'currency_field': 'currency_id'}" sum="Total Delivered Sales Value" optional="show"/>
+                <field name="unit_cost" widget="dvz_currency_prefix" optional="show"/>
+                <field name="amount" widget="dvz_currency_prefix" sum="Total Delivered Sales Value" optional="show"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="company_id" optional="hide"/>
             </list>
@@ -42,8 +42,8 @@
                     <group string="Delivered Sales Value">
                         <field name="delivered_qty"/>
                         <field name="product_uom_id"/>
-                                <field name="unit_cost" widget="monetary" options="{'currency_field': 'currency_id'}"/>
-                        <field name="amount" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                <field name="unit_cost" widget="dvz_currency_prefix"/>
+                        <field name="amount" widget="dvz_currency_prefix"/>
                         <field name="currency_id" invisible="1"/>
                     </group>
                 </sheet>
