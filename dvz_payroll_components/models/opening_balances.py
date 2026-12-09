@@ -48,7 +48,7 @@ class DvzEmployeeOpeningFields(models.Model):
 
     dvz_fbr_opening_ids = fields.One2many(
         'dvz.employee.fbr.opening', 'employee_id', string='Opening FBR Balances',
-        groups='dvz_payroll_components.group_dvz_payroll_tax_manager')
+        groups='hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager')
 
 
 class DvzPayslipOpeningLookup(models.Model):

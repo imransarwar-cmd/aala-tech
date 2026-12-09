@@ -103,35 +103,18 @@ class HrPayslip(models.Model):
 
     @api.model
     def get_inputs(self, versions, date_from, date_to):
+        """Only show nonzero default inputs, never empty benefit placeholders."""
         result = super().get_inputs(versions, date_from, date_to)
-        existing = {(row['version_id'], row['code']) for row in result}
-        # OM's default get_inputs reads direct structure rules only. Include
-        # benefit input definitions inherited through parent structures too.
-        for version in versions:
-            if not version.struct_id:
-                continue
-            definitions = version.struct_id._dvz_native_rules().filtered('dvz_benefit_rule').mapped('input_ids')
-            for definition in definitions:
-                key = (version.id, definition.code)
-                if key not in existing:
-                    result.append({'name': definition.name, 'code': definition.code, 'version_id': version.id})
-                    existing.add(key)
-        return result
+        return [row for row in result if not isinstance(row, dict) or
+                abs(float(row.get('amount') or 0.0)) > 0.000001]
 
     def _dvz_ensure_native_inputs(self, rules):
-        self.ensure_one()
-        existing = {(row.version_id.id, row.code) for row in self.input_line_ids}
-        values = []
-        for definition in rules.filtered('dvz_benefit_rule').mapped('input_ids'):
-            key = (self.version_id.id, definition.code)
-            if key not in existing:
-                values.append({
-                    'payslip_id': self.id, 'version_id': self.version_id.id,
-                    'name': definition.name, 'code': definition.code, 'amount': 0.0,
-                })
-                existing.add(key)
-        if values:
-            self.env['hr.payslip.input'].create(values)
+        """Do not create zero-value native Other Inputs on Compute Sheet.
+
+        Native benefit rules read absent inputs as zero; manual entries remain
+        available through Add a line. Historical rows are not removed here.
+        """
+        return None
 
     def _dvz_validate_native_inputs(self, rules):
         self.ensure_one()

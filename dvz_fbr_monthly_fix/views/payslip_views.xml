@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="view_at_fbr_monthly_fix_payslip" model="ir.ui.view">
+    <field name="name">hr.payslip.monthly.fbr.diagnostic.extension</field>
+    <field name="model">hr.payslip</field>
+    <field name="inherit_id" ref="om_hr_payroll.view_hr_payslip_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='input_line_ids']" position="before">
+        <group string="Monthly Pakistan FBR Tax" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager,base.group_system">
+          <group>
+            <field name="at_fbr_live_monthly_preview" readonly="1"/>
+            <field name="dvz_tax_amount" readonly="1" string="Calculated Monthly FBR Tax"/>
+            <field name="at_fbr_salary_line" readonly="1" string="FBR Salary Rule Deduction"/>
+          </group>
+          <group>
+            <field name="at_fbr_rule_linked" readonly="1"/>
+            <button name="action_at_ensure_fbr_rule" type="object"
+                    string="Check / Link FBR Tax Rule" class="btn-secondary"
+                    invisible="state != 'draft'"/>
+          </group>
+        </group>
+      </xpath>
+    </field>
+  </record>
+</odoo>

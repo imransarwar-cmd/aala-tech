@@ -7,7 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from .tax_math import money, progressive_tax, monthly_withholding
+from .tax_math import money, progressive_tax, monthly_withholding, medical_divisor_tax_base
 from .payroll import dvz_employee_version_wage
 
 
@@ -137,6 +137,10 @@ class DvzPayslipExtension(models.Model):
     dvz_allowances = fields.Float(readonly=True,string='Total Allowances PKR')
     dvz_deductions = fields.Float(readonly=True,string='Total Other Deductions PKR')
     dvz_taxable = fields.Float(readonly=True,string='Current Taxable Earnings PKR')
+    dvz_annual_salary = fields.Float(readonly=True,string='Annualized Gross Salary (12 Months) PKR')
+    dvz_annualized_taxable_12 = fields.Float(readonly=True,string='Annualized Taxable Salary (12 Months) PKR')
+    dvz_annual_taxable_salary = fields.Float(readonly=True,string='Annual Taxable Salary PKR')
+    dvz_medical_taxable = fields.Float(readonly=True,string='Monthly Taxable after Medical Method PKR')
     dvz_annual_tax = fields.Float(readonly=True,string='Projected FBR Annual Tax PKR')
     dvz_tax_amount = fields.Float(readonly=True,string='Monthly FBR Tax PKR')
     dvz_net = fields.Float(readonly=True,string='Net Preview PKR')
@@ -205,7 +209,7 @@ class DvzPayslipExtension(models.Model):
                 self.env['dvz.payslip.workday'].create({'payslip_id':slip.id,'kind':'rest','days':float(difference),
                     'remarks':'Unclassified days initially treated as unpaid rest. Verify absences and schedule.'})
 
-    def action_dvz_calculate(self):
+    def _dvz_calculate_employee_fbr(self):
         for slip in self:
             if slip.state != 'draft':
                 raise UserError(_('Calculate only draft payslips.'))
@@ -233,6 +237,8 @@ class DvzPayslipExtension(models.Model):
             basic=money(full_basic * Decimal(str(payable)) / Decimal(str(period)))
             taxable=basic; gross=basic; allowances=Decimal('0'); deductions=Decimal('0')
             one_time_taxable=Decimal('0')
+            pf_applied=Decimal('0')
+            pf_for_divisor=Decimal('0')
             for row in lines:
                 if row.days<0:
                     raise UserError(_('Worked days cannot be negative.'))
@@ -251,6 +257,10 @@ class DvzPayslipExtension(models.Model):
                             one_time_taxable+=amount
                 else:
                     deductions+=amount
+                    if c.code == 'PF_EMPLOYEE':
+                        pf_applied+=amount
+                        if c.tax_effect != 'pretax':
+                            pf_for_divisor+=amount
                     if c.tax_effect=='pretax':
                         taxable-=amount
                         if line.assignment_id and line.assignment_id.recurrence == 'once':
@@ -274,7 +284,13 @@ class DvzPayslipExtension(models.Model):
                         taxable += amount
                         if version['dvz_%s_frequency' % key] == 'once':
                             one_time_taxable += amount
+            employee = slip.employee_id
+            pf_eligible = employee.dvz_pf_enabled and (not employee.dvz_pf_after_probation or employee.dvz_probation_status == 'confirmed')
+            if pf_eligible and not pf_applied:
+                pf_for_divisor = money(basic * Decimal(str(employee.dvz_pf_percent)) / 100)
             taxable=max(Decimal('0'),money(taxable))
+            medical_taxable = medical_divisor_tax_base(
+                taxable, pf_for_divisor, employee.dvz_medical_divisor, employee.dvz_medical_divisor_enabled)
             year=self.env['dvz.fbr.tax.year'].search([
                 ('state','=','approved'),('date_from','<=',slip.date_to),('date_to','>=',slip.date_to)],limit=1)
             if not year:
@@ -284,19 +300,36 @@ class DvzPayslipExtension(models.Model):
             if slip.dvz_opening_exempt_salary>slip.dvz_opening_paid_salary:
                 raise UserError(_('Opening exempt salary cannot exceed opening paid salary.'))
             # Current period includes one-time awards. Future projection excludes them.
-            recurring_taxable=max(Decimal('0'),money(taxable-one_time_taxable))
-            annual=money(money(max(0,slip.dvz_opening_paid_salary-slip.dvz_opening_exempt_salary))+
-                money(max(0,slip.dvz_ytd_taxable_prior))+taxable+
-                recurring_taxable*(slip.dvz_remaining_periods-1))
-            tax=progressive_tax(annual, year._get_brackets())
-            withheld=monthly_withholding(tax, money(slip.dvz_opening_tax_withheld)+money(slip.dvz_ytd_withheld_prior),slip.dvz_remaining_periods)
+            recurring_taxable=medical_divisor_tax_base(
+                max(Decimal('0'),money(taxable-one_time_taxable)), pf_for_divisor,
+                employee.dvz_medical_divisor, employee.dvz_medical_divisor_enabled)
+            prior_taxable = money(max(0, slip.dvz_opening_paid_salary - slip.dvz_opening_exempt_salary)) + money(max(0, slip.dvz_ytd_taxable_prior))
+            prior_withheld = money(slip.dvz_opening_tax_withheld) + money(slip.dvz_ytd_withheld_prior)
+            # For the expressly enabled spreadsheet comparison method, annualize
+            # a constant monthly pay over 12 months only when no YTD balances
+            # are supplied. Otherwise respect the prior income and remaining
+            # payroll periods. Never manufacture historical salary records.
+            simple_projection = employee.dvz_medical_divisor_enabled and not prior_taxable and not prior_withheld
+            if simple_projection:
+                annual = money(medical_taxable + recurring_taxable * 11)
+                annual_periods = 12
+            else:
+                annual = money(prior_taxable + medical_taxable + recurring_taxable * (slip.dvz_remaining_periods - 1))
+                annual_periods = slip.dvz_remaining_periods
+            tax = progressive_tax(annual, year._get_brackets())
+            withheld = monthly_withholding(tax, prior_withheld, annual_periods)
             net=money(gross-deductions-withheld)
             slip.write({'dvz_tax_year_id':year.id,'dvz_payable_days':payable,'dvz_period_days':period,
                'dvz_full_basic':float(full_basic),'dvz_prorated_basic':float(basic),
                'dvz_gross':float(gross),'dvz_allowances':float(allowances),
                'dvz_deductions':float(deductions),'dvz_taxable':float(taxable),
+               'dvz_medical_taxable':float(medical_taxable),
+               'dvz_annual_taxable_salary':float(annual),
+               'dvz_annual_salary':float(money(gross * 12)),
+               'dvz_annualized_taxable_12':float(money(medical_taxable * 12)),
                'dvz_annual_tax':float(tax),'dvz_tax_amount':float(withheld),'dvz_net':float(net),
-               'dvz_review_note':'Preview uses native worked-day totals and approved FBR slabs. Verify payslip salary rules.'})
+               'dvz_review_note':'Payslip tax calculated from reviewed attendance and approved tax slabs.'})
+            slip._dvz_put_input('DVZ_FBR', withheld, 'Pakistan FBR Income Tax (PKR)')
 
     def action_dvz_configure_salary_structure(self):
         """Manager opt-in: link generated DVZ rules to this payslip structure.
@@ -316,8 +349,8 @@ class DvzPayslipExtension(models.Model):
             gross = rules.filtered(lambda r: r.code == 'GROSS')
             if not net or not gross:
                 raise UserError(_('This structure must include the standard GROSS and NET rules. Verify the payroll structure before enabling the extension.'))
-            if min(net.mapped('sequence')) <= 160 or min(gross.mapped('sequence')) <= 35:
-                raise UserError(_('Salary rule sequence incompatible: GROSS must follow 35 and NET must follow 160.'))
+            if min(net.mapped('sequence')) - min(gross.mapped('sequence')) <= 1:
+                raise UserError(_('No sequence is available between GROSS and NET for the FBR tax deduction.'))
             basic_rules = rules.filtered(lambda r: r.code == 'BASIC')
             if not basic_rules:
                 raise UserError(_('This structure must include a native BASIC salary rule.'))
@@ -325,15 +358,17 @@ class DvzPayslipExtension(models.Model):
             gross_sequence = min(gross.mapped('sequence'))
             if basic_sequence + 1 >= gross_sequence:
                 raise UserError(_('No safe sequence exists between native BASIC and GROSS rules.'))
+            tax_sequence = (min(gross.mapped('sequence')) + min(net.mapped('sequence'))) // 2
             specs = [
-                ('DVZ_FBR','Pakistan FBR Income Tax',160,'DED','result = -payslip.dvz_tax_amount'),
+                ('DVZ_FBR','Pakistan FBR Income Tax',tax_sequence,'DED','result = -payslip.dvz_tax_amount'),
             ]
             for legacy in rules.filtered(lambda r: r.code in ('DVZ_BASIC_ADJ', 'DVZ_ALW', 'DVZ_DED')):
                 legacy.write({'amount_python_compute': 'result = 0.0', 'name': 'Legacy Basic Adjustment (Disabled)'})
             for code, name, seq, cat, expression in specs:
                 matches = rules.filtered(lambda r: r.code == code)
                 if matches:
-                    matches.write({'name': name})
+                    matches.write({'name': name, 'amount_select': 'code',
+                        'amount_python_compute': expression})
                     continue
                 if self.env['hr.salary.rule'].search_count([('code','=',code),('id','in',rules.ids)]):
                     continue
@@ -392,8 +427,17 @@ class DvzPayslipExtension(models.Model):
             # Employee Benefits is the authoritative benefit source.
             # Old payroll-component assignments remain stored for audit, not auto-loaded.
             slip._dvz_remove_zero_input_placeholders()
-            if slip.struct_id and any(rule.code == 'DVZ_FBR' for rule in slip.struct_id.rule_ids):
-                slip.action_dvz_calculate()
+            # Pakistan payroll needs a configured FBR rule; never silently
+            # compute a zero-tax payslip when its rule is missing.
+            nationality = slip.employee_id.country_id.code if slip.employee_id and slip.employee_id.country_id else False
+            if nationality == 'PK':
+                if not slip.struct_id:
+                    raise UserError(_('Select a payroll salary structure before computing Pakistan income tax.'))
+                if not any(rule.code == 'DVZ_FBR' for rule in slip.struct_id.rule_ids):
+                    raise UserError(_(
+                        'Pakistan FBR tax rule DVZ_FBR is missing. An HR Administrator or Payroll Tax Manager '
+                        'must click Link FBR Tax Salary Rule on this draft payslip, then Compute Sheet again.'))
+                slip._dvz_calculate_employee_fbr()
         result = super().compute_sheet()
         # Native BASIC stays untouched; optional DVZ_BASIC_ADJ reconciles it to prorated basic.
         return result

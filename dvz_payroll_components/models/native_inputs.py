@@ -239,7 +239,9 @@ class PayslipNativeInputs(models.Model):
         Each monthly Other Input is paid by the SAME-CODE salary rule.
         The tax input is auto-calculated before standard Compute Sheet.
         """
-        if not self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager'):
+        if not (self.env.user.has_group('dvz_payroll_components.group_dvz_payroll_tax_manager')
+                or self.env.user.has_group('hr.group_hr_manager')
+                or self.env.user.has_group('base.group_system')):
             raise UserError(_('Only Payroll Tax Managers may configure salary rules.'))
         salary_rules = self.env['hr.salary.rule']
         for slip in self:

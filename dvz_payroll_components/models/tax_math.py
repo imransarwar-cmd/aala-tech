@@ -46,3 +46,19 @@ def monthly_withholding(annual_tax, already_withheld, periods_remaining):
     if int(periods_remaining) <= 0:
         raise ValueError('Remaining payroll periods must exceed zero')
     return money(max(Decimal('0'), money(annual_tax) - money(already_withheld)) / int(periods_remaining))
+
+
+def medical_divisor_tax_base(taxable_before_medical, pf_contribution, divisor, enabled=False):
+    """Optional spreadsheet comparison method: (taxable - PF) / divisor.
+
+    Not a statutory exemption. PF is only taken out of the tax projection
+    when this alternate method is explicitly enabled. This does not change
+    gross wages or employee cash deductions.
+    """
+    taxable = money(taxable_before_medical)
+    if not enabled:
+        return max(Decimal('0.00'), taxable)
+    divisor = Decimal(str(divisor))
+    if divisor < Decimal('1.00') or divisor > Decimal('10.00'):
+        raise ValueError('Medical divisor must be between 1.00 and 10.00')
+    return max(Decimal('0.00'), money((taxable - money(pf_contribution)) / divisor))

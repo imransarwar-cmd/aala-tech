@@ -1,69 +1,75 @@
-"""Payroll cut-off dates: the 26th through the following 25th.
+"""Default 26th–25th payroll windows for manual payslips and pay runs.
 
-These are defaults only; users can edit dates. Never rewrite saved payslips.
+Only supplies defaults for newly created records. Explicit dates from a batch,
+API, action context, or manual edits are never replaced.
 """
 from datetime import date
+from calendar import monthrange
+from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 
 
-def cutoff_period(today):
-    """Return inclusive (start, end) for the period containing today.
-
-    A payroll cycle ends on the 25th. On the 26th the next cycle starts.
-    """
-    today = fields.Date.to_date(today)
-    if today.day <= 25:
-        end = today.replace(day=25)
-        if today.month == 1:
-            start = date(today.year - 1, 12, 26)
-        else:
-            start = date(today.year, today.month - 1, 26)
-    else:
-        start = today.replace(day=26)
-        if today.month == 12:
-            end = date(today.year + 1, 1, 25)
-        else:
-            end = date(today.year, today.month + 1, 25)
-    return start, end
+def period_26_to_25(today):
+    """Current payroll window containing today; inclusive boundaries."""
+    anchor = today.replace(day=26)
+    if today.day < 26:
+        anchor -= relativedelta(months=1)
+    ending = anchor + relativedelta(months=1) - relativedelta(days=1)
+    return anchor, ending
 
 
-def period_ending_on_25(date_to):
-    """Given a selected 25th, derive the corresponding 26th start."""
-    end = fields.Date.to_date(date_to)
-    if end.day != 25:
-        return None
-    if end.month == 1:
-        return date(end.year - 1, 12, 26)
-    return date(end.year, end.month - 1, 26)
+def _fill_period_defaults(record, field_names, start_key, end_key, defaults):
+    """Respect explicit Odoo action context/default values (including pay runs)."""
+    context = record.env.context
+    if context.get('default_' + start_key) is not None or context.get('default_' + end_key) is not None:
+        return defaults
+    if context.get('default_payslip_run_id') or context.get('default_payslip_run_ids'):
+        return defaults
+    if start_key in defaults or end_key in defaults:
+        # Native payroll normally populates standard calendar-month dates.
+        # Replace them only when both requested fields are being defaulted.
+        if start_key not in field_names or end_key not in field_names:
+            return defaults
+    today = fields.Date.context_today(record)
+    start, end = period_26_to_25(today)
+    if start_key in field_names:
+        defaults[start_key] = start
+    if end_key in field_names:
+        defaults[end_key] = end
+    return defaults
 
 
-class PayslipCutoffDefaults(models.Model):
+class HrPayslipPeriodDefaults(models.Model):
     _inherit = 'hr.payslip'
 
     @api.model
     def default_get(self, fields_list):
-        result = super().default_get(fields_list)
-        ctx = self.env.context
-        # If a caller deliberately specifies dates (batch, wizard or imports),
-        # do not alter them. Treat each date independently.
-        start, end = cutoff_period(fields.Date.context_today(self))
-        if 'date_from' in fields_list and 'default_date_from' not in ctx:
-            result['date_from'] = start
-        if 'date_to' in fields_list and 'default_date_to' not in ctx:
-            result['date_to'] = end
-        return result
+        vals = super().default_get(fields_list)
+        return _fill_period_defaults(self, fields_list, 'date_from', 'date_to', vals)
 
 
-class PayslipBatchCutoffDefaults(models.Model):
+class HrPayslipRunPeriodDefaults(models.Model):
     _inherit = 'hr.payslip.run'
 
     @api.model
     def default_get(self, fields_list):
-        result = super().default_get(fields_list)
-        ctx = self.env.context
-        start, end = cutoff_period(fields.Date.context_today(self))
-        if 'date_start' in fields_list and 'default_date_start' not in ctx:
-            result['date_start'] = start
-        if 'date_end' in fields_list and 'default_date_end' not in ctx:
-            result['date_end'] = end
-        return result
+        vals = super().default_get(fields_list)
+        return _fill_period_defaults(self, fields_list, 'date_start', 'date_end', vals)
+
+
+class HrPayslipPeriodOnEmployee(models.Model):
+    _inherit = 'hr.payslip'
+
+    @api.onchange('employee_id')
+    def _dvz_default_period_after_employee_change(self):
+        """Replace the native calendar-month preset on unsaved new payslips.
+
+        Existing records and manually selected non-calendar windows are untouched.
+        """
+        for slip in self:
+            if slip._origin.id or not slip.date_from or not slip.date_to:
+                continue
+            start, end = slip.date_from, slip.date_to
+            if start.year == end.year and start.month == end.month and start.day == 1 and end.day == monthrange(end.year, end.month)[1]:
+                slip.date_from = start - relativedelta(months=1) + relativedelta(days=25)
+                slip.date_to = start + relativedelta(days=24)

@@ -33,3 +33,10 @@ access_dvz_review_payroll_user,salary reviews payroll user,model_dvz_employee_sa
 access_dvz_review_payroll_manager,salary reviews payroll manager,model_dvz_employee_salary_review,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
 access_dvz_decision_hr_manager,decision wizard hr manager,model_dvz_salary_review_decision,hr.group_hr_manager,1,1,1,1
 access_dvz_decision_payroll_manager,decision wizard payroll manager,model_dvz_salary_review_decision,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+
+access_dvz_probation_confirm_hr_manager,probation confirm hr manager,model_dvz_probation_confirm,hr.group_hr_manager,1,1,1,1
+access_dvz_probation_confirm_hr_user,probation confirm hr user,model_dvz_probation_confirm,hr.group_hr_user,1,1,1,1
+access_dvz_probation_confirm_payroll,probation confirm payroll,model_dvz_probation_confirm,dvz_payroll_components.group_dvz_payroll_user,1,1,1,1
+
+access_dvz_fbr_opening_system,fbr opening system admin,model_dvz_employee_fbr_opening,base.group_system,1,1,1,1
+access_dvz_fbr_year_system,fbr year system admin,model_dvz_fbr_tax_year,base.group_system,1,1,1,1

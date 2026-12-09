@@ -1,10 +1,11 @@
+from dateutil.relativedelta import relativedelta
 from datetime import date
 from decimal import Decimal
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
-from .tax_math import money, progressive_tax, monthly_withholding
+from .tax_math import money, progressive_tax, monthly_withholding, medical_divisor_tax_base
 
 
 def dvz_employee_version_wage(employee, payroll_date=None, version=None):
@@ -232,48 +233,104 @@ class DvzTaxSlab(models.Model):
 class DvzPayrollEmployee(models.Model):
     _inherit = 'hr.employee'
 
+    def action_dvz_confirm_probation_prompt(self):
+        self.ensure_one()
+        if self.dvz_probation_status not in ('probation', 'extended'):
+            raise UserError(_('Only employees on probation can request confirmation.'))
+        if not self.contract_date_start:
+            raise UserError(_('Set Joining Date in Contract Details first.'))
+        from .payroll import dvz_employee_version_wage
+        current = dvz_employee_version_wage(self, fields.Date.today())
+        if current <= 0:
+            raise UserError(_('Set the native Odoo Wage in Contract Details first.'))
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Confirm Probation / Salary Review'),
+            'res_model': 'dvz.probation.confirm', 'view_mode': 'form', 'target': 'new',
+            'context': {'default_employee_id': self.id, 'default_proposed_wage': current,
+                        'default_effective_date': max(fields.Date.today(),
+                                self.dvz_probation_end + relativedelta(days=1) if self.dvz_probation_end else fields.Date.today())},
+        }
+
     dvz_component_ids = fields.One2many('dvz.employee.component', 'employee_id', string='Payroll Components', groups='hr.group_hr_user')
     dvz_salary_review_ids = fields.One2many('dvz.employee.salary.review', 'employee_id', string='Salary Reviews')
-    dvz_allowance_ids = fields.One2many('dvz.employee.component', 'employee_id',
-        string='Allowances', domain=[('component_id.kind', '=', 'allowance')], groups='hr.group_hr_user')
-    dvz_deduction_ids = fields.One2many('dvz.employee.component', 'employee_id',
-        string='Deductions', domain=[('component_id.kind', '=', 'deduction')], groups='hr.group_hr_user')
-    dvz_is_pk_payroll = fields.Boolean(compute='_compute_dvz_is_pk_payroll')
-    dvz_current_native_wage = fields.Monetary(string='Current Official Wage',
-        currency_field='dvz_payroll_currency_id', compute='_compute_dvz_current_native_wage',
-        help='Read-only wage from the active native Employment Version/Contract.')
-
-    @api.depends('company_id', 'company_id.country_id')
-    def _compute_dvz_is_pk_payroll(self):
-        for employee in self:
-            employee.dvz_is_pk_payroll = employee.company_id.country_id.code == 'PK'
-
-    def _compute_dvz_current_native_wage(self):
-        for employee in self:
-            try:
-                employee.dvz_current_native_wage = dvz_employee_version_wage(employee, fields.Date.context_today(employee))
-            except UserError:
-                employee.dvz_current_native_wage = 0.0
-
     dvz_payroll_currency_id = fields.Many2one('res.currency', string='Expected Payroll Currency', compute='_compute_dvz_payroll_currency')
     dvz_payroll_currency_warning = fields.Char(string='Payroll Currency Warning', compute='_compute_dvz_payroll_currency')
 
-    @api.depends('company_id', 'company_id.country_id', 'company_id.currency_id')
+    @api.depends('country_id', 'company_id', 'company_id.country_id', 'company_id.currency_id')
     def _compute_dvz_payroll_currency(self):
+        """Nationality-based desired denomination (not an FX conversion).
+
+        IMPORTANT: the native Odoo Wage monetary widget and actual payroll
+        accounting still follow the installed payroll localization/company
+        currency. Never pass a relabeled nominal amount to accounting.
+        """
+        currency_model = self.env['res.currency']
         for employee in self:
             company = employee.company_id or self.env.company
-            country_code = company.country_id.code
-            expected_code = {'PK': 'PKR', 'SA': 'SAR'}.get(country_code)
-            expected = (self.env['res.currency'].search([('name', '=', expected_code)], limit=1)
+            nationality = employee.country_id.code if employee.country_id else False
+            expected_code = {'PK': 'PKR', 'SA': 'SAR'}.get(nationality)
+            expected = (currency_model.search([('name', '=', expected_code)], limit=1)
                         if expected_code else company.currency_id)
             employee.dvz_payroll_currency_id = expected or company.currency_id
-            employee.dvz_payroll_currency_warning = (
-                _('Company currency is %s, but %s payroll is expected for this country. '
-                  'Update the company currency/accounting configuration before payroll; '
-                  'this module does not silently convert the contract wage.') %
-                (company.currency_id.name, expected_code)
-                if expected_code and company.currency_id != expected else False
-            )
+            if expected_code and not expected:
+                employee.dvz_payroll_currency_warning = _(
+                    'Currency %s is not installed. Enable it in Accounting currencies before using payroll.') % expected_code
+            elif expected_code and company.currency_id != expected:
+                employee.dvz_payroll_currency_warning = _(
+                    'Payroll currency %s differs from company currency %s. Verify the payroll setup before payment.') % (expected_code, company.currency_id.name)
+            else:
+                employee.dvz_payroll_currency_warning = False
+
+    # Historical field retained to avoid dropping existing values on upgrade.
+    # No longer shown or read for payroll: native contract_date_start is the source of truth.
+    dvz_joining_date = fields.Date(string='Legacy Joining Date', readonly=True)
+    dvz_probation_months = fields.Integer(string='Probation Months', default=3)
+
+    @api.onchange('contract_date_start', 'dvz_probation_months')
+    def _onchange_dvz_joining_probation(self):
+        for employee in self:
+            if employee.contract_date_start:
+                employee.dvz_probation_start = employee.contract_date_start
+                employee.dvz_probation_end = employee.contract_date_start + relativedelta(months=employee.dvz_probation_months or 3, days=-1)
+                if employee.dvz_probation_status in ('not_started', False):
+                    employee.dvz_probation_status = 'probation'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._dvz_prepare_joining_values(vals)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'contract_date_start' in vals or 'dvz_probation_months' in vals:
+            for employee in self:
+                updated = dict(vals)
+                self._dvz_prepare_joining_values(updated, employee)
+                super(DvzPayrollEmployee, employee).write(updated)
+            return True
+        return super().write(vals)
+
+    @api.model
+    def _dvz_prepare_joining_values(self, vals, employee=None):
+        date = vals.get('contract_date_start') or (employee.contract_date_start if employee else False)
+        if not date:
+            return
+        date = fields.Date.to_date(date)
+        months = vals.get('dvz_probation_months') or (employee.dvz_probation_months if employee else 3) or 3
+        if months < 1 or months > 24:
+            raise ValidationError(_('Probation duration must be between 1 and 24 months.'))
+        if 'dvz_probation_start' not in vals:
+            vals['dvz_probation_start'] = date
+        if 'dvz_probation_end' not in vals:
+            vals['dvz_probation_end'] = date + relativedelta(months=months, days=-1)
+        if not employee or employee.dvz_probation_status == 'not_started':
+            vals.setdefault('dvz_probation_status', 'probation')
+
+    @api.constrains('dvz_probation_months')
+    def _check_dvz_probation_months(self):
+        for employee in self:
+            if employee.dvz_probation_months < 1 or employee.dvz_probation_months > 24:
+                raise ValidationError(_('Probation duration must be between 1 and 24 months.'))
 
     dvz_probation_start = fields.Date(string='Probation Start')
     dvz_probation_end = fields.Date(string='Probation End')
@@ -287,14 +344,79 @@ class DvzPayrollEmployee(models.Model):
     dvz_pf_percent = fields.Float(string='Employee PF Percentage', digits=(16, 2), default=5.0)
     dvz_pf_enabled = fields.Boolean(string='PF Eligible', default=False)
     dvz_pf_after_probation = fields.Boolean(string='PF After Probation', default=True)
+    dvz_medical_divisor_enabled = fields.Boolean(
+        string='Use Medical Divisor for Tax Preview', default=False,
+        help='Optional payroll-sheet method only: (Taxable before adjustment - applied PF) / medical divisor. NOT an automatic FBR medical exemption.')
+    dvz_medical_divisor = fields.Float(
+        string='Medical Divisor', default=1.10, digits=(16, 4),
+        help='Default 1.10. Enable the separate checkbox to use this spreadsheet calculation.')
 
-    @api.constrains('dvz_probation_start', 'dvz_probation_end', 'dvz_pf_percent')
+    dvz_fbr_monthly_gross_preview = fields.Float(
+        string='Monthly Gross Salary (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True)
+    dvz_fbr_monthly_pf_preview = fields.Float(
+        string='Monthly PF for Tax Preview (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True)
+    dvz_fbr_monthly_taxable_preview = fields.Float(
+        string='Monthly Adjusted Taxable Salary (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True)
+    dvz_fbr_monthly_tax_preview = fields.Float(
+        string='Estimated Monthly FBR Tax (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True,
+        help='Annual tax divided by 12 for comparison only. Actual payslip withholding uses approved slabs, previous withholding and remaining payroll periods.')
+
+    dvz_fbr_annual_gross_preview = fields.Float(
+        string='Annual Salary (12-Month Estimate, PKR)',
+        compute='_compute_dvz_fbr_annual_preview', readonly=True,
+        help='Current native monthly wage multiplied by 12. This is a snapshot estimate, not historical annual earnings.')
+    dvz_fbr_annual_taxable_preview = fields.Float(
+        string='Annual Taxable Salary (Spreadsheet Preview, PKR)',
+        compute='_compute_dvz_fbr_annual_preview', readonly=True,
+        help='Optional preview based on native wage, 5% PF when enabled, and medical divisor when enabled. Not a confirmed FBR taxable figure.')
+
+    dvz_fbr_annual_tax_preview = fields.Float(
+        string='Estimated Annual FBR Tax (PKR)',
+        compute='_compute_dvz_fbr_annual_preview', readonly=True,
+        help='Illustrative annual tax on the adjusted taxable preview using approved FBR tax-year slabs; 0 if no approved slabs apply. Actual payslip withholding is calculated separately.')
+
+    @api.depends('dvz_pf_enabled', 'dvz_pf_percent', 'dvz_medical_divisor_enabled', 'dvz_medical_divisor')
+    def _compute_dvz_fbr_annual_preview(self):
+        for employee in self:
+            try:
+                wage = max(0.0, dvz_employee_version_wage(employee, fields.Date.context_today(employee)))
+            except UserError:
+                wage = 0.0
+            # A 12-month illustration; the existing payroll calculation still
+            # handles effective dates, benefits, payable days and tax slabs.
+            pf = wage * employee.dvz_pf_percent / 100.0 if employee.dvz_pf_enabled else 0.0
+            taxable = max(0.0, wage - pf)
+            if employee.dvz_medical_divisor_enabled:
+                taxable = taxable / (employee.dvz_medical_divisor or 1.10)
+            employee.dvz_fbr_monthly_gross_preview = round(wage, 2)
+            employee.dvz_fbr_monthly_pf_preview = round(pf, 2)
+            employee.dvz_fbr_monthly_taxable_preview = round(taxable, 2)
+            employee.dvz_fbr_annual_gross_preview = round(wage * 12, 2)
+            employee.dvz_fbr_annual_taxable_preview = round(taxable * 12, 2)
+            annual_tax = 0.0
+            today = fields.Date.context_today(employee)
+            tax_year = self.env['dvz.fbr.tax.year'].search([
+                ('state', '=', 'approved'), ('date_from', '<=', today),
+                ('date_to', '>=', today)], limit=1)
+            if tax_year and tax_year.slab_ids:
+                try:
+                    annual_tax = float(progressive_tax(taxable * 12, tax_year._get_brackets()))
+                except ValueError:
+                    annual_tax = 0.0
+            employee.dvz_fbr_annual_tax_preview = round(annual_tax, 2)
+            employee.dvz_fbr_monthly_tax_preview = round(annual_tax / 12.0, 2)
+
+
+
+    @api.constrains('dvz_probation_start', 'dvz_probation_end', 'dvz_pf_percent', 'dvz_medical_divisor')
     def _dvz_check_employee_payroll(self):
         for employee in self:
             if employee.dvz_probation_start and employee.dvz_probation_end and employee.dvz_probation_end < employee.dvz_probation_start:
                 raise ValidationError(_('Probation end cannot precede the start date.'))
             if not 0 <= employee.dvz_pf_percent <= 100:
                 raise ValidationError(_('PF percentage must be between 0 and 100.'))
+            if not 1.0 <= employee.dvz_medical_divisor <= 10.0:
+                raise ValidationError(_('Medical divisor must be between 1.00 and 10.00.'))
 
 
 
@@ -347,7 +469,10 @@ class DvzPayrollRun(models.Model):
     taxable_current = fields.Float(readonly=True)
     gross_current = fields.Float(readonly=True)
     deductions_current = fields.Float(readonly=True)
-    projected_annual_taxable = fields.Float(readonly=True)
+    annual_salary = fields.Float(string='Annualized Gross Salary (12 Months, PKR)', readonly=True)
+    annualized_taxable_12 = fields.Float(string='Annualized Taxable Salary (12 Months, PKR)', readonly=True)
+    medical_adjusted_current = fields.Float(string='Monthly Taxable After Medical Method (PKR)', readonly=True)
+    projected_annual_taxable = fields.Float(string='Annual Taxable Salary (PKR)', readonly=True)
     annual_tax = fields.Float(readonly=True)
     tax_withheld = fields.Float(readonly=True)
     net_payable = fields.Float(readonly=True)
@@ -388,11 +513,13 @@ class DvzPayrollRun(models.Model):
             current_taxable = basic
             gross = basic
             deductions = Decimal('0.00')
+            pf_applied = Decimal('0.00')
+            pf_for_divisor = Decimal('0.00')
             one_time_taxable = Decimal('0.00')
             vals = []
 
             def apply_component(comp, amount, assignment_id=False, one_time=False):
-                nonlocal gross, deductions, current_taxable, one_time_taxable
+                nonlocal gross, deductions, current_taxable, one_time_taxable, pf_applied, pf_for_divisor
                 amount = money(amount)
                 if comp.kind == 'allowance':
                     gross += amount
@@ -402,6 +529,10 @@ class DvzPayrollRun(models.Model):
                             one_time_taxable += amount
                 else:
                     deductions += amount
+                    if comp.code == 'PF_EMPLOYEE':
+                        pf_applied += amount
+                        if comp.tax_effect != 'pretax':
+                            pf_for_divisor += amount
                     if comp.tax_effect == 'pretax':
                         current_taxable -= amount
                         if one_time:
@@ -466,13 +597,24 @@ class DvzPayrollRun(models.Model):
                 amount = comp._dvz_calculate_amount(amount, rec.base_salary, basic, gross, rec.payable_days, rec.period_days)
                 apply_component(comp, amount)
 
+            # Calculate PF for the optional spreadsheet tax comparison only.
+            # This must not insert a new cash PF deduction or alter old payslips.
+            emp = rec.employee_id
+            pf_eligible = emp.dvz_pf_enabled and (not emp.dvz_pf_after_probation or emp.dvz_probation_status == 'confirmed')
+            if pf_eligible and not pf_applied and not money(rec.manual_pf):
+                pf_for_divisor = money(basic * Decimal(str(emp.dvz_pf_percent)) / 100)
             current_taxable = max(Decimal('0.00'), money(current_taxable))
+            medical_current = medical_divisor_tax_base(
+                current_taxable, pf_for_divisor, emp.dvz_medical_divisor, emp.dvz_medical_divisor_enabled)
+            recurring_medical = medical_divisor_tax_base(
+                max(Decimal('0.00'), money(current_taxable - one_time_taxable)),
+                pf_for_divisor, emp.dvz_medical_divisor, emp.dvz_medical_divisor_enabled)
             opening_taxable = money(rec.opening_paid_salary - rec.opening_exempt_salary)
             # Never annualize confirmed one-time employee benefits as recurring income.
             projected = (money(rec.projected_monthly_taxable) if rec.projected_monthly_taxable > 0
-                         else max(Decimal('0.00'), money(current_taxable - one_time_taxable)))
+                         else recurring_medical)
             annual = money(opening_taxable + money(rec.ytd_taxable_prior)
-                           + current_taxable + projected * (rec.remaining_periods - 1))
+                           + medical_current + projected * (rec.remaining_periods - 1))
             previously_withheld = money(rec.opening_tax_withheld) + money(rec.ytd_tax_paid_prior)
             try:
                 annual_tax = progressive_tax(annual, year._get_brackets())
@@ -487,7 +629,11 @@ class DvzPayrollRun(models.Model):
                        'gross_current': float(money(gross)),
                        'deductions_current': float(money(deductions)),
                        'opening_taxable_amount': float(opening_taxable),
-                       'projected_annual_taxable': float(annual), 'annual_tax': float(annual_tax),
+                       'projected_annual_taxable': float(annual),
+                       'medical_adjusted_current': float(medical_current),
+                       'annual_salary': float(money(gross * 12)),
+                       'annualized_taxable_12': float(money(medical_current * 12)),
+                       'annual_tax': float(annual_tax),
                        'tax_withheld': float(withheld),
                        'net_payable': float(net), 'payable_sar': float(payable_sar),
                        'state': 'calculated'})
