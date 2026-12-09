@@ -507,6 +507,11 @@ class CostSummary(models.TransientModel):
         book = xlsxwriter.Workbook(stream, {
             'in_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False,
         })
+        # This export explicitly labels monetary values SAR; never mislabel a
+        # different company/project currency without conversion.
+        if self.currency_id.name != 'SAR':
+            from odoo.exceptions import UserError
+            raise UserError('Project costing SAR export requires company currency SAR; current currency is %s.' % self.currency_id.name)
         head = book.add_format({'bold': True, 'bg_color': '#17365D', 'font_color': 'white', 'text_wrap': True, 'align': 'left', 'valign': 'vcenter'})
         money = book.add_format({'num_format': '"%s "#,##0.00;[Red]"%s "(#,##0.00)' % (self.currency_id.name, self.currency_id.name), 'align': 'center'})
         qty_format = book.add_format({'num_format': '#,##0.####;[Red](#,##0.####)', 'align': 'center'})
@@ -515,101 +520,134 @@ class CostSummary(models.TransientModel):
         total_format = book.add_format({'bold': True, 'top': 1, 'num_format': '"%s "#,##0.00;[Red]"%s "(#,##0.00)' % (self.currency_id.name, self.currency_id.name), 'align': 'center'})
         total_qty_format = book.add_format({'bold': True, 'top': 1, 'num_format': '#,##0.####;[Red](#,##0.####)', 'align': 'center'})
         total_count_format = book.add_format({'bold': True, 'top': 1, 'num_format': '0', 'align': 'center'})
+        # Reference workbook layout (Project_Costing 12.07.26): keep all 39
+        # columns in the original order. Monetary comparisons are formulas,
+        # while posted accounting costs remain independently sourced.
         products = book.add_worksheet('Product Summary')
         products.activate()
-        products.freeze_panes(1, 0)
+        products.freeze_panes(2, 0)
         products.set_column(0, 0, 7)
-        products.set_column(1, 30, 20)
-        products.set_column(5, 5, 34)
-        products.set_column(21, 21, 55)
-        for column in (1,):
-            products.set_column(column, column, 24, None, {'hidden': True})
-        products.set_column(3, 3, 20)
-        products.set_column(4, 4, 45)
-        products.set_column(24, 25, 20, None, {'hidden': True})
-        for column in (10, 11, 13):
-            products.set_column(column, column, 20, None, {'hidden': True})
-        products.set_column(27, 29, 24, None, {'hidden': True})
-        products.set_column(30, 30, 24)
-        products.set_column(31, 31, 23, None, {'hidden': True})
+        products.set_column(1, 2, 18)
+        products.set_column(3, 3, 21)
+        products.set_column(4, 5, 43)
+        products.set_column(6, 6, 3)
+        products.set_column(7, 14, 19)
+        products.set_column(15, 15, 3)
+        products.set_column(16, 16, 21)
+        products.set_column(17, 17, 3)
+        products.set_column(18, 21, 22)
+        products.set_column(22, 38, 22)
+        products.set_row(0, 24)
+        products.set_row(1, 62)
+        group_head = book.add_format({'bold': True, 'bg_color': '#DCEAF6', 'align': 'center', 'valign': 'vcenter', 'border': 1})
+        products.merge_range('H1:J1', 'SALE MODULE', group_head)
+        products.merge_range('L1:O1', 'PURCHASE MODULE', group_head)
         product_headers = [
-            'No.', 'Latest Date', 'Category', 'Product Code', 'Product Description', 'Product',
-            'Expense Account (no product)', 'Delivered Qty', 'PO Qty',
-            'Receipt Qty', 'UoM', 'Accounting Qty', 'Unit Cost',
+            'No.', 'Date', 'Category', 'Product Code', 'Description', 'Description', '',
+            'Sale Order Qty ', 'SO Delivered Qty', 'SO Qty to be delivered', '',
+            'Purchase Order Qty', 'PO Received Qty ', 'PO Qty to be Received', 'Qty to be Ordered', '',
+            'Qty Released/\nUsed from Stock', '', 'Unit Cost\nIn SAR',
+            'Total Cost\nIn SAR\n(Purchased)', 'Material Cost\nIn SAR\n(Delivered)',
+            'Released/Used Stock Cost\nIn SAR', 'Remarks', 'UoM', 'Accounting Qty',
             'Allocated Cost', 'Direct cost', 'Indirect cost', 'Suppliers', 'POs',
-            'Bills / Journals', 'Source entries', 'Analytic source IDs', 'Quantity notes',
-            'PO line IDs', 'Journal item IDs', 'Full PO Qty', 'Full Received Qty',
-            'Released/Used Stock', 'Delivered Amount', 'PO Amount', 'Stock Amount', 'Receipt Amount', 'Stock Qty',
+            'Bills / Journals', 'Overall Cost\nIn SAR', 'Source entries',
+            'Analytic source IDs', 'Quantity notes', 'PO line IDs', 'Journal item IDs',
+            'Full PO Qty', 'Full Received Qty',
         ]
-        products.write_row(0, 0, product_headers, head)
-        products.set_row(0, 43)
+        products.write_row(1, 0, product_headers, head)
         categories = dict(self.env['dvz.delivery.cost.product.line']._fields['category'].selection)
-        for index, line in enumerate(self.product_line_ids, 1):
+        # Sale-order quantity belongs to the displayed SO scope, not accounting quantities.
+        ordered_by_product = {}
+        so_scope = self.sale_order_id if self.sale_order_id else getattr(self, 'order_ids', self.sale_order_id)
+        for sale_line in so_scope.mapped('order_line'):
+            if not sale_line.product_id or sale_line.display_type or sale_line.is_downpayment:
+                continue
+            ordered = _normalized_quantity(
+                sale_line.product_uom_qty,
+                _line_uom(sale_line), sale_line.product_id.uom_id,
+            )
+            if ordered is None:
+                continue
+            product_key = sale_line.product_id.id
+            ordered_by_product[product_key] = ordered_by_product.get(product_key, 0.0) + ordered
+        for index, line in enumerate(self.product_line_ids, 2):
+            product = getattr(line, 'product_id', False)
+            product_id = product.id if product else False
+            so_ordered = ordered_by_product.get(product_id, 0.0) if product_id else None
             values = [
                 line.row_number, str(line.date or ''), categories.get(line.category, ''),
-                line.dvz_product_code or '', line.dvz_product_description or '', line.product_name or '',
-                line.expense_account_id.display_name or '', line.so_delivered_qty,
-                line.po_ordered_qty, line.po_received_qty, line.uom_id.name or '', line.quantity,
-                line.unit_cost, line.amount, line.direct_cost, line.indirect_cost,
+                line.dvz_product_code or '', getattr(line, 'dvz_product_description', '') or '',
+                line.product_name or '', '', so_ordered, line.so_delivered_qty, None, '',
+                line.po_ordered_qty, line.po_received_qty, None, None, '',
+                line.stock_qty, '', line.unit_cost, None, None, None,
+                line.quantity_warning or '', line.uom_id.name or '', line.quantity,
+                line.amount, line.direct_cost, line.indirect_cost,
                 ', '.join(line.partner_ids.mapped('display_name')),
-                ', '.join(line.purchase_ids.mapped('name')), ', '.join(line.move_ids.mapped('name')),
-                line.source_count, ', '.join(map(str, line.source_line_ids.mapped('analytic_line_id').ids)),
-                line.quantity_warning or '', ', '.join(map(str, line.source_line_ids.mapped('po_line_id').ids)),
+                ', '.join(line.purchase_ids.mapped('name')),
+                ', '.join(line.move_ids.mapped('name')), line.amount,
+                line.source_count,
+                ', '.join(map(str, line.source_line_ids.mapped('analytic_line_id').ids)),
+                line.quantity_warning or '',
+                ', '.join(map(str, line.source_line_ids.mapped('po_line_id').ids)),
                 ', '.join(map(str, line.source_line_ids.mapped('journal_item_id').ids)),
                 line.po_full_ordered_qty, line.po_full_received_qty,
-                line.stock_qty, line.so_delivered_amount, line.po_ordered_amount, line.stock_amount,
-                line.po_received_amount, line.receipt_stock_qty,
             ]
             products.write_row(index, 0, values)
-            for column in (7, 8, 9, 11, 24, 25, 26, 31):
-                products.write_number(index, column, values[column], qty_format)
-            for column in (12, 13, 14, 15, 27, 28, 29, 30):
-                products.write_number(index, column, values[column], money)
-            if not line.accounting_quantity_valid:
-                products.write_blank(index, 11, None, qty_format)
-            if not line.unit_cost_available:
-                products.write_blank(index, 12, None, money)
-            for column, valid in ((7, line.so_quantity_valid), (8, line.po_ordered_quantity_valid),
-                                  (9, line.po_received_quantity_valid),
-                                  (24, line.po_full_ordered_quantity_valid),
-                                  (25, line.po_full_received_quantity_valid), (26, line.stock_quantity_valid),
-                                  (31, line.receipt_stock_qty_valid)):
+            r = index + 1  # xlsxwriter 0-based to Excel 1-based row
+            for column in (7, 8, 11, 12, 16, 24, 37, 38):
+                if values[column] is not None:
+                    products.write_number(index, column, values[column], qty_format)
+            for column in (18, 25, 26, 27, 31):
+                if values[column] is not None:
+                    products.write_number(index, column, values[column], money)
+            for column in (32,):
+                products.write_number(index, column, values[column], count_format)
+            if so_ordered is not None and line.so_quantity_valid:
+                products.write_formula(index, 9, '=H%d-I%d' % (r, r), qty_format)
+            if line.po_ordered_quantity_valid and line.po_received_quantity_valid:
+                products.write_formula(index, 13, '=L%d-M%d' % (r, r), qty_format)
+            if so_ordered is not None and line.po_ordered_quantity_valid:
+                products.write_formula(index, 14, '=H%d-L%d' % (r, r), qty_format)
+            if line.stock_quantity_valid:
+                products.write_formula(index, 16, '=L%d-I%d' % (r, r), qty_format)
+            else:
+                products.write_blank(index, 16, None, qty_format)
+            if line.unit_cost_available:
+                # Reference values in the user's workbook are calculated from
+                # qty * unit cost; they do NOT replace posted accounting cost.
+                if line.po_ordered_quantity_valid:
+                    products.write_formula(index, 19, '=L%d*S%d' % (r, r), money)
+                if line.so_quantity_valid:
+                    products.write_formula(index, 20, '=I%d*S%d' % (r, r), money)
+                if line.stock_quantity_valid:
+                    products.write_formula(index, 21, '=Q%d*S%d' % (r, r), money)
+            else:
+                products.write_blank(index, 18, None, money)
+            for column, valid in ((8, line.so_quantity_valid), (11, line.po_ordered_quantity_valid),
+                                  (12, line.po_received_quantity_valid),
+                                  (24, line.accounting_quantity_valid),
+                                  (37, line.po_full_ordered_quantity_valid),
+                                  (38, line.po_full_received_quantity_valid)):
                 if not valid:
                     products.write_blank(index, column, None, qty_format)
-            for column, valid in ((27, line.so_delivered_amount_valid), (28, line.po_ordered_amount_valid),
-                                  (29, line.stock_amount_valid), (30, line.po_received_amount_valid)):
-                if not valid:
-                    products.write_blank(index, column, None, money)
-        products.autofilter(0, 0, len(self.product_line_ids), len(product_headers) - 1)
-        total_row = len(self.product_line_ids) + 1
+        products.autofilter(1, 0, len(self.product_line_ids) + 1, len(product_headers) - 1)
+        total_row = len(self.product_line_ids) + 2
         products.write(total_row, 5, 'Total', total_format)
-        for column, value in ((13, self.total_cost), (14, self.direct_cost), (15, self.indirect_cost)):
+        for column, value in ((25, self.total_cost), (26, self.direct_cost),
+                              (27, self.indirect_cost), (31, self.total_cost)):
             products.write_number(total_row, column, value, total_format)
-        for column, value_field, valid_field in (
-            (7, 'so_delivered_qty', 'so_quantity_valid'),
-            (8, 'po_ordered_qty', 'po_ordered_quantity_valid'),
-            (9, 'po_received_qty', 'po_received_quantity_valid'),
-            (11, 'quantity', 'accounting_quantity_valid'),
-            (24, 'po_full_ordered_qty', 'po_full_ordered_quantity_valid'),
-            (25, 'po_full_received_qty', 'po_full_received_quantity_valid'),
-            (26, 'stock_qty', 'stock_quantity_valid'),
-            (31, 'receipt_stock_qty', 'receipt_stock_qty_valid'),
-        ):
-            total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
-            products.write_number(total_row, column, total, total_qty_format)
-        for column, value_field, valid_field in (
-            (27, 'so_delivered_amount', 'so_delivered_amount_valid'),
-            (28, 'po_ordered_amount', 'po_ordered_amount_valid'),
-            (29, 'stock_amount', 'stock_amount_valid'),
-            (30, 'po_received_amount', 'po_received_amount_valid'),
-        ):
-            total = fsum(getattr(line, value_field) for line in self.product_line_ids if getattr(line, valid_field))
-            products.write_number(total_row, column, total, total_format)
-        products.write_number(total_row, 19, sum(line.source_count for line in self.product_line_ids), total_count_format)
-        products.write(total_row + 2, 5, 'Currency: %s. Other optional columns can be managed in Excel.' % self.currency_id.name)
-        products.write(total_row + 3, 5, 'Unit Cost uses accounting quantity, not delivered quantity. Full signed postings are retained in Cost Details.')
-        products.write(total_row + 4, 5, 'Project PO/received quantities use each original PO line current project share; unallocated quantities are excluded. Hidden Full PO/Received Qty columns preserve the original totals.')
-        products.write(total_row + 5, 5, 'Released/Used Stock = Purchased Qty - Delivered Qty. Quantity × Unit Cost amounts are reference comparisons; posted totals are unchanged.')
+        # Excel SUM formulas total the exact visible source columns.
+        for column, letter in ((7, 'H'), (8, 'I'), (9, 'J'), (11, 'L'), (12, 'M'),
+                               (13, 'N'), (14, 'O'), (16, 'Q'), (24, 'Y'),
+                               (37, 'AL'), (38, 'AM')):
+            products.write_formula(total_row, column, '=SUM(%s3:%s%d)' % (
+                letter, letter, total_row), total_qty_format)
+        for column, letter in ((19, 'T'), (20, 'U'), (21, 'V')):
+            products.write_formula(total_row, column, '=SUM(%s3:%s%d)' % (
+                letter, letter, total_row), total_format)
+        products.write_formula(total_row, 32, '=SUM(AG3:AG%d)' % total_row, total_count_format)
+        products.write(total_row + 2, 5, 'Reference costs = quantity × Unit Cost; Allocated/Direct/Indirect Cost uses posted accounting values.')
+        products.write(total_row + 3, 5, 'Qty Released/Used from Stock = Purchase Order Qty − SO Delivered Qty (project balance, not warehouse stock).')
         detail = book.add_worksheet('Cost Details')
         detail.freeze_panes(1, 0)
         detail.set_column(0, 0, 7)
@@ -622,11 +660,11 @@ class CostSummary(models.TransientModel):
             detail.set_column(column, column, 20, None, {'hidden': True})
         detail.set_column(28, 28, 28, None, {'hidden': True})
         detail.set_column(30, 30, 20, None, {'hidden': True})
-        detail.set_column(31, 33, 24, None, {'hidden': True})
+        detail.set_column(31, 34, 24, None, {'hidden': True})
         detail_headers = [
             'No.', 'Date', 'Category', 'Description', 'Supplier', 'Product Code', 'Product',
-            'Product Description', 'Delivered Qty', 'SO Qty UoM', 'PO Qty',
-            'Receipt Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
+            'Description', 'Delivered Qty', 'SO Qty UoM', 'Purchased Qty',
+            'Project Received Qty', 'PO Qty UoM', 'Analytic Qty', 'Analytic UoM',
             'Unit Cost', 'PO', 'PO line ID', 'Cost Source', 'Bill / Journal',
             'Journal item ID', 'Analytic source ID', 'Expense Account', 'Payment status', 'Allocated Cost',
             'Project Allocation %', 'Full PO Qty', 'Full Received Qty',
@@ -811,7 +849,7 @@ class CostSummaryLine(models.TransientModel):
     product_id = fields.Many2one('product.product')
     product_name = fields.Char(string='Product', compute='_compute_product_name')
     dvz_product_code = fields.Char(string='Product Code', related='product_id.default_code', readonly=True)
-    dvz_product_description = fields.Char(string='Product Description', related='product_id.name', readonly=True)
+    dvz_product_description = fields.Char(string='Description', related='product_id.name', readonly=True)
     uom_id = fields.Many2one('uom.uom', string='Analytic UoM')
     has_so_delivery_moves = fields.Boolean(string='Has Delivery Lines', compute='_compute_has_so_delivery_moves')
 
@@ -924,12 +962,52 @@ class CostProductLine(models.TransientModel):
     product_id = fields.Many2one('product.product', readonly=True)
     product_name = fields.Char(string='Product', readonly=True)
     dvz_product_code = fields.Char(string='Product Code', related='product_id.default_code', readonly=True)
-    dvz_product_description = fields.Char(string='Product Description', related='product_id.name', readonly=True)
+    dvz_product_description = fields.Char(string='Description', related='product_id.name', readonly=True)
     expense_account_id = fields.Many2one('account.account', readonly=True, string='Expense Account (no product)')
     uom_id = fields.Many2one('uom.uom', readonly=True)
     stock_qty = fields.Float(string='Released/Used Stock', readonly=True, digits='Product Unit of Measure',
                               help='Purchased Qty minus Delivered Qty for this project, in product UoM; may be negative.')
     stock_quantity_valid = fields.Boolean(readonly=True)
+    # Worksheet-compatible reference quantities; these never affect posted cost.
+    so_ordered_qty = fields.Float(string='Sale Order Qty', compute='_compute_order_gap_quantities',
+        digits='Product Unit of Measure', readonly=True)
+    so_ordered_qty_valid = fields.Boolean(compute='_compute_order_gap_quantities', readonly=True)
+    so_to_deliver_qty = fields.Float(string='SO Qty to be delivered',
+        compute='_compute_order_gap_quantities', digits='Product Unit of Measure', readonly=True)
+    po_to_receive_qty = fields.Float(string='PO Qty to be Received',
+        compute='_compute_order_gap_quantities', digits='Product Unit of Measure', readonly=True)
+    qty_to_order = fields.Float(string='Qty to be Ordered',
+        compute='_compute_order_gap_quantities', digits='Product Unit of Measure', readonly=True)
+
+    @api.depends('wizard_id.order_ids', 'wizard_id.sale_order_id', 'product_id',
+                 'so_delivered_qty', 'so_quantity_valid', 'po_ordered_qty',
+                 'po_ordered_quantity_valid', 'po_received_qty', 'po_received_quantity_valid')
+    def _compute_order_gap_quantities(self):
+        by_wizard = {}
+        for line in self:
+            wizard = line.wizard_id
+            if wizard.id not in by_wizard:
+                ordered_by_product = {}
+                orders = wizard.sale_order_id if wizard.sale_order_id else wizard.order_ids
+                for sale_line in orders.mapped('order_line'):
+                    if not sale_line.product_id or sale_line.display_type or sale_line.is_downpayment:
+                        continue
+                    quantity = _normalized_quantity(
+                        sale_line.product_uom_qty, _line_uom(sale_line), sale_line.product_id.uom_id)
+                    if quantity is not None:
+                        key = sale_line.product_id.id
+                        ordered_by_product[key] = ordered_by_product.get(key, 0.0) + quantity
+                by_wizard[wizard.id] = ordered_by_product
+            quantities = by_wizard[wizard.id]
+            valid = bool(line.product_id and line.product_id.id in quantities)
+            ordered = quantities.get(line.product_id.id, 0.0) if line.product_id else 0.0
+            line.so_ordered_qty_valid = valid
+            line.so_ordered_qty = ordered if valid else 0.0
+            line.so_to_deliver_qty = ordered - line.so_delivered_qty if valid and line.so_quantity_valid else 0.0
+            line.po_to_receive_qty = (line.po_ordered_qty - line.po_received_qty
+                                      if line.po_ordered_quantity_valid and line.po_received_quantity_valid else 0.0)
+            line.qty_to_order = ordered - line.po_ordered_qty if valid and line.po_ordered_quantity_valid else 0.0
+
     receipt_stock_qty = fields.Float(string='Stock Qty', compute='_compute_receipt_stock_qty',
         readonly=True, digits='Product Unit of Measure',
         help='Project allocated Receipt Quantity minus Delivered Quantity, in product UoM. This is a project balance, not warehouse on-hand.')

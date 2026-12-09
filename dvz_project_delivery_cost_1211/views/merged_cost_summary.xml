@@ -1,0 +1,504 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<odoo>
+  <record id="actual_cost_summary_form" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.summary.form</field>
+    <field name="model">dvz.delivery.cost.summary</field>
+    <field name="arch" type="xml">
+      <form string="Project Costing" class="dvz_cost_dashboard">
+        <header>
+          <button name="action_refresh" type="object" string="Refresh Costing" class="oe_highlight" icon="fa-refresh"/>
+          <button name="action_export" type="object" string="Export Excel" icon="fa-file-excel-o"/>
+        </header>
+        <sheet>
+          <div class="dvz_heading">
+            <div>
+              <span class="dvz_eyebrow">Project overview</span>
+              <h1>
+                <field name="name" readonly="1"/>
+              </h1>
+              <p class="dvz_subtitle">Costs, deliveries and source records in one place.</p>
+            </div>
+            <div class="dvz_currency">Currency <field name="currency_id" readonly="1" options="{'no_open': True}"/>
+            </div>
+          </div>
+          <div class="dvz_scope">
+            <group col="4">
+              <field name="company_id" options="{'no_create': True}"/>
+              <field name="account_id" options="{'no_create': True}"/>
+              <field name="order_ids" invisible="1"/>
+              <field name="sale_order_id" readonly="0" domain="[('id', 'in', order_ids)]" options="{'no_create': True}"/>
+            </group>
+          </div>
+          <div class="alert alert-info" role="status" invisible="not sale_order_id">SO filter affects delivery quantities only. Costs, contract value and customer invoices cover the selected project analytic account.</div>
+          <div class="dvz_kpis">
+            <div class="dvz_kpi dvz_kpi_primary">
+              <span class="dvz_kpi_label">Contract Value</span>
+              <div class="dvz_kpi_value">
+                <field name="project_value" widget="dvz_currency_prefix"/>
+              </div>
+              <span class="dvz_kpi_hint">Confirmed sales, excluding VAT</span>
+            </div>
+
+            <div class="dvz_kpi dvz_kpi_teal">
+              <span class="dvz_kpi_label">Value Less Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="profit" widget="dvz_currency_prefix" decoration-danger="profit &lt; 0"/>
+              </div>
+              <span class="dvz_kpi_hint">Contract value less included cost</span>
+            </div>
+            <div class="dvz_kpi dvz_kpi_teal">
+              <span class="dvz_kpi_label">Margin</span>
+              <div class="dvz_kpi_value"><field name="margin" digits="[16, 2]"/> %</div>
+              <span class="dvz_kpi_hint">Based on contract value</span>
+            </div>
+            <div class="dvz_kpi">
+              <span class="dvz_kpi_label">Direct Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="direct_cost" widget="dvz_currency_prefix"/>
+              </div>
+            </div>
+            <div class="dvz_kpi">
+              <span class="dvz_kpi_label">Indirect Cost</span>
+              <div class="dvz_kpi_value">
+                <field name="indirect_cost" widget="dvz_currency_prefix"/>
+              </div>
+            </div>
+            <div class="dvz_kpi">
+              <span class="dvz_kpi_label">Invoiced</span>
+              <div class="dvz_kpi_value">
+                <field name="invoiced" widget="dvz_currency_prefix"/>
+              </div>
+              <span class="dvz_kpi_hint">Posted customer invoices, excluding VAT</span>
+            </div>
+            <div class="dvz_kpi dvz_kpi_amber">
+              <span class="dvz_kpi_label">Outstanding</span>
+              <div class="dvz_kpi_value">
+                <field name="outstanding" widget="dvz_currency_prefix"/>
+              </div>
+              <span class="dvz_kpi_hint">Customer balance, including VAT</span>
+            </div>
+          </div>
+          <div class="dvz_quick_links">
+            <button name="action_delivery_costing" type="object" class="dvz_quick_link">
+              <i class="fa fa-truck" aria-hidden="true"/>
+              <span>Delivery Costing</span>
+              <field name="delivery_line_count"/>
+            </button>
+            <button name="action_analytic_entries" type="object" class="dvz_quick_link">
+              <i class="fa fa-book" aria-hidden="true"/>
+              <span>Analytic Transactions</span>
+              <field name="analytic_entry_count"/>
+            </button>
+            <button name="action_orders" type="object" class="dvz_quick_link">
+              <i class="fa fa-shopping-cart" aria-hidden="true"/>
+              <span>Sales Orders</span>
+              <field name="sale_order_count"/>
+            </button>
+            <button name="action_purchases" type="object" class="dvz_quick_link">
+              <i class="fa fa-shopping-bag" aria-hidden="true"/>
+              <span>Purchase Orders</span>
+              <field name="purchase_order_count"/>
+            </button>
+            <button name="action_bills" type="object" class="dvz_quick_link">
+              <i class="fa fa-file-text-o" aria-hidden="true"/>
+              <span>Vendor Bills</span>
+              <field name="vendor_bill_count"/>
+            </button>
+            <button name="action_invoices" type="object" class="dvz_quick_link">
+              <i class="fa fa-credit-card" aria-hidden="true"/>
+              <span>Customer Invoices</span>
+              <field name="customer_invoice_count"/>
+            </button>
+            <button name="action_other_expenses" type="object" class="dvz_quick_link dvz_quick_link_expenses" title="Open the service and other expense entries included in this project.">
+              <span class="dvz_expense_identity">
+                <i class="fa fa-money" aria-hidden="true"/>
+                <span>Other Expenses</span>
+                <span class="dvz_expense_count"><field name="other_expense_count"/> entries</span>
+              </span>
+              <span class="dvz_expense_amount">
+                <field name="other_expense_total" widget="dvz_currency_prefix"/>
+                <span class="dvz_expense_hint">Included in Total Cost</span>
+              </span>
+            </button>
+          </div>
+          <div class="dvz_section_heading">
+            <h3>Cost breakdown</h3>
+            <span class="dvz_count"><field name="product_count"/> products</span>
+            <span class="dvz_count"><field name="transaction_count"/> entries</span>
+          </div>
+          <notebook>
+            <page string="Product Summary" name="dvz_products">
+              <p class="dvz_table_hint">One row per product, with services and other posted project expenses included. PO Quantity and Receipt Quantity use this project's PO-line allocation. Released/Used Stock = Purchased Quantity − Delivered Quantity (project balance, not warehouse on-hand). Quantity × Unit Cost amounts are reference values and do not change Total Posted Cost. Choose extra amounts and source links from the column selector.</p>
+              <field name="product_line_ids" nolabel="1" class="dvz_cost_table">
+                <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+                  <field name="row_number" string="No." optional="show"/>
+                  <field name="dvz_product_code" string="Product Code" optional="hide"/>
+                  <field name="dvz_product_description" string="Description" optional="hide"/>
+                  <field name="product_name" string="Product" optional="show"/>
+                  <field name="date" optional="hide"/>
+                  <field name="description" optional="hide"/>
+                  <field name="category" optional="hide"/>
+                  <field name="partner_ids" string="Suppliers" widget="many2many_tags" optional="hide"/>
+                  <field name="so_quantity_valid" column_invisible="1"/>
+                  <field name="so_delivered_qty" string="Delivered Quantity" invisible="not so_quantity_valid" optional="show" sum="Total Delivered Quantity"/>
+                  <field name="has_so_delivery_moves" string="SO Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
+                  <field name="po_ordered_quantity_valid" column_invisible="1"/>
+                  <field name="po_ordered_qty" string="Purchase Order Quantity" optional="show" invisible="not po_ordered_quantity_valid" sum="Total Purchased Quantity"/>
+                  <field name="po_full_ordered_quantity_valid" column_invisible="1"/>
+                  <field name="po_full_ordered_qty" string="Full PO Quantity" optional="hide" invisible="not po_full_ordered_quantity_valid" sum="Total Full PO Quantity"/>
+                  <field name="po_received_quantity_valid" column_invisible="1"/>
+                  <field name="po_received_qty" string="Receipt Quantity" optional="hide" invisible="not po_received_quantity_valid" sum="Total Allocated Received Quantity"/>
+                  <field name="po_full_received_quantity_valid" column_invisible="1"/>
+                  <field name="po_full_received_qty" string="Full Received Quantity" optional="hide" invisible="not po_full_received_quantity_valid" sum="Total Full Received Quantity"/>
+                  <field name="receipt_stock_qty_valid" column_invisible="1"/>
+                  <field name="receipt_stock_qty" string="Stock Qty" optional="hide" invisible="not receipt_stock_qty_valid" sum="Total Stock Qty" help="Receipt Quantity − Delivered Quantity for this project; not warehouse on-hand."/>
+                  <field name="stock_quantity_valid" column_invisible="1"/>
+                  <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Quantity − Delivered Quantity for this project in product UoM. Blank when quantity data is unavailable." sum="Total Released/Used Stock"/>
+                  <field name="accounting_quantity_valid" column_invisible="1"/>
+                  <field name="quantity" string="Accounting Quantity" sum="Total Accounting Quantity" column_invisible="1"/>
+                  <field name="uom_id" string="UoM" optional="hide"/>
+                  <field name="unit_cost_available" column_invisible="1"/>
+                  <field name="unit_cost" string="Unit Cost" optional="show" invisible="not unit_cost_available" widget="dvz_currency_prefix"/>
+                  <field name="so_delivered_amount_valid" column_invisible="1"/>
+                  <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Delivered Amount"/>
+                  <field name="po_ordered_amount_valid" column_invisible="1"/>
+                  <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Purchased Amount"/>
+                  <field name="po_received_amount_valid" column_invisible="1"/>
+                  <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="hide" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Quantity × Unit Cost. Excluded from Total Posted Cost."/>
+                  <field name="stock_amount_valid" column_invisible="1"/>
+                  <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost." sum="Total Stock Amount"/>
+                  <field name="purchase_ids" string="Full Purchase Orders" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchases', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete linked Purchase Orders."/>
+                  <field name="purchase_line_count" string="PO Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase_lines', 'icon': 'fa-list-ul', 'show_count': True}" help="Open only the exact PO lines used by this product summary."/>
+                  <field name="analytic_line_count" string="Analytic Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_analytic_lines', 'icon': 'fa-book', 'show_count': True}" help="Open only the analytic entries included in this product summary."/>
+                  <field name="move_ids" string="Bills / Journal" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_bills', 'icon': 'fa-file-text-o', 'use_relation_name': True}" help="Open the linked vendor bills and journal entries."/>
+                  <field name="source_count" string="Entries" optional="hide" sum="Total Cost Entries"/>
+                  <field name="source_line_ids" string="Cost Sources" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_sources', 'icon': 'fa-search-plus'}" help="Inspect the exact transactions that make up this product's posted cost."/>
+                  <field name="quantity_warning" string="Notes" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_sources', 'icon': 'fa-exclamation-triangle', 'icon_only': True, 'value_as_title': True, 'warning': True}" help="Inspect source records for unavailable quantities or unit costs."/>
+                  <field name="currency_id" column_invisible="1"/>
+                  <field name="amount" string="Posted Cost" optional="hide" widget="dvz_currency_prefix"/>
+                </list>
+              </field>
+            </page>
+            <page string="Cost Transactions" name="dvz_transactions">
+              <p class="dvz_table_hint">Each row is a posted analytic entry. SO, PO and Stock quantities and their reference amounts may repeat here. Released/Used Stock = Purchased Quantity − Delivered Quantity. Unit Cost uses Accounting Quantity; reference amounts do not change accounting costs.</p>
+              <field name="line_ids" nolabel="1" class="dvz_cost_table">
+                <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+                  <field name="row_number" string="No." optional="show"/>
+                  <field name="dvz_product_code" string="Product Code" optional="hide"/>
+                  <field name="dvz_product_description" string="Description" optional="hide"/>
+                  <field name="product_name" string="Product" optional="show"/>
+                  <field name="date" optional="hide"/>
+                  <field name="description" optional="hide"/>
+                  <field name="category" optional="show"/>
+                  <field name="other_expense_reason" string="Expense Type" optional="hide"/>
+                  <field name="partner_id" string="Supplier" optional="show"/>
+                  <field name="so_delivered_qty" string="Delivered Quantity" optional="show"/>
+                  <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
+                  <field name="has_so_delivery_moves" string="SO Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
+                  <field name="po_ordered_qty" optional="show" string="Purchase Order Quantity"/>
+                  <field name="po_full_ordered_qty" string="Full PO Quantity" optional="hide"/>
+                  <field name="po_project_percent" string="Project Allocation %" optional="hide"/>
+                  <field name="po_received_qty" optional="hide" string="Receipt Quantity"/>
+                  <field name="po_full_received_qty" string="Full Received Quantity" optional="hide"/>
+                  <field name="stock_quantity_valid" column_invisible="1"/>
+                  <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Quantity − Delivered Quantity for this project in product UoM. Blank when quantity data is unavailable."/>
+                  <field name="stock_uom_id" string="Stock UoM" column_invisible="1"/>
+                  <field name="po_uom_id" string="PO Quantity UoM" column_invisible="1"/>
+                  <field name="quantity" string="Accounting Quantity" column_invisible="1"/>
+                  <field name="uom_id" string="UoM" optional="hide"/>
+                  <field name="unit_cost" string="Unit Cost" optional="show" widget="dvz_currency_prefix"/>
+                  <field name="so_delivered_amount_valid" column_invisible="1"/>
+                  <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="po_ordered_amount_valid" column_invisible="1"/>
+                  <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="po_received_amount_valid" column_invisible="1"/>
+                  <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="hide" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Quantity × Unit Cost. Excluded from Total Posted Cost."/>
+                  <field name="stock_amount_valid" column_invisible="1"/>
+                  <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+                  <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
+                  <field name="po_line_id" string="PO Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase_line', 'icon': 'fa-list-ul'}" help="Open only the exact Purchase Order line behind this transaction."/>
+                  <field name="analytic_line_id" string="Analytic Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_analytic_line', 'icon': 'fa-book'}" help="Open only the exact analytic entry behind this transaction."/>
+                  <field name="journal_item_id" string="Journal Item" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_journal_item', 'icon': 'fa-search'}" help="Open the exact posted journal item."/>
+                  <field name="move_id" string="Bill / Journal" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_bill', 'icon': 'fa-file-text-o', 'use_relation_name': True}" help="Open the complete vendor bill or journal entry."/>
+                  <field name="payment_status" optional="hide"/>
+                  <field name="cost_source" optional="hide"/>
+                  <field name="currency_id" column_invisible="1"/>
+                  <field name="amount" string="Posted Cost" optional="hide" widget="dvz_currency_prefix"/>
+                </list>
+              </field>
+            </page>
+          </notebook>
+          <div class="dvz_scope_note">
+            <field name="note" nolabel="1"/>
+          </div>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="actual_cost_source_list" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.sources.list</field>
+    <field name="model">dvz.delivery.cost.summary.line</field>
+    <field name="arch" type="xml">
+      <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+        <field name="row_number" string="No." optional="show"/>
+        <field name="dvz_product_code" string="Product Code" optional="hide"/>
+        <field name="dvz_product_description" string="Description" optional="hide"/>
+        <field name="product_name" string="Product" optional="show"/>
+        <field name="date" optional="hide"/>
+        <field name="description" optional="hide"/>
+        <field name="category" optional="show"/>
+        <field name="other_expense_reason" string="Expense Type" optional="hide"/>
+        <field name="partner_id" string="Supplier" optional="show"/>
+        <field name="so_delivered_qty" string="Delivered Quantity" optional="show"/>
+        <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
+        <field name="has_so_delivery_moves" string="SO Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
+        <field name="po_ordered_qty" optional="show" string="Purchase Order Quantity"/>
+        <field name="po_full_ordered_qty" string="Full PO Quantity" optional="hide"/>
+        <field name="po_project_percent" string="Project Allocation %" optional="hide"/>
+        <field name="po_received_qty" optional="hide" string="Receipt Quantity"/>
+        <field name="po_full_received_qty" string="Full Received Quantity" optional="hide"/>
+        <field name="stock_quantity_valid" column_invisible="1"/>
+        <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Quantity − Delivered Quantity for this project in product UoM. Blank when quantity data is unavailable."/>
+        <field name="stock_uom_id" string="Stock UoM" column_invisible="1"/>
+        <field name="po_uom_id" string="PO Quantity UoM" column_invisible="1"/>
+        <field name="quantity" string="Accounting Quantity" column_invisible="1"/>
+        <field name="uom_id" string="UoM" optional="hide"/>
+        <field name="unit_cost" string="Unit Cost" optional="show" widget="dvz_currency_prefix"/>
+        <field name="so_delivered_amount_valid" column_invisible="1"/>
+        <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+        <field name="po_ordered_amount_valid" column_invisible="1"/>
+        <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+        <field name="po_received_amount_valid" column_invisible="1"/>
+        <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="hide" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Quantity × Unit Cost. Excluded from Total Posted Cost."/>
+        <field name="stock_amount_valid" column_invisible="1"/>
+        <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+        <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
+        <field name="po_line_id" string="PO Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase_line', 'icon': 'fa-list-ul'}" help="Open only the exact Purchase Order line behind this transaction."/>
+        <field name="analytic_line_id" string="Analytic Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_analytic_line', 'icon': 'fa-book'}" help="Open only the exact analytic entry behind this transaction."/>
+        <field name="journal_item_id" string="Journal Item" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_journal_item', 'icon': 'fa-search'}" help="Open the exact posted journal item."/>
+        <field name="move_id" string="Bill / Journal" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_bill', 'icon': 'fa-file-text-o', 'use_relation_name': True}" help="Open the complete vendor bill or journal entry."/>
+        <field name="payment_status" optional="hide"/>
+        <field name="cost_source" optional="hide"/>
+        <field name="currency_id" column_invisible="1"/>
+        <field name="amount" string="Posted Cost" optional="hide" widget="dvz_currency_prefix"/>
+      </list>
+    </field>
+  </record>
+  <record id="actual_cost_other_expense_list" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.other.expenses.list</field>
+    <field name="model">dvz.delivery.cost.summary.line</field>
+    <field name="priority" eval="60"/>
+    <field name="arch" type="xml">
+      <list string="Other Expenses" create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+        <field name="row_number" string="No." optional="show"/>
+        <field name="dvz_product_code" string="Product Code" optional="hide"/>
+        <field name="dvz_product_description" string="Description" optional="hide"/>
+                  <field name="product_name" string="Product" optional="show"/>
+        <field name="date" optional="hide"/>
+        <field name="description" optional="hide"/>
+        <field name="other_expense_reason" string="Expense Type" optional="show"/>
+        <field name="expense_account_id" string="Expense Account" optional="show"/>
+        <field name="partner_id" string="Supplier" optional="show"/>
+        <field name="move_id" string="Bill / Journal" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_bill', 'icon': 'fa-file-text-o', 'use_relation_name': True}" help="Open the complete vendor bill or journal entry."/>
+        <field name="analytic_line_id" string="Analytic Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_analytic_line', 'icon': 'fa-book'}" help="Open only the exact analytic entry behind this transaction."/>
+        <field name="journal_item_id" string="Journal Item" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_journal_item', 'icon': 'fa-search'}" help="Open the exact posted journal item."/>
+        <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
+        <field name="po_line_id" string="PO Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase_line', 'icon': 'fa-list-ul'}" help="Open only the exact Purchase Order line behind this transaction."/>
+        <field name="payment_status" optional="hide"/>
+        <field name="currency_id" column_invisible="1"/>
+        <field name="amount" string="Posted Cost" optional="hide" widget="dvz_currency_prefix"/>
+      </list>
+    </field>
+  </record>
+  <record id="actual_cost_source_form" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.source.form</field>
+    <field name="model">dvz.delivery.cost.summary.line</field>
+    <field name="arch" type="xml">
+      <form string="Cost Source" create="0" edit="0" delete="0">
+        <header>
+          <button name="action_open_purchase" type="object" string="Full PO" invisible="not purchase_id"/>
+          <button name="action_open_purchase_line" type="object" string="PO Line" invisible="not po_line_id"/>
+          <button name="action_open_analytic_line" type="object" string="Analytic Line" invisible="not analytic_line_id"/>
+          <button name="action_open_journal_item" type="object" string="Journal Item" invisible="not journal_item_id"/>
+          <button name="action_open_bill" type="object" string="Bill / Journal" invisible="not move_id"/>
+        </header>
+        <sheet>
+          <group>
+            <group>
+              <field name="row_number"/>
+              <field name="dvz_product_code"/>
+              <field name="product_name"/>
+              <field name="date"/>
+              <field name="description"/>
+              <field name="partner_id"/>
+              <field name="category"/>
+              <field name="other_expense_reason" string="Expense Type" invisible="not other_expense_reason"/>
+            </group>
+            <group>
+              <field name="currency_id" invisible="1"/>
+              <field name="so_delivered_qty"/>
+              <field name="po_ordered_qty" string="Purchase Order Quantity"/>
+              <field name="po_full_ordered_qty" string="Full PO Quantity"/>
+              <field name="po_project_percent" string="Project Allocation %"/>
+              <field name="po_received_qty" string="Receipt Quantity"/>
+              <field name="po_full_received_qty" string="Full Received Quantity"/>
+              <field name="stock_quantity_valid" invisible="1"/>
+              <field name="stock_qty" string="Released/Used Stock" invisible="not stock_quantity_valid" help="Purchased Quantity − Delivered Quantity for this project in product UoM. Blank when quantity data is unavailable."/>
+              <field name="stock_uom_id" string="Stock UoM" invisible="1"/>
+              <field name="quantity" string="Accounting Quantity" invisible="1"/>
+              <field name="uom_id" invisible="1"/>
+              <field name="unit_cost" string="Unit Cost" widget="dvz_currency_prefix"/>
+              <field name="amount" string="Posted Cost" invisible="1" widget="dvz_currency_prefix"/>
+            </group>
+          </group>
+          <group string="Reference Amounts">
+            <field name="so_delivered_amount_valid" invisible="1"/>
+            <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" invisible="not so_delivered_amount_valid" help="Delivered Quantity × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_ordered_amount_valid" invisible="1"/>
+            <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" invisible="not po_ordered_amount_valid" help="Purchased Quantity × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_received_amount_valid" invisible="1"/>
+            <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Quantity × Unit Cost. Excluded from Total Posted Cost."/>
+            <field name="stock_amount_valid" invisible="1"/>
+            <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" invisible="not stock_amount_valid" help="Released/Used Stock × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+          </group>
+          <group string="Exact Source Records">
+            <field name="purchase_id"/>
+            <field name="po_line_id"/>
+            <field name="analytic_line_id"/>
+            <field name="journal_item_id"/>
+            <field name="move_id"/>
+            <field name="expense_account_id"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="actual_cost_product_form" model="ir.ui.view">
+    <field name="name">dvz.actual.cost.product.form</field>
+    <field name="model">dvz.delivery.cost.product.line</field>
+    <field name="arch" type="xml">
+      <form string="Product Cost" create="0" edit="0" delete="0">
+        <header>
+          <button name="action_open_purchases" type="object" string="Full POs" invisible="not purchase_ids"/>
+          <button name="action_open_purchase_lines" type="object" string="PO Lines" invisible="not purchase_line_count"/>
+          <button name="action_open_analytic_lines" type="object" string="Analytic Lines" invisible="not analytic_line_count"/>
+          <button name="action_open_sources" type="object" string="Cost Sources"/>
+          <button name="action_open_so_delivered_moves" type="object" string="Delivery Lines" invisible="not has_so_delivery_moves"/>
+        </header>
+        <sheet>
+          <h1>
+            <field name="product_name"/>
+          </h1>
+          <group>
+            <group>
+              <field name="row_number"/>
+              <field name="dvz_product_code"/>
+              <field name="category"/>
+              <field name="partner_ids" widget="many2many_tags"/>
+              <field name="purchase_ids" widget="many2many_tags"/>
+              <field name="purchase_line_count"/>
+              <field name="analytic_line_count"/>
+            </group>
+            <group>
+              <field name="currency_id" invisible="1"/>
+              <field name="so_quantity_valid" invisible="1"/>
+              <field name="so_delivered_qty" invisible="not so_quantity_valid"/>
+              <field name="po_ordered_quantity_valid" invisible="1"/>
+              <field name="po_ordered_qty" invisible="not po_ordered_quantity_valid" string="Purchase Order Quantity"/>
+              <field name="po_full_ordered_quantity_valid" invisible="1"/>
+              <field name="po_full_ordered_qty" string="Full PO Quantity" invisible="not po_full_ordered_quantity_valid"/>
+              <field name="po_received_quantity_valid" invisible="1"/>
+              <field name="po_received_qty" invisible="not po_received_quantity_valid" string="Receipt Quantity"/>
+              <field name="po_full_received_quantity_valid" invisible="1"/>
+              <field name="po_full_received_qty" string="Full Received Quantity" invisible="not po_full_received_quantity_valid"/>
+              <field name="stock_quantity_valid" invisible="1"/>
+              <field name="stock_qty" string="Released/Used Stock" invisible="not stock_quantity_valid" help="Purchased Quantity − Delivered Quantity for this project in product UoM. Blank when quantity data is unavailable."/>
+              <field name="accounting_quantity_valid" invisible="1"/>
+              <field name="quantity" string="Accounting Quantity" invisible="1"/>
+              <field name="uom_id" invisible="1"/>
+              <field name="unit_cost_available" invisible="1"/>
+              <field name="unit_cost" string="Unit Cost" invisible="not unit_cost_available" widget="dvz_currency_prefix"/>
+              <field name="amount" string="Posted Cost" invisible="1" widget="dvz_currency_prefix"/>
+              <field name="has_so_delivery_moves" invisible="1"/>
+              <field name="source_count"/>
+            </group>
+          </group>
+          <group string="Reference Amounts">
+            <field name="so_delivered_amount_valid" invisible="1"/>
+            <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" invisible="not so_delivered_amount_valid" help="Delivered Quantity × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_ordered_amount_valid" invisible="1"/>
+            <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" invisible="not po_ordered_amount_valid" help="Purchased Quantity × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+            <field name="po_received_amount_valid" invisible="1"/>
+            <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Quantity × Unit Cost. Excluded from Total Posted Cost."/>
+            <field name="stock_amount_valid" invisible="1"/>
+            <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" invisible="not stock_amount_valid" help="Released/Used Stock × Unit Cost, with UoM conversion where needed. This reference value does not change Total Posted Cost."/>
+          </group>
+          <field name="quantity_warning" nolabel="1" invisible="not quantity_warning"/>
+          <field name="source_line_ids" nolabel="1">
+            <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+              <field name="row_number" string="No." optional="show"/>
+              <field name="dvz_product_code" string="Product Code" optional="hide"/>
+              <field name="dvz_product_description" string="Description" optional="hide"/>
+              <field name="product_name" string="Product" optional="show"/>
+              <field name="date" optional="hide"/>
+              <field name="description" optional="hide"/>
+              <field name="category" optional="show"/>
+              <field name="other_expense_reason" string="Expense Type" optional="hide"/>
+              <field name="partner_id" string="Supplier" optional="show"/>
+              <field name="so_delivered_qty" string="Delivered Quantity" optional="show"/>
+              <field name="so_uom_id" string="SO Qty UoM" column_invisible="1"/>
+              <field name="has_so_delivery_moves" string="SO Lines" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_so_delivered_moves', 'icon': 'fa-truck'}" help="Open only this product's completed customer delivery lines."/>
+              <field name="po_ordered_qty" optional="show" string="Purchase Order Quantity"/>
+              <field name="po_full_ordered_qty" string="Full PO Quantity" optional="hide"/>
+              <field name="po_project_percent" string="Project Allocation %" optional="hide"/>
+              <field name="po_received_qty" optional="hide" string="Receipt Quantity"/>
+              <field name="po_full_received_qty" string="Full Received Quantity" optional="hide"/>
+              <field name="stock_quantity_valid" column_invisible="1"/>
+              <field name="stock_qty" string="Released/Used Stock" optional="show" invisible="not stock_quantity_valid" help="Purchased Quantity − Delivered Quantity for this project in product UoM. Blank when quantity data is unavailable."/>
+              <field name="stock_uom_id" string="Stock UoM" column_invisible="1"/>
+              <field name="po_uom_id" string="PO Quantity UoM" column_invisible="1"/>
+              <field name="quantity" string="Accounting Quantity" column_invisible="1"/>
+              <field name="uom_id" string="UoM" optional="hide"/>
+              <field name="unit_cost" string="Unit Cost" optional="show" widget="dvz_currency_prefix"/>
+              <field name="so_delivered_amount_valid" column_invisible="1"/>
+              <field name="so_delivered_amount" string="Delivered Amount" widget="dvz_currency_prefix" optional="show" invisible="not so_delivered_amount_valid" help="Reference only: Delivered Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+              <field name="po_ordered_amount_valid" column_invisible="1"/>
+              <field name="po_ordered_amount" string="PO Amount" widget="dvz_currency_prefix" optional="show" invisible="not po_ordered_amount_valid" help="Reference only: Purchased Quantity × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+              <field name="po_received_amount_valid" column_invisible="1"/>
+              <field name="po_received_amount" string="Receipt Amount" widget="dvz_currency_prefix" optional="hide" invisible="not po_received_amount_valid" help="Reference only: project-allocated Receipt Quantity × Unit Cost. Excluded from Total Posted Cost."/>
+              <field name="stock_amount_valid" column_invisible="1"/>
+              <field name="stock_amount" string="Stock Amount" widget="dvz_currency_prefix" optional="show" invisible="not stock_amount_valid" help="Reference only: Released/Used Stock × Unit Cost, with UoM conversion where needed. Excluded from Total Posted Cost."/>
+              <field name="purchase_id" string="Full Purchase Order" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase', 'icon': 'fa-external-link', 'use_relation_name': True}" help="Open the complete Purchase Order."/>
+              <field name="po_line_id" string="PO Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_purchase_line', 'icon': 'fa-list-ul'}" help="Open only the exact Purchase Order line behind this transaction."/>
+              <field name="analytic_line_id" string="Analytic Line" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_analytic_line', 'icon': 'fa-book'}" help="Open only the exact analytic entry behind this transaction."/>
+              <field name="journal_item_id" string="Journal Item" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_journal_item', 'icon': 'fa-search'}" help="Open the exact posted journal item."/>
+              <field name="move_id" string="Bill / Journal" widget="dvz_cost_action" optional="hide" options="{'method': 'action_open_bill', 'icon': 'fa-file-text-o', 'use_relation_name': True}" help="Open the complete vendor bill or journal entry."/>
+              <field name="payment_status" optional="hide"/>
+              <field name="cost_source" optional="hide"/>
+              <field name="currency_id" column_invisible="1"/>
+              <field name="amount" string="Posted Cost" optional="hide" widget="dvz_currency_prefix"/>
+            </list>
+          </field>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="actual_cost_summary_action" model="ir.actions.act_window">
+    <field name="name">Project Costing</field>
+    <field name="res_model">dvz.delivery.cost.summary</field>
+    <field name="view_mode">form</field>
+  </record>
+  <menuitem id="actual_cost_summary_menu" name="Project Costing" parent="sale.menu_sale_report" action="actual_cost_summary_action" groups="account.group_account_user,account.group_account_manager" sequence="46"/>
+  <record id="actual_cost_sale_form" model="ir.ui.view">
+    <field name="name">sale.order.actual.cost.summary</field>
+    <field name="model">sale.order</field>
+    <field name="inherit_id" ref="sale.view_order_form"/>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_dvz_actual_cost_summary" type="object" class="oe_stat_button" icon="fa-calculator" string="Project Costing" groups="account.group_account_user,account.group_account_manager"/>
+      </xpath>
+    </field>
+  </record>
+  <menuitem id="costing_summary_shortcut" name="Project Costing" parent="costing_root_menu" action="actual_cost_summary_action" groups="account.group_account_user,account.group_account_manager" sequence="20"/>
+</odoo>

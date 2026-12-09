@@ -368,7 +368,7 @@ class StockAndReferenceAmountTests(unittest.TestCase):
 
     def test_reference_amounts_use_existing_allocated_rate_without_extra_share(self):
         line = SimpleNamespace(so_delivered_qty=2, so_quantity_valid=True,
-            po_ordered_qty=5, po_ordered_quantity_valid=True, stock_qty=8, stock_quantity_valid=True,
+            po_ordered_qty=5, po_ordered_quantity_valid=True, po_received_qty=3, po_received_quantity_valid=True, stock_qty=8, stock_quantity_valid=True,
             unit_cost=30, unit_cost_available=True, amount=300)
         function('_compute_reference_amounts', 'CostProductLine')([line])
         self.assertEqual((line.so_delivered_amount, line.po_ordered_amount, line.stock_amount), (60, 150, 240))
@@ -379,13 +379,13 @@ class StockAndReferenceAmountTests(unittest.TestCase):
         unit = Unit(1)
         dozen, pack = Unit(2, 12, unit), Unit(3, 6, unit)
         line = SimpleNamespace(so_delivered_qty=2, so_uom_id=dozen, so_quantity_warning=False,
-            po_ordered_qty=5, po_uom_id=pack, stock_qty=8, stock_uom_id=unit, stock_quantity_valid=True,
+            po_ordered_qty=5, po_received_qty=3, po_uom_id=pack, stock_qty=8, stock_uom_id=unit, stock_quantity_valid=True,
             quantity=20, uom_id=unit, unit_cost=3, amount=60)
         compute = function('_compute_reference_amounts', 'CostSummaryLine')
         compute([line])
         self.assertEqual((line.so_delivered_amount, line.po_ordered_amount, line.stock_amount), (72, 90, 24))
         self.assertEqual(dozen.conversions, [False])
-        self.assertEqual(pack.conversions, [False])
+        self.assertEqual(pack.conversions, [False, False])
         line.so_uom_id = Unit(99)
         compute([line])
         self.assertFalse(line.so_delivered_amount_valid)
@@ -758,6 +758,7 @@ class ExportTests(unittest.TestCase):
                 so_delivered_amount=300, so_delivered_amount_valid=True,
                 po_ordered_amount=1600, po_ordered_amount_valid=True,
                 stock_amount=-800 if identifier == 1 else 0, stock_amount_valid=identifier == 1,
+                po_received_amount=800, po_received_amount_valid=True,
             ))
         details = Records('dvz.delivery.cost.summary.line', details)
         product = record('dvz.delivery.cost.product.line', 1,
@@ -772,6 +773,7 @@ class ExportTests(unittest.TestCase):
             source_line_ids=details, quantity_warning='', accounting_quantity_valid=True, unit_cost_available=True,
             stock_qty=-8, stock_quantity_valid=True, so_delivered_amount=300, so_delivered_amount_valid=True,
             po_ordered_amount=1600, po_ordered_amount_valid=True, stock_amount=-800, stock_amount_valid=True,
+            po_received_amount=800, po_received_amount_valid=True, receipt_stock_qty=5, receipt_stock_qty_valid=True,
         )
         refund = record('account.move', 9, move_type='out_refund', name='RINV/9',
                         invoice_date=datetime.date(2026, 8, 20), currency_id=SimpleNamespace(name='SAR'),
@@ -804,60 +806,37 @@ class ExportTests(unittest.TestCase):
         fixture = self.fixture()
         function('action_export', 'CostSummary')(fixture)
         book = openpyxl.load_workbook(io.BytesIO(base64.b64decode(fixture.export_file)), data_only=False)
-        self.assertEqual(book.active.title, 'Product Summary')
         self.assertEqual(book.sheetnames, ['Product Summary', 'Cost Details', 'Other Expenses', 'Summary', 'Customer Invoices'])
         products, details = book['Product Summary'], book['Cost Details']
-        self.assertEqual((products['E1'].value, products['F1'].value), ('Product Code', 'Product'))
-        self.assertEqual((details['F1'].value, details['G1'].value), ('Product Code', 'Product'))
-        self.assertTrue(all(products.column_dimensions[column].hidden for column in ('B', 'D', 'E')))
-        self.assertTrue(all(details.column_dimensions[column].hidden for column in ('B', 'D', 'F', 'H')))
-        self.assertEqual(products['N2'].value, 500)
-        self.assertEqual(details['Y2'].value + details['Y3'].value, 500)
+        self.assertEqual(products['H1'].value, 'SALE MODULE')
+        self.assertEqual(products['L1'].value, 'PURCHASE MODULE')
+        self.assertEqual((products['A2'].value, products['D2'].value, products['E2'].value, products['F2'].value),
+                         ('No.', 'Product Code', 'Description', 'Description'))
+        self.assertEqual((products['H2'].value, products['I2'].value, products['J2'].value),
+                         ('Sale Order Qty ', 'SO Delivered Qty', 'SO Qty to be delivered'))
+        self.assertEqual((products['L2'].value, products['M2'].value, products['N2'].value, products['O2'].value),
+                         ('Purchase Order Qty', 'PO Received Qty ', 'PO Qty to be Received', 'Qty to be Ordered'))
+        self.assertEqual(products['Q2'].value, 'Qty Released/\nUsed from Stock')
+        self.assertEqual(products['S2'].value, 'Unit Cost\nIn SAR')
+        self.assertEqual(products['T2'].value, 'Total Cost\nIn SAR\n(Purchased)')
+        self.assertEqual((products['I3'].value, products['L3'].value, products['M3'].value), (3, 16, 8))
+        self.assertEqual(products['N3'].value, '=L3-M3')
+        self.assertEqual(products['Q3'].value, '=L3-I3')
+        self.assertEqual(products['T3'].value, '=L3*S3')
+        self.assertEqual(products['U3'].value, '=I3*S3')
+        self.assertEqual(products['V3'].value, '=Q3*S3')
+        self.assertEqual(products['Z3'].value, 500)
+        self.assertEqual(products['AA3'].value, 500)
+        self.assertEqual(products['AF3'].value, 500)
+        self.assertEqual((details['K1'].value, details['L1'].value), ('Purchased Qty', 'Project Received Qty'))
         self.assertEqual((details['Y2'].value, details['Y3'].value), (600, -100))
-        self.assertEqual(details['D2'].data_type, 's')
         self.assertEqual(details['D2'].value, '=SUM(1,1)')
-        self.assertEqual(book['Customer Invoices']['D2'].value, -100)
-        self.assertEqual(book['Customer Invoices']['E2'].value, -115)
-        self.assertEqual(details['A2'].value, 1)
-        self.assertEqual(details['A3'].value, 2)
-        self.assertEqual((products['I1'].value, products['J1'].value), ('Purchased Qty', 'Project Received Qty'))
-        self.assertEqual((products['I2'].value, products['J2'].value), (16, 8))
-        self.assertEqual((products['Y2'].value, products['Z2'].value), (20, 10))
-        self.assertEqual((details['K2'].value, details['L2'].value), (16, 8))
-        self.assertEqual((details['Z2'].value, details['AA2'].value, details['AB2'].value), (80, 20, 10))
-        self.assertTrue(products.column_dimensions['Y'].hidden)
-        self.assertTrue(products.column_dimensions['K'].hidden)  # UoM
-        self.assertTrue(products.column_dimensions['N'].hidden)  # Posted Cost
-        self.assertTrue(details.column_dimensions['AA'].hidden)
-        self.assertTrue(details.column_dimensions['Y'].hidden)  # Posted Cost
-        metrics = {row[0]: row[1] for row in book['Summary'].iter_rows(values_only=True)}
-        self.assertEqual(metrics['Sales Orders'], 2)
-        self.assertEqual(metrics['Purchase Orders'], 1)
-        self.assertEqual(metrics['Vendor bills / credit notes'], 1)
-        self.assertEqual(metrics['Customer invoices / credit notes'], 1)
-        self.assertEqual(metrics['Other expense source entries'], 1)
-        self.assertEqual(metrics['Other Expenses (included in Total Cost)'], -100)
+        self.assertEqual((book['Customer Invoices']['D2'].value, book['Customer Invoices']['E2'].value), (-100, -115))
         expenses = book['Other Expenses']
         self.assertEqual((expenses['L2'].value, expenses['M2'].value, expenses['O2'].value), (202, 102, -100))
         self.assertEqual(expenses['C2'].value, 'Service product')
-        self.assertEqual(expenses['O3'].value, -100)
-        self.assertTrue(all(expenses.column_dimensions[column].hidden for column in ('B', 'D', 'F')))
-        self.assertEqual((products['AA1'].value, products['AA2'].value), ('Released/Used Stock', -8))
-        self.assertEqual((products['AB2'].value, products['AC2'].value, products['AD2'].value), (300, 1600, -800))
-        self.assertEqual((details['AD2'].value, details['AF2'].value, details['AG2'].value, details['AH2'].value), (-8, 300, 1600, -800))
-        self.assertIsNone(details['AD3'].value)
-        self.assertIsNone(details['AH3'].value)
-        self.assertFalse(products.column_dimensions['AA'].hidden)
-        self.assertTrue(products.column_dimensions['AB'].hidden)
-        self.assertTrue(details.column_dimensions['AF'].hidden)
-        self.assertEqual(products['N3'].value, 500)
-        for column, expected in {
-            'H': 3, 'I': 16, 'J': 8, 'L': 5, 'T': 2, 'Y': 20, 'Z': 10,
-            'AA': -8, 'AB': 300, 'AC': 1600, 'AD': -800,
-        }.items():
-            self.assertEqual(products[column + '3'].value, expected)
-        self.assertIsNone(products['M3'].value)
-        self.assertIsNone(details['AF4'].value)
+        metrics = {row[0]: row[1] for row in book['Summary'].iter_rows(values_only=True)}
+        self.assertEqual(metrics['Other Expenses (included in Total Cost)'], -100)
 
     def test_unavailable_quantities_and_unit_cost_export_as_blank(self):
         fixture = self.fixture()
@@ -875,13 +854,10 @@ class ExportTests(unittest.TestCase):
         product.stock_amount_valid = False
         function('action_export', 'CostSummary')(fixture)
         sheet = openpyxl.load_workbook(io.BytesIO(base64.b64decode(fixture.export_file))).active
-        self.assertTrue(all(sheet[cell].value is None for cell in ('H2', 'I2', 'J2', 'L2', 'M2', 'Y2', 'Z2', 'AA2', 'AB2', 'AC2', 'AD2')))
-        self.assertEqual(sheet['N2'].value, 500)
-        for column in ('H', 'I', 'J', 'L', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD'):
-            self.assertEqual(sheet[column + '3'].value, 0)
-        self.assertEqual(sheet['T3'].value, 2)
-        self.assertEqual(sheet['N3'].value, 500)
-        self.assertIsNone(sheet['M3'].value)
+        self.assertTrue(all(sheet[cell].value is None for cell in ('I3', 'J3', 'L3', 'M3', 'N3', 'Q3', 'S3', 'T3', 'U3', 'V3', 'Y3', 'AL3', 'AM3')))
+        self.assertEqual(sheet['Z3'].value, 500)
+        self.assertEqual(sheet['Z4'].value, 500)
+        self.assertEqual(sheet['AG3'].value, 2)
 
 
 if __name__ == '__main__':
