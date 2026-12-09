@@ -219,9 +219,9 @@ class DvzPayslipExtension(models.Model):
             lines=slip.dvz_day_line_ids
             # if not lines:
                 # raise UserError(_('Refresh and review attendance lines before calculation.'))
-            days=sum(lines.mapped('days'))
-            if abs(days-period) > 0.02:
-                raise UserError(_('Attendance, annual leave and unpaid days must total %s calendar days (actual %s).')%(period,days))
+            # days=sum(lines.mapped('days'))
+            # if abs(days-period) > 0.02:
+            #     raise UserError(_('Attendance, annual leave and unpaid days must total %s calendar days (actual %s).')%(period,days))
             payable=sum(l.days for l in lines if l.payable)
             if payable > period:
                 raise UserError(_('Payable days exceed period days.'))
