@@ -27,3 +27,9 @@ access_dvz_run_hr_manager,run hr manager,model_dvz_payroll_run,hr.group_hr_manag
 access_dvz_run_line_hr_manager,run_line hr manager,model_dvz_payroll_run_line,hr.group_hr_manager,1,1,1,1
 access_dvz_manual_line_hr_manager,manual_line hr manager,model_dvz_payroll_manual_line,hr.group_hr_manager,1,1,1,1
 access_dvz_fbr_opening_hr_manager,fbr_opening hr manager,model_dvz_employee_fbr_opening,hr.group_hr_manager,1,1,1,1
+access_dvz_review_hr_user,salary reviews hr user,model_dvz_employee_salary_review,hr.group_hr_user,1,1,1,0
+access_dvz_review_hr_manager,salary reviews hr manager,model_dvz_employee_salary_review,hr.group_hr_manager,1,1,1,1
+access_dvz_review_payroll_user,salary reviews payroll user,model_dvz_employee_salary_review,dvz_payroll_components.group_dvz_payroll_user,1,1,1,0
+access_dvz_review_payroll_manager,salary reviews payroll manager,model_dvz_employee_salary_review,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_decision_hr_manager,decision wizard hr manager,model_dvz_salary_review_decision,hr.group_hr_manager,1,1,1,1
+access_dvz_decision_payroll_manager,decision wizard payroll manager,model_dvz_salary_review_decision,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1

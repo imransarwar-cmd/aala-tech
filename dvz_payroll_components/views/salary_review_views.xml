@@ -1,0 +1,48 @@
+<odoo>
+<record id="view_dvz_salary_review_form" model="ir.ui.view">
+  <field name="name">dvz.salary.review.form</field>
+  <field name="model">dvz.employee.salary.review</field>
+  <field name="arch" type="xml">
+    <form string="Salary Review">
+      <header>
+        <button name="action_submit" type="object" string="Submit for Approval" class="btn-primary" invisible="state != 'draft'"/>
+        <button name="action_approve_prompt" type="object" string="Approve" class="btn-primary" invisible="state != 'pending'" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+        <button name="action_reject_prompt" type="object" string="Reject" invisible="state != 'pending'" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+        <button name="action_return_draft" type="object" string="Return to Draft" invisible="state != 'rejected'" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+        <field name="state" widget="statusbar" statusbar_visible="draft,pending,approved,rejected"/>
+      </header>
+      <sheet>
+        <group><group><field name="employee_id" readonly="state != 'draft'"/>
+          <field name="review_type" readonly="state != 'draft'"/>
+          <field name="effective_date" readonly="state != 'draft'"/></group>
+        <group><field name="currency_id" invisible="1"/>
+          <field name="current_wage" readonly="1"/>
+          <field name="proposed_wage" readonly="state != 'draft'"/>
+          <field name="increase_amount" readonly="1"/>
+          <field name="increase_percent" readonly="1"/></group></group>
+        <group><field name="reason" readonly="state != 'draft'"/></group>
+        <group string="Approval Audit" invisible="state == 'draft'">
+          <group><field name="requested_by"/><field name="requested_on"/></group>
+          <group><field name="decided_by"/><field name="decided_on"/><field name="decision_remark"/></group>
+        </group>
+        <div class="text-muted">Approval schedules a salary change for HR processing; it does not immediately overwrite Odoo Wage or historical payslips.</div>
+      </sheet>
+    </form>
+  </field>
+</record>
+<record id="view_dvz_salary_review_list" model="ir.ui.view">
+  <field name="name">dvz.salary.review.list</field>
+  <field name="model">dvz.employee.salary.review</field>
+  <field name="arch" type="xml"><list><field name="employee_id"/><field name="review_type"/><field name="effective_date"/><field name="current_wage"/><field name="proposed_wage"/><field name="state" widget="badge"/></list></field>
+</record>
+<record id="view_dvz_salary_review_decision_form" model="ir.ui.view">
+  <field name="name">dvz.salary.review.decision.form</field>
+  <field name="model">dvz.salary.review.decision</field>
+  <field name="arch" type="xml"><form string="Confirm Salary Review Decision">
+    <group><field name="review_id"/><field name="decision"/>
+    <field name="remark" placeholder="Required for rejection; optional for approval"/></group>
+    <footer><button name="action_confirm" type="object" string="Confirm Decision" class="btn-primary"/>
+    <button string="Go Back" special="cancel" class="btn-secondary"/></footer>
+  </form></field>
+</record>
+</odoo>

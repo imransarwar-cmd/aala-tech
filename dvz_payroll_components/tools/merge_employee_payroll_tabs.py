@@ -54,7 +54,18 @@ def make_merge_arch(existing_arch, combined_arch):
     outer.append(content)
     xpath = etree.Element('xpath', expr=payroll_xpath, position='inside')
     xpath.append(outer)
-    merge_arch = etree.tostring(xpath, encoding='unicode')
+    # Also insert a copy of the Salary Reviews nested tab BEFORE the first
+    # native Payroll page element, keeping approvals visible without scrolling.
+    reviews = original.xpath(".//page[@name='dvz_employee_salary_components']/notebook[@name='dvz_payroll_quick_notebook']")
+    if len(reviews) == 1 and len(target[0]):
+        first_child = etree.Element('xpath', expr=payroll_xpath + '/*[1]', position='before')
+        first_child.append(copy.deepcopy(reviews[0]))
+        # Don't insert the same notebook again inside the rest of custom fields.
+        for old in content.xpath("./notebook[@name='dvz_payroll_quick_notebook']"):
+            content.remove(old)
+        merge_arch = etree.tostring(first_child, encoding='unicode') + etree.tostring(xpath, encoding='unicode')
+    else:
+        merge_arch = etree.tostring(xpath, encoding='unicode')
     details = _pages(combined, 'Payslip Details')
     hide_arch = None
     if len(details) == 1:

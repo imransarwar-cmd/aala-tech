@@ -233,6 +233,7 @@ class DvzPayrollEmployee(models.Model):
     _inherit = 'hr.employee'
 
     dvz_component_ids = fields.One2many('dvz.employee.component', 'employee_id', string='Payroll Components', groups='hr.group_hr_user')
+    dvz_salary_review_ids = fields.One2many('dvz.employee.salary.review', 'employee_id', string='Salary Reviews')
     dvz_payroll_currency_id = fields.Many2one('res.currency', string='Expected Payroll Currency', compute='_compute_dvz_payroll_currency')
     dvz_payroll_currency_warning = fields.Char(string='Payroll Currency Warning', compute='_compute_dvz_payroll_currency')
 

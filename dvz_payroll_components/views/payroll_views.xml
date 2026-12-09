@@ -152,6 +152,17 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet/notebook" position="inside">
                 <page name="dvz_employee_salary_components" string="Benefits &amp; Probation" groups="hr.group_hr_user,dvz_payroll_components.group_dvz_payroll_user">
+                    <notebook name="dvz_payroll_quick_notebook">
+    <page name="dvz_salary_reviews_page" string="Salary Reviews">
+        <div class="text-muted">Approve or reject from the review form. Every decision asks for confirmation. Approved changes remain scheduled until the native Employment Version is updated.</div>
+        <field name="dvz_salary_review_ids" context="{'default_employee_id': id}">
+            <list create="1" delete="0" decoration-warning="state == 'pending'" decoration-success="state == 'approved'" decoration-danger="state == 'rejected'">
+                <field name="effective_date"/><field name="review_type"/><field name="current_wage"/><field name="proposed_wage"/>
+                <field name="increase_percent" optional="show"/><field name="state" widget="badge"/>
+            </list>
+        </field>
+    </page>
+</notebook>
                     <group string="Payroll Currency / Company">
                         <field name="dvz_payroll_currency_id" readonly="1"/>
                         <field name="dvz_payroll_currency_warning" readonly="1" invisible="not dvz_payroll_currency_warning"/>
@@ -222,12 +233,14 @@
     <record id="action_dvz_runs" model="ir.actions.act_window"><field name="name">Payroll Tax Previews</field>
         <field name="res_model">dvz.payroll.run</field><field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_dvz_payroll_run_search"/></record>
-    <menuitem id="menu_dvz_payroll_root" name="Payroll" sequence="45" groups="hr.group_hr_user,dvz_payroll_components.group_dvz_payroll_user" web_icon="dvz_payroll_components,static/description/icon.png"/>
-    <menuitem id="menu_dvz_runs" name="Payroll Tax Previews" parent="menu_dvz_payroll_root" action="action_dvz_runs" sequence="10"/>
+    <menuitem id="menu_dvz_payroll_root" name="Payroll" sequence="45" groups="hr.group_hr_user,dvz_payroll_components.group_dvz_payroll_user" active="False"/>
+    <menuitem id="menu_dvz_runs" name="Payroll Tax Previews" parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_runs" sequence="10"/>
     <!-- Keep the original XML ID but deactivate the obsolete standalone employee menu on upgrades. -->
-    <menuitem id="menu_dvz_assignments" name="Employee Benefits" parent="menu_dvz_payroll_root" action="action_dvz_assignments" sequence="20" active="False"/>
-    <menuitem id="menu_dvz_components" name="Allowance &amp; Deduction Types" parent="menu_dvz_payroll_root" action="action_dvz_components" sequence="30" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager" active="True"/>
-    <menuitem id="menu_dvz_tax_years" name="Pakistan FBR Tax Years" parent="menu_dvz_payroll_root" action="action_dvz_years" sequence="40" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager"/>
+    <menuitem id="menu_dvz_assignments" name="Employee Benefits" parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_assignments" sequence="20" active="False"/>
+    <menuitem id="menu_dvz_components" name="Allowance &amp; Deduction Types" parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_components" sequence="30" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager" active="True"/>
+    <menuitem id="menu_dvz_tax_years" name="Pakistan FBR Tax Years" parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_years" sequence="40" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager"/>
     <!-- Hide old standalone app on upgrade; retain saved preview records and XML IDs. -->
-    <record id="menu_dvz_payroll_root" model="ir.ui.menu"><field name="active" eval="True"/></record>
+    <record id="menu_dvz_payroll_root" model="ir.ui.menu"><field name="active" eval="False"/></record>
+    <record id="menu_dvz_components" model="ir.ui.menu"><field name="active" eval="False"/></record>
+    <record id="menu_dvz_tax_years" model="ir.ui.menu"><field name="active" eval="False"/></record>
 </odoo>
