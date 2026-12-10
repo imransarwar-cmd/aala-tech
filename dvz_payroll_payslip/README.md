@@ -263,3 +263,8 @@ Live Odoo/wkhtmltopdf deployment has not been tested.
 - The supplied April 2026 reference uses approximately 11 pt Arial for employee and salary values. Increase the approved uniform 10 pt table font to 11 pt, retaining weight 400 for all headings, labels, values, totals and net pay. The existing 14 pt title, 11 pt signature disclaimer and 10/8 pt footer sizes remain unchanged.
 - Keep the two-column employee layout, borders, backgrounds, footer logic, payroll calculations and all other addon behavior.
 - Local sample PDF preview and XML/ZIP validation only; live Odoo/wkhtmltopdf rendering and upgrade have not been tested.
+
+
+## v19.0.1.3.18 - uniform medium font weight
+
+- Restore the approved 10 pt table and page font size from v19.0.1.3.16. Use weight 500 consistently for both tables, headings, totals and net pay; a 0.15px WebKit text stroke provides subtle extra weight where Arial has no medium face. All layout, borders, footer rules and payroll logic remain unchanged.
