@@ -113,7 +113,7 @@
             .dvz_aala_payslip .dvz_net_pay td {
               font-family: Arial, 'Liberation Sans', sans-serif !important;
               font-size: 10pt !important;
-              font-weight: 600 !important;
+              font-weight: 400 !important;
               line-height: 1.48 !important;
             }
             .dvz_aala_payslip .dvz_employee_info td {
