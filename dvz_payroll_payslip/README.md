@@ -244,3 +244,15 @@ Live Odoo/wkhtmltopdf deployment has not been tested.
 - Exactly two equal-width columns, with each label and value combined into one inline text entry; no fixed-width labels or separate visual value columns.
 - Retains the previous version’s borders, fonts, salary totals and country-specific footer.
 - Upgrade the existing module. Local preview and XML/ZIP validation only; live Odoo testing remains pending.
+
+
+## v19.0.1.3.15 - uniform heavier table typography
+
+- Employee information, salary headings and values, totals and net payable use the same Arial 10 pt weight 600 (semibold requested; actual face depends on installed fonts). Layout, borders, background colours, logo, footer and all payroll logic are unchanged.
+- Upgrade the existing addon without uninstalling. Local Chromium sample rendering and ZIP/XML validation only; live Odoo/wkhtmltopdf testing remains pending.
+
+
+## v19.0.1.3.16 - regular table typography
+
+- Employee information, salary table headings and values, totals and net payable now use Arial 10 pt weight 400 (regular). All other formatting and payroll logic are unchanged.
+- Upgrade the existing addon without uninstalling. Local sample rendering and XML/ZIP validation only; live Odoo testing remains pending.
