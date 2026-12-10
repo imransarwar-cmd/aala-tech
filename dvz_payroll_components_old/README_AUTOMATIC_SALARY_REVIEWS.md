@@ -1,0 +1,7 @@
+# Automatic Salary Review Workflow (19.0.3.11.0)
+
+A submitted salary review is decided by an HR Administrator or Payroll Tax Manager using the existing Approve/Reject popup. **Approve creates an Odoo 19 `hr.version` with `date_version` and `wage` in the same transaction**, rather than directly writing employee.wage. The native HR current-version daily cron makes the new wage current on its effective date. A separate daily cron marks scheduled reviews Applied and updates probation status after effectiveness. Immediate/past effective approvals update the current version and mark Applied in the approval action. Rejected reviews create no salary changes. History is the native employee Employment Versions; the review record links to the version, approver and dates.
+
+The system refuses to approve a change on a date already occupied by another Employment Version. It does not backfill previously approved reviews from older addon versions: reconcile them before re-approving. Salary review changes do not recalculate posted payslips, nor replace legal tax withholding rules. Approval for past effective dates should be avoided for periods with finalized payslips; administrators must review arrears and corrections separately.
+
+**Staging test required**: actual Odoo 19 payroll / `om_hr_payroll` employment version compatibility, scheduled cron, multiple approved future revisions, mid-month salary split, record permissions, cross-company restrictions, tax previews and prior payslip integrity. No live integration test was available in the build environment.

@@ -1,0 +1,42 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dvz_component_user,component user,model_dvz_payroll_component,dvz_payroll_components.group_dvz_payroll_user,1,0,0,0
+access_dvz_component_manager,component manager,model_dvz_payroll_component,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_assignment_user,assignment user,model_dvz_employee_component,dvz_payroll_components.group_dvz_payroll_user,1,1,1,0
+access_dvz_assignment_manager,assignment manager,model_dvz_employee_component,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_year_user,tax year user,model_dvz_fbr_tax_year,dvz_payroll_components.group_dvz_payroll_user,1,0,0,0
+access_dvz_year_manager,tax year manager,model_dvz_fbr_tax_year,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_slab_user,slab user,model_dvz_fbr_tax_slab,dvz_payroll_components.group_dvz_payroll_user,1,0,0,0
+access_dvz_slab_manager,slab manager,model_dvz_fbr_tax_slab,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_run_user,payroll run user,model_dvz_payroll_run,dvz_payroll_components.group_dvz_payroll_user,1,1,1,0
+access_dvz_run_manager,payroll run manager,model_dvz_payroll_run,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_run_line_user,run line user,model_dvz_payroll_run_line,dvz_payroll_components.group_dvz_payroll_user,1,1,1,0
+access_dvz_run_line_manager,run line manager,model_dvz_payroll_run_line,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_manual_line_user,manual payroll line user,model_dvz_payroll_manual_line,dvz_payroll_components.group_dvz_payroll_user,1,1,1,1
+access_dvz_manual_line_manager,manual payroll line manager,model_dvz_payroll_manual_line,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_payslip_component_user,monthly payslip components,model_dvz_payslip_component,dvz_payroll_components.group_dvz_payroll_user,1,1,1,1
+access_dvz_payslip_component_manager,monthly payslip manager,model_dvz_payslip_component,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_payslip_workday_user,payslip day lines,model_dvz_payslip_workday,dvz_payroll_components.group_dvz_payroll_user,1,1,1,1
+access_dvz_payslip_workday_manager,payslip days manager,model_dvz_payslip_workday,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_fbr_opening_user,opening balance officer,model_dvz_employee_fbr_opening,dvz_payroll_components.group_dvz_payroll_user,1,0,0,0
+access_dvz_fbr_opening_manager,opening balance manager,model_dvz_employee_fbr_opening,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_component_hr_manager,component hr manager,model_dvz_payroll_component,hr.group_hr_manager,1,1,1,1
+access_dvz_assignment_hr_manager,assignment hr manager,model_dvz_employee_component,hr.group_hr_manager,1,1,1,1
+access_dvz_year_hr_manager,year hr manager,model_dvz_fbr_tax_year,hr.group_hr_manager,1,1,1,1
+access_dvz_slab_hr_manager,slab hr manager,model_dvz_fbr_tax_slab,hr.group_hr_manager,1,1,1,1
+access_dvz_run_hr_manager,run hr manager,model_dvz_payroll_run,hr.group_hr_manager,1,1,1,1
+access_dvz_run_line_hr_manager,run_line hr manager,model_dvz_payroll_run_line,hr.group_hr_manager,1,1,1,1
+access_dvz_manual_line_hr_manager,manual_line hr manager,model_dvz_payroll_manual_line,hr.group_hr_manager,1,1,1,1
+access_dvz_fbr_opening_hr_manager,fbr_opening hr manager,model_dvz_employee_fbr_opening,hr.group_hr_manager,1,1,1,1
+access_dvz_review_hr_user,salary reviews hr user,model_dvz_employee_salary_review,hr.group_hr_user,1,1,1,0
+access_dvz_review_hr_manager,salary reviews hr manager,model_dvz_employee_salary_review,hr.group_hr_manager,1,1,1,1
+access_dvz_review_payroll_user,salary reviews payroll user,model_dvz_employee_salary_review,dvz_payroll_components.group_dvz_payroll_user,1,1,1,0
+access_dvz_review_payroll_manager,salary reviews payroll manager,model_dvz_employee_salary_review,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+access_dvz_decision_hr_manager,decision wizard hr manager,model_dvz_salary_review_decision,hr.group_hr_manager,1,1,1,1
+access_dvz_decision_payroll_manager,decision wizard payroll manager,model_dvz_salary_review_decision,dvz_payroll_components.group_dvz_payroll_tax_manager,1,1,1,1
+
+access_dvz_probation_confirm_hr_manager,probation confirm hr manager,model_dvz_probation_confirm,hr.group_hr_manager,1,1,1,1
+access_dvz_probation_confirm_hr_user,probation confirm hr user,model_dvz_probation_confirm,hr.group_hr_user,1,1,1,1
+access_dvz_probation_confirm_payroll,probation confirm payroll,model_dvz_probation_confirm,dvz_payroll_components.group_dvz_payroll_user,1,1,1,1
+
+access_dvz_fbr_opening_system,fbr opening system admin,model_dvz_employee_fbr_opening,base.group_system,1,1,1,1
+access_dvz_fbr_year_system,fbr year system admin,model_dvz_fbr_tax_year,base.group_system,1,1,1,1

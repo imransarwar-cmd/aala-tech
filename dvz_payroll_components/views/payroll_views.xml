@@ -178,7 +178,8 @@
                             <field name="date_to" optional="hide" />
                             <field name="active" optional="hide" />
                         </list>
-                    </field></page><page name="dvz_payroll_fbr_page" string="FBR Tax" groups="hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager">
+                    </field></page><page name="dvz_payroll_fbr_page" string="FBR Tax" groups="hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager" invisible="dvz_nationality_code != 'PK'">
+                        <field name="dvz_nationality_code" invisible="1" />
                         <group string="Monthly Tax Calculation (Preview)">
                             <group>
                                 <field name="dvz_fbr_monthly_gross_preview" readonly="1" />

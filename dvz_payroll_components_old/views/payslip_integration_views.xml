@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="view_dvz_payslip_extension" model="ir.ui.view">
+    <field name="name">hr.payslip.form.native.input.tax.ext</field>
+    <field name="model">hr.payslip</field>
+    <field name="inherit_id" ref="om_hr_payroll.view_hr_payslip_form" />
+    <field name="arch" type="xml">
+      <xpath expr="//form/header" position="inside">
+        <button name="action_dvz_configure_salary_structure" type="object" string="Link FBR Tax Salary Rule" class="btn-secondary" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager" invisible="state != 'draft'" />
+      </xpath>
+    </field>
+  </record>
+  <menuitem id="menu_dvz_tax_under_hr" name="Pakistan FBR Tax Years" parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_years" sequence="90" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager" active="False" />
+  <menuitem id="menu_dvz_components_under_hr" name="Allowance &amp; Deduction Types" parent="om_hr_payroll.menu_hr_payroll_root" action="action_dvz_components" active="False" sequence="91" groups="hr.group_hr_manager,dvz_payroll_components.group_dvz_payroll_tax_manager" />
+  
+</odoo>

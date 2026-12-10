@@ -412,11 +412,7 @@ class DvzPayslipExtension(models.Model):
                         'PUBLIC_HOLIDAY', 0.0
                     )
 
-                    # slip.dvz_absent_days = counts.get('ABSENT', 0.0)
-                    # slip.dvz_attendance_days = counts['PRESENT']
-                    # slip.dvz_annual_days = counts['ANNUAL']
-                    # slip.dvz_rest_days = counts['REST']
-                    # slip.dvz_absent_days = counts['ABSENT']
+                    slip.dvz_absent_days = counts.get('ABSENT', 0.0)
                     # Only the server-side Compute Sheet action makes this verified.
             except UserError as exc:
                 slip.worked_days_line_ids = [(5, 0, 0)]

@@ -126,7 +126,7 @@ class PayslipNativeInputs(models.Model):
                 days = Decimal(str(work.number_of_days or 0))
                 if days < 0:
                     raise UserError(_('Native worked days contain a negative quantity.'))
-                if work.code not in ('PRESENT', 'ANNUAL', 'REST', 'ABSENT'):
+                if work.code not in ('PRESENT', 'ANNUAL', 'REST', 'ABSENT', 'WEEKENDS', 'PUBLIC_HOLIDAY'):
                     raise UserError(_('Unverified worked-days code %s. Attendance must be synchronized before tax calculation.') % (work.code or '?'))
                 if work.code in ('PRESENT', 'ANNUAL'):
                     paid += days

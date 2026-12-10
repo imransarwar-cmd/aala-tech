@@ -233,6 +233,12 @@ class DvzTaxSlab(models.Model):
 class DvzPayrollEmployee(models.Model):
     _inherit = 'hr.employee'
 
+    # UI-only nationality code for the FBR Tax tab.
+    dvz_nationality_code = fields.Char(
+        related='country_id.code', readonly=True,
+        groups='hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager',
+    )
+
     def action_dvz_confirm_probation_prompt(self):
         self.ensure_one()
         if self.dvz_probation_status not in ('probation', 'extended'):

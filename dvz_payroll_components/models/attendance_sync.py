@@ -7,9 +7,6 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from odoo import fields, models, _
-from collections import Counter
-from datetime import datetime, timedelta, time
-from zoneinfo import ZoneInfo
 from odoo.exceptions import UserError
 
 class DvzAttendancePayslip(models.Model):
@@ -27,203 +24,157 @@ class DvzAttendancePayslip(models.Model):
     )
 
     def _dvz_attendance_snapshot(self):
-        """Calculate annual leave, unpaid leave, weekends and present days."""
+        """Read actual attendance and approved time off for this payslip period.
 
+        Pakistan payroll uses the company's Friday/Saturday weekend policy.
+        Other employees use their selected employment version's working calendar.
+        Unrecorded working days are not assumed to be present or unpaid leave.
+        This method does not change HR records or salary/tax formulas.
+        """
         self.ensure_one()
-
         employee = self.employee_id
         begin, end = self.date_from, self.date_to
-
         if not employee or not begin or not end or end < begin:
             return None
 
-        total_days = (end - begin).days + 1
-
-        counts = Counter({
-            'PRESENT': 0.0,
-            'ANNUAL': 0.0,
-            'ABSENT': 0.0,
-            'WEEKENDS': 0.0,
-        })
-
-        # 1. Get employee working schedule
+        counts = Counter({code: 0.0 for code in (
+            'PRESENT', 'ANNUAL', 'WEEKENDS', 'PUBLIC_HOLIDAY', 'ABSENT',
+        )})
+        version = self.version_id if 'version_id' in self._fields else False
+        if not version and 'contract_id' in self._fields:
+            version = self.contract_id
         calendar = (
-                employee.resource_calendar_id
-                or employee.company_id.resource_calendar_id
+            (version.resource_calendar_id if version and 'resource_calendar_id' in version._fields else False)
+            or employee.resource_calendar_id
+            or employee.company_id.resource_calendar_id
         )
-
         if not calendar:
             raise UserError(_('Please configure the employee working schedule.'))
 
-        working_days = {
-            int(line.dayofweek)
-            for line in calendar.attendance_ids
-            if not line.display_type and line.day_period != 'lunch'
+        # Same local timezones as the Pakistan/KSA attendance imports.
+        country = employee.country_id.code if employee.country_id else False
+        tz = ZoneInfo({'PK': 'Asia/Karachi', 'SA': 'Asia/Riyadh'}.get(country)
+                      or calendar.tz or employee.tz or 'UTC')
+        utc = ZoneInfo('UTC')
+
+        def boundary(day, timezone=tz):
+            return datetime.combine(day, time.min, tzinfo=timezone).astimezone(utc).replace(tzinfo=None)
+
+        dates = [begin + timedelta(days=i) for i in range((end - begin).days + 1)]
+        period_start = boundary(begin)
+        period_end = boundary(end + timedelta(days=1))
+
+        # 1. Count unique local check-in dates, not the remaining calendar days.
+        attendance = self.env['hr.attendance'].search([
+            ('employee_id', '=', employee.id),
+            ('check_in', '>=', period_start),
+            ('check_in', '<', period_end),
+        ])
+        present_dates = {
+            att.check_in.replace(tzinfo=utc).astimezone(tz).date()
+            for att in attendance if att.check_in
         }
 
-        # 2. Calculate weekends
-        current = begin
+        # 2. Actual scheduled weekends; no fixed monthly number of days.
+        # All Pakistan rows in the source attendance workbook use Fri/Sat off.
+        # KSA and other countries retain their own schedule (including 2-week rosters).
+        work_lines = [line for line in calendar.attendance_ids
+                      if not line.display_type and line.day_period != 'lunch'
+                      and line.hour_to > line.hour_from]
+        if country == 'PK':
+            weekend_dates = {day for day in dates if day.weekday() in (4, 5)}
+        else:
+            if not work_lines:
+                raise UserError(_('Please configure working days in the employee working schedule.'))
+            two_weeks = calendar.two_weeks_calendar
+            working_slots = {(int(line.dayofweek), line.week_type if two_weeks else False)
+                             for line in work_lines}
+            weekend_dates = set()
+            for day in dates:
+                week = str(self.env['resource.calendar.attendance'].get_week_type(day)) if two_weeks else False
+                if (day.weekday(), week) not in working_slots:
+                    weekend_dates.add(day)
 
-        while current <= end:
-            if current.weekday() not in working_days:
-                counts['WEEKENDS'] += 1
+        # 3. Public holidays configured in Odoo for the company/working calendar.
+        # A full-day holiday is a separate category, never inferred from a missing check-in.
+        holidays = self.env['resource.calendar.leaves'].search([
+            ('resource_id', '=', False),
+            ('time_type', '=', 'leave'),
+            ('company_id', 'in', [False, employee.company_id.id]),
+            ('calendar_id', 'in', [False, calendar.id]),
+            ('date_from', '<', period_end),
+            ('date_to', '>', period_start),
+        ])
+        holiday_dates = set()
+        for day in dates:
+            # Use the local midday of a full-day holiday to avoid a second day
+            # being counted when the calendar and attendance timezones differ.
+            midpoint = boundary(day) + timedelta(hours=12)
+            if any(h.date_from <= midpoint < h.date_to for h in holidays):
+                holiday_dates.add(day)
 
-            current += timedelta(days=1)
-
-        # 3. Get approved Time Off records
-        leaves = self.env['hr.leave'].search([
+        # 4. Only approved Annual/Unpaid leave, using native fractional durations.
+        annual_dates = Counter()
+        unpaid_dates = Counter()
+        leaves = self.env['hr.leave'].with_context(lang='en_US').search([
             ('employee_id', '=', employee.id),
             ('state', '=', 'validate'),
             ('request_date_from', '<=', end),
             ('request_date_to', '>=', begin),
         ])
-
-        # 4. Calculate annual and unpaid leave
         for leave in leaves:
-
             name = (leave.holiday_status_id.name or '').strip().lower()
-
-            if name in ('annual leave', 'annual', 'vacation'):
-                category = 'ANNUAL'
-
-            elif name in ('unpaid', 'unpaid leave', 'unpaid absence'):
-                category = 'ABSENT'
-
+            if name in ('annual', 'annual leave', 'vacation', 'vacation leave'):
+                target = annual_dates
+            elif name in ('unpaid', 'unpaid leave', 'unpaid absence', 'leave without pay'):
+                target = unpaid_dates
             else:
                 continue
 
-            days = leave.number_of_days
+            current = max(begin, leave.request_date_from)
+            final = min(end, leave.request_date_to)
+            if leave.request_date_from == leave.request_date_to:
+                target[current] += max(0.0, leave.number_of_days or 0.0)
+                continue
 
-            # Calculate only leave days within the payroll period
-            if leave.request_date_from < begin or leave.request_date_to > end:
-                leave_calendar = leave.resource_calendar_id or calendar
-                tz = ZoneInfo(leave_calendar.tz or employee.tz or 'UTC')
-
-                period_start = datetime.combine(
-                    begin, time.min, tzinfo=tz
-                ).astimezone(ZoneInfo('UTC')).replace(tzinfo=None)
-
-                period_end = datetime.combine(
-                    end + timedelta(days=1), time.min, tzinfo=tz
-                ).astimezone(ZoneInfo('UTC')).replace(tzinfo=None)
-
+            # Native per-day durations keep multi-day requests clipped to the
+            # payslip dates, without counting their entire duration twice.
+            leave_calendar = leave.resource_calendar_id or calendar
+            leave_tz = ZoneInfo(leave_calendar.tz or str(tz))
+            while current <= final:
+                # Odoo stores validated leave intervals against holiday_id.
                 days = employee._get_leave_days_data_batch(
-                    period_start,
-                    period_end,
+                    boundary(current, leave_tz),
+                    boundary(current + timedelta(days=1), leave_tz),
                     calendar=leave_calendar,
                     domain=[('holiday_id', '=', leave.id)],
-                )[employee.id]['days']
+                ).get(employee.id, {}).get('days', 0.0)
+                if leave.holiday_status_id.request_unit == 'day' and days > 0:
+                    days = 1.0
+                # Native duration excludes public holidays unless the type opts in.
+                if (current in holiday_dates
+                        and not leave.holiday_status_id.include_public_holidays_in_duration):
+                    days = 0.0
+                target[current] += max(0.0, days)
+                current += timedelta(days=1)
 
-            counts[category] += days
+        # 5. Reconcile each date without double counting. Approved half-day leave
+        # plus a recorded check-in produces 0.5 leave and 0.5 present.
+        # Missing check-in without approved leave is not invented as an absence.
+        for day in dates:
+            annual = min(1.0, annual_dates[day])
+            unpaid = min(1.0 - annual, unpaid_dates[day])
+            counts['ANNUAL'] += annual
+            counts['ABSENT'] += unpaid
+            remaining = max(0.0, 1.0 - annual - unpaid)
+            if day in present_dates:
+                counts['PRESENT'] += remaining
+            elif day in holiday_dates:
+                counts['PUBLIC_HOLIDAY'] += remaining
+            elif day in weekend_dates:
+                counts['WEEKENDS'] += remaining
 
-        # 5. Round leave quantities
-        counts['ANNUAL'] = round(counts['ANNUAL'], 2)
-        counts['ABSENT'] = round(counts['ABSENT'], 2)
-
-        # 6. Calculate present days
-        counts['PRESENT'] = round(
-            total_days
-            - counts['ANNUAL']
-            - counts['ABSENT']
-            - counts['WEEKENDS'],
-            2
-        )
-
-        if counts['PRESENT'] < 0:
-            raise UserError(_('Leave and weekend days exceed the payroll period.'))
-
-        return counts
-
-    # def _dvz_attendance_snapshot(self):
-    #     """Read-only source of truth: check-ins + validated annual leave.
-    #
-    #     Raises on ambiguities instead of silently paying a full period.
-    #     """
-    #     self.ensure_one()
-    #     if not self.employee_id or not self.date_from or not self.date_to:
-    #         return None
-    #     slip = self
-    #     employee = self.employee_id
-    #     begin, end = self.date_from, self.date_to
-    #     if end < begin:
-    #         raise UserError(_('Payroll end date precedes start date.'))
-    #     span = (end - begin).days + 1
-    #     if span > 45:
-    #         raise UserError(_('Payroll period is longer than 45 days; review dates.'))
-    #     tzname = (employee.resource_calendar_id.tz if employee.resource_calendar_id else False) or 'Asia/Karachi'
-    #     tz = ZoneInfo(tzname)
-    #     begin_utc = datetime.combine(begin - timedelta(days=1), time.min)
-    #     end_utc = datetime.combine(end + timedelta(days=2), time.min)
-    #     attendance = self.env['hr.attendance'].search([
-    #         ('employee_id', '=', employee.id),
-    #         ('check_in', '<', fields.Datetime.to_string(end_utc)),
-    #         '|', ('check_out', '=', False),
-    #         ('check_out', '>=', fields.Datetime.to_string(begin_utc)),
-    #     ])
-    #     present_dates = set()
-    #     for att in attendance:
-    #         if not att.check_out:
-    #             raise UserError(_('An attendance has no check-out. Close it before syncing payroll.'))
-    #         if att.check_out <= att.check_in:
-    #             raise UserError(_('Invalid attendance interval detected.'))
-    #         local_start = att.check_in.replace(tzinfo=ZoneInfo('UTC')).astimezone(tz).date()
-    #         local_end = (att.check_out - timedelta(microseconds=1)).replace(tzinfo=ZoneInfo('UTC')).astimezone(tz).date()
-    #         current = max(local_start, begin)
-    #         while current <= min(local_end, end):
-    #             present_dates.add(current)
-    #             current += timedelta(days=1)
-    #
-    #     leave_model = self.env['hr.leave']
-    #     leaves = leave_model.search([
-    #         ('employee_id', '=', employee.id), ('state', '=', 'validate'),
-    #         ('request_date_from', '<=', end), ('request_date_to', '>=', begin),
-    #     ])
-    #     leave_dates = set()
-    #     for leave in leaves:
-    #         leave_type = leave.holiday_status_id
-    #         name = (leave_type.name or '').lower()
-    #         # Strict: treat only clearly identified approved annual leave as paid.
-    #         # HR must classify other leave types separately before payroll.
-    #         if not any(t in name for t in ('annual', 'vacation')):
-    #             raise UserError(_('Approved non-annual leave %s needs HR classification before payroll.') % leave.display_name)
-    #         if ('request_unit_half' in leave._fields and leave.request_unit_half) or (
-    #             'request_unit_hours' in leave._fields and leave.request_unit_hours
-    #         ):
-    #             raise UserError(_('Partial-day annual leave %s requires manual reconciliation before payroll.') % leave.display_name)
-    #         current = max(leave.request_date_from, begin)
-    #         final = min(leave.request_date_to, end)
-    #         while current <= final:
-    #             if current in leave_dates:
-    #                 raise UserError(_('Overlapping annual leave on %s.') % current)
-    #             leave_dates.add(current)
-    #             current += timedelta(days=1)
-    #     overlap = present_dates & leave_dates
-    #     if overlap:
-    #         raise UserError(_('Attendance and annual leave overlap on %s. Correct HR records.') % min(overlap))
-    #
-    #     calendar = employee.resource_calendar_id
-    #     if not calendar:
-    #         raise UserError(_('Employee has no working schedule. Configure it to distinguish rest from absent.'))
-    #     scheduled_weekdays = {int(x.dayofweek) for x in calendar.attendance_ids}
-    #     if not scheduled_weekdays:
-    #         raise UserError(_('Working schedule has no attendance days.'))
-    #     counts = Counter()
-    #     current = begin
-    #     while current <= end:
-    #         if current in present_dates:
-    #             counts['PRESENT'] += 1
-    #         elif current in leave_dates:
-    #             counts['ANNUAL'] += 1
-    #         elif current.weekday() in scheduled_weekdays:
-    #             counts['ABSENT'] += 1
-    #         else:
-    #             counts['REST'] += 1
-    #         current += timedelta(days=1)
-    #     if sum(counts.values()) != span:
-    #         raise UserError(_('Worked-day reconciliation failed; no changes made.'))
-    #
-    #
-    #     return counts
+        return Counter({code: round(qty, 2) for code, qty in counts.items()})
 
     def _dvz_version_vals(self, model_name):
         """Return the employment version/contract FK required by payroll rows.
@@ -254,34 +205,6 @@ class DvzAttendancePayslip(models.Model):
                     'computing Worked Days.'
                 ))
         return result
-
-    # def _dvz_worked_vals(self, counts):
-    #     """Build native worked-day rows with the matching mandatory version."""
-    #     self.ensure_one()
-    #     model = self.env['hr.payslip.worked_days']
-    #     columns = model._fields
-    #     relation_vals = self._dvz_version_vals('hr.payslip.worked_days')
-    #     values = []
-    #     for code, label, order in [
-    #         ('PRESENT', 'Attendance / Present (Paid)', 10),
-    #         ('ANNUAL', 'Approved Annual Leave (Paid)', 20),
-    #         ('REST', 'Rest Day (Unpaid)', 30),
-    #         ('ABSENT', 'Absent (Unpaid)', 40),
-    #     ]:
-    #         qty = counts.get(code, 0)
-    #         if not qty:
-    #             continue
-    #         vals = {
-    #             'name': label,
-    #             'code': code,
-    #             'number_of_days': qty,
-    #             'number_of_hours': 0.0,
-    #             **relation_vals,
-    #         }
-    #         if 'sequence' in columns:
-    #             vals['sequence'] = order
-    #         values.append(vals)
-    #     return values
 
     def _dvz_worked_vals(self, counts):
         """Build native worked-day rows with the matching mandatory version."""
@@ -325,23 +248,6 @@ class DvzAttendancePayslip(models.Model):
 
         return values
 
-    # def action_dvz_sync_attendance(self):
-    #     """Replace the default 25 payable days using actual HR evidence."""
-    #     for slip in self:
-    #         if slip.state != 'draft':
-    #             raise UserError(_('Only draft payslips can be synchronized.'))
-    #         counts = slip._dvz_attendance_snapshot()
-    #         if counts is None:
-    #             raise UserError(_('Select employee, Date From and Date To first.'))
-    #         vals = slip._dvz_worked_vals(counts)
-    #         # ORM commands, not raw SQL. This never changes source attendance.
-    #         slip.write({'worked_days_line_ids': [(5, 0, 0)] + [(0, 0, row) for row in vals],
-    #                     'dvz_days_synced': True,
-    #                     'dvz_attendance_days': counts['PRESENT'],
-    #                     'dvz_annual_days': counts['ANNUAL'],
-    #                     'dvz_rest_days': counts['REST'],
-    #                     'dvz_absent_days': counts['ABSENT']})
-    #     return True
     def action_dvz_sync_attendance(self):
         """Synchronize actual attendance, leave, weekends and holidays."""
 
