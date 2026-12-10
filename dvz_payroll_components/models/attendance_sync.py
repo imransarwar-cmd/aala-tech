@@ -18,8 +18,13 @@ class DvzAttendancePayslip(models.Model):
     dvz_days_synced = fields.Boolean(string='Attendance Verified', default=False, copy=False, readonly=True)
     dvz_attendance_days = fields.Float(string='Present Days', readonly=True, copy=False)
     dvz_annual_days = fields.Float(string='Approved Annual Leave', readonly=True, copy=False)
-    dvz_rest_days = fields.Float(string='Unpaid Rest Days', readonly=True, copy=False)
+    dvz_rest_days = fields.Float(string='Weekends', readonly=True, copy=False)
     dvz_absent_days = fields.Float(string='Unpaid Absence Days', readonly=True, copy=False)
+    dvz_public_holiday_days = fields.Float(
+        string='Public Holidays',
+        readonly=True,
+        copy=False
+    )
 
     def _dvz_attendance_snapshot(self):
         """Calculate annual leave, unpaid leave, weekends and present days."""
@@ -320,21 +325,56 @@ class DvzAttendancePayslip(models.Model):
 
         return values
 
+    # def action_dvz_sync_attendance(self):
+    #     """Replace the default 25 payable days using actual HR evidence."""
+    #     for slip in self:
+    #         if slip.state != 'draft':
+    #             raise UserError(_('Only draft payslips can be synchronized.'))
+    #         counts = slip._dvz_attendance_snapshot()
+    #         if counts is None:
+    #             raise UserError(_('Select employee, Date From and Date To first.'))
+    #         vals = slip._dvz_worked_vals(counts)
+    #         # ORM commands, not raw SQL. This never changes source attendance.
+    #         slip.write({'worked_days_line_ids': [(5, 0, 0)] + [(0, 0, row) for row in vals],
+    #                     'dvz_days_synced': True,
+    #                     'dvz_attendance_days': counts['PRESENT'],
+    #                     'dvz_annual_days': counts['ANNUAL'],
+    #                     'dvz_rest_days': counts['REST'],
+    #                     'dvz_absent_days': counts['ABSENT']})
+    #     return True
     def action_dvz_sync_attendance(self):
-        """Replace the default 25 payable days using actual HR evidence."""
+        """Synchronize actual attendance, leave, weekends and holidays."""
+
         for slip in self:
+
             if slip.state != 'draft':
-                raise UserError(_('Only draft payslips can be synchronized.'))
+                raise UserError(
+                    _('Only draft payslips can be synchronized.')
+                )
+
             counts = slip._dvz_attendance_snapshot()
+
             if counts is None:
-                raise UserError(_('Select employee, Date From and Date To first.'))
+                raise UserError(
+                    _('Select employee, Date From and Date To first.')
+                )
+
             vals = slip._dvz_worked_vals(counts)
-            # ORM commands, not raw SQL. This never changes source attendance.
-            slip.write({'worked_days_line_ids': [(5, 0, 0)] + [(0, 0, row) for row in vals],
-                        'dvz_days_synced': True,
-                        'dvz_attendance_days': counts['PRESENT'],
-                        'dvz_annual_days': counts['ANNUAL'],
-                        'dvz_rest_days': counts['REST'],
-                        'dvz_absent_days': counts['ABSENT']})
+
+            slip.write({
+                'worked_days_line_ids': (
+                        [(5, 0, 0)]
+                        + [(0, 0, row) for row in vals]
+                ),
+                'dvz_days_synced': True,
+                'dvz_attendance_days': counts.get('PRESENT', 0.0),
+                'dvz_annual_days': counts.get('ANNUAL', 0.0),
+                'dvz_rest_days': counts.get('WEEKENDS', 0.0),
+                'dvz_public_holiday_days': counts.get(
+                    'PUBLIC_HOLIDAY', 0.0
+                ),
+                'dvz_absent_days': counts.get('ABSENT', 0.0),
+            })
+
         return True
 
