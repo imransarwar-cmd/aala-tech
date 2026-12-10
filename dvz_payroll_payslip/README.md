@@ -61,3 +61,79 @@ the unchanged non-report source files were also checked.
 These are local render/source checks, not a live Odoo database upgrade or a
 payroll calculation test. Custom inherited report views or paper-format changes
 in a live database can affect the final result.
+
+
+## v19.0.1.3.7 - header and footer only
+
+The header now places the existing company logo/name on the left and the salary
+slip title, month and optional payslip reference on the right. A thin navy divider
+separates it from the employee details. The duplicate company heading at the top
+right and the separate centred title are consolidated into this header.
+
+The footer groups the existing company name/address on the left and telephone/
+email on the right. The existing computer-generated-slip sentence sits beneath
+the contact block. No new company or payroll data is introduced.
+
+The employee information, salary table and Net Payable block are unchanged
+byte-for-byte from v19.0.1.3.6. The full-width layout, paper format, page margins,
+shared font styles, report action, Python models, employee tabs, menus, payroll
+calculations, salary-rule mappings and existing migrations are also unchanged.
+
+Replace the existing addon folder, restart Odoo, upgrade
+**Aala Tech - KSA & Pakistan Payslips** to **19.0.1.3.7**, then print a fresh PDF.
+There is no need to uninstall or change payroll settings.
+
+The preview uses the same values as the uploaded PDF, including its zero totals.
+Validation is a local wkhtmltopdf rendering and source comparison; this release
+has not been installed into the live Odoo database from this workspace.
+
+
+## v19.0.1.3.8 - match the supplied reference styling
+
+This release follows the header, footer, title spacing and table-heading colours
+in the supplied Asim Iqbal salary-slip reference. It keeps the current A4 layout
+and approximately 184 mm printable width; the reference itself uses Letter paper.
+
+- Left-aligned logo at up to 82 x 18 mm, with a 10 mm top page margin.
+- Centred 14 pt salary-slip title in the reference light blue (#7A8DC5), with
+  generous space above and below it. The month remains dynamic from the payslip.
+- Employee Information and salary-table headings use the same reference blue
+  (#3B4E87), with their existing white text. Body cells and column layouts stay
+  unchanged.
+- A native Odoo PDF footer places a thin black rule, bold centred company name,
+  address and contact lines near the bottom. Its own reserved page area keeps
+  long salary tables clear of it. The bottom page margin is 39 mm, including the
+  footer area; the footer rule renders about 35 mm above the paper bottom and
+  the last contact line about 13 mm above it in the checked sample.
+- The existing signature note remains beneath Net Payable. All company details
+  come from the current Odoo company; the reference address and telephone are
+  not copied into company records.
+- The configured company logo is used first. For Aala-named companies without a
+  configured logo, the exact logo image from the supplied PDF is included as a
+  report-only fallback, with its original transparency. Other companies without
+  a logo retain the company-name fallback. No company settings are modified.
+
+The employee fields, salary rows, amounts, zero-row filtering, Net Payable,
+payroll calculations, employee tabs, menus, rule mappings, Python models and
+existing migrations remain unchanged from v19.0.1.3.7. The report header/footer,
+the two heading fill colours, their title/page spacing, the release version,
+this README and the included logo are the only changes.
+
+### Apply this release
+
+Replace the existing `dvz_payroll_payslip` folder with this complete folder,
+including its `static` directory. Restart Odoo, upgrade
+**Aala Tech - KSA & Pakistan Payslips** to **19.0.1.3.8**, and print a fresh PDF.
+Do not uninstall the module.
+
+### Checks
+
+The actual report markup was rendered locally with wkhtmltopdf 0.12.6.1
+(patched Qt), its paper-format settings, native footer separation and
+representative Odoo report CSS. The normal preview remains one A4 page with
+183.89 mm content width. A synthetic three-page slip confirmed that the footer
+repeats in its own reserved area without overlapping the salary rows.
+The preview uses the same employee/company values as the previous preview,
+including zero amounts. XML/Python syntax, preserved body expressions and
+unchanged non-report source files were compared before packaging.
+These checks do not constitute an upgrade or payroll test on the live database.
