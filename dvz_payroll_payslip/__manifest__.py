@@ -1,1 +1,1 @@
-{'name':'Aala Tech - KSA & Pakistan Payslips','version':'19.0.1.3.5','category':'Human Resources/Payroll','author':'Digital Vizta','license':'LGPL-3','depends':['om_hr_payroll'],'data':['views/config.xml','report/payslip.xml'],'installable':True,'application':False}
+{'name':'Aala Tech - KSA & Pakistan Payslips','version':'19.0.1.3.6','category':'Human Resources/Payroll','author':'Digital Vizta','license':'LGPL-3','depends':['om_hr_payroll'],'data':['views/config.xml','report/payslip.xml'],'installable':True,'application':False}
