@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dvz_salary_export_hr_manager,dvz.salary.export.hr.manager,model_dvz_salary_export,hr.group_hr_manager,1,0,1,0
+access_dvz_salary_export_tax_manager,dvz.salary.export.tax.manager,model_dvz_salary_export,dvz_payroll_components.group_dvz_payroll_tax_manager,1,0,1,0
+access_dvz_salary_export_admin,dvz.salary.export.admin,model_dvz_salary_export,base.group_system,1,0,1,0
