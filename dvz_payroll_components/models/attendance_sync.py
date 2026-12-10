@@ -250,22 +250,61 @@ class DvzAttendancePayslip(models.Model):
                 ))
         return result
 
+    # def _dvz_worked_vals(self, counts):
+    #     """Build native worked-day rows with the matching mandatory version."""
+    #     self.ensure_one()
+    #     model = self.env['hr.payslip.worked_days']
+    #     columns = model._fields
+    #     relation_vals = self._dvz_version_vals('hr.payslip.worked_days')
+    #     values = []
+    #     for code, label, order in [
+    #         ('PRESENT', 'Attendance / Present (Paid)', 10),
+    #         ('ANNUAL', 'Approved Annual Leave (Paid)', 20),
+    #         ('REST', 'Rest Day (Unpaid)', 30),
+    #         ('ABSENT', 'Absent (Unpaid)', 40),
+    #     ]:
+    #         qty = counts.get(code, 0)
+    #         if not qty:
+    #             continue
+    #         vals = {
+    #             'name': label,
+    #             'code': code,
+    #             'number_of_days': qty,
+    #             'number_of_hours': 0.0,
+    #             **relation_vals,
+    #         }
+    #         if 'sequence' in columns:
+    #             vals['sequence'] = order
+    #         values.append(vals)
+    #     return values
+
     def _dvz_worked_vals(self, counts):
         """Build native worked-day rows with the matching mandatory version."""
+
         self.ensure_one()
+
         model = self.env['hr.payslip.worked_days']
         columns = model._fields
-        relation_vals = self._dvz_version_vals('hr.payslip.worked_days')
+
+        relation_vals = self._dvz_version_vals(
+            'hr.payslip.worked_days'
+        )
+
         values = []
+
         for code, label, order in [
             ('PRESENT', 'Attendance / Present (Paid)', 10),
             ('ANNUAL', 'Approved Annual Leave (Paid)', 20),
-            ('REST', 'Rest Day (Unpaid)', 30),
-            ('ABSENT', 'Absent (Unpaid)', 40),
+            ('WEEKENDS', 'Weekends', 30),
+            ('PUBLIC_HOLIDAY', 'Public Holidays (Paid)', 40),
+            ('ABSENT', 'Absent (Unpaid)', 50),
         ]:
-            qty = counts.get(code, 0)
+
+            qty = round(counts.get(code, 0.0), 2)
+
             if not qty:
                 continue
+
             vals = {
                 'name': label,
                 'code': code,
@@ -273,9 +312,12 @@ class DvzAttendancePayslip(models.Model):
                 'number_of_hours': 0.0,
                 **relation_vals,
             }
+
             if 'sequence' in columns:
                 vals['sequence'] = order
+
             values.append(vals)
+
         return values
 
     def action_dvz_sync_attendance(self):
