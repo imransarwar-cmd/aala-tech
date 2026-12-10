@@ -137,3 +137,17 @@ The preview uses the same employee/company values as the previous preview,
 including zero amounts. XML/Python syntax, preserved body expressions and
 unchanged non-report source files were compared before packaging.
 These checks do not constitute an upgrade or payroll test on the live database.
+
+
+## v19.0.1.3.9 - Employment Status on one line
+
+Only the right-hand column widths in Employee Information are adjusted: the
+label column is 22% and its value column is 28%, instead of 17% and 33%.
+The left-hand columns and overall table width are unchanged. The Employment
+Status label also has no-wrap formatting so it stays on one line.
+
+Header, footer, logo, heading colours, title spacing, paper margins, body fonts,
+salary table, values, report expressions, Python models, employee tabs, menus,
+calculations and existing migrations are unchanged from v19.0.1.3.8.
+Upgrade the existing addon to 19.0.1.3.9 and print a fresh PDF. Validation is a
+local wkhtmltopdf rendering and source comparison, not a live database upgrade.

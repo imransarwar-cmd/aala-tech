@@ -1,0 +1,167 @@
+<odoo>
+  <record id="paper_aala" model="report.paperformat">
+    <field name="name">Aala Professional Salary Slip A4</field>
+    <field name="format">A4</field>
+    <field name="orientation">Portrait</field>
+    <field name="margin_top">10</field>
+    <field name="margin_bottom">39</field>
+    <field name="margin_left">13</field>
+    <field name="margin_right">13</field>
+    <field name="dpi">96</field>
+    <field name="disable_shrinking" eval="True"/>
+  </record>
+  <record id="action_aala_payslip" model="ir.actions.report">
+    <field name="name">Aala Tech Salary Slip (KSA / Pakistan)</field>
+    <field name="model">hr.payslip</field>
+    <field name="report_type">qweb-pdf</field>
+    <field name="report_name">dvz_payroll_payslip.report_aala</field>
+    <field name="binding_model_id" ref="om_hr_payroll.model_hr_payslip"/>
+    <field name="binding_type">report</field>
+    <field name="paperformat_id" ref="paper_aala"/>
+  </record>
+  <template id="report_aala">
+    <t t-call="web.html_container">
+      <t t-foreach="docs" t-as="o">
+        <t t-set="d" t-value="o.dvz_report_data()"/>
+        <t t-set="e" t-value="o.employee_id"/>
+        <t t-set="c" t-value="o.company_id"/>
+        <!-- Keep the article wrapper so Odoo builds a complete PDF document.
+             The local styles travel with each article, including batch prints. -->
+        <div class="article dvz_aala_payslip"
+             t-att-data-oe-model="o._name"
+             t-att-data-oe-id="o.id"
+             t-att-data-oe-lang="o.env.context.get('lang')">
+          <style>
+            body.o_body_pdf[data-report-id="dvz_payroll_payslip.action_aala_payslip"] {
+              width: 100% !important;
+              max-width: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+            .dvz_aala_payslip .page {
+              width: 100%;
+              max-width: none;
+              margin: 0;
+              padding: 0;
+            }
+            .dvz_aala_payslip table,
+            .dvz_aala_payslip td,
+            .dvz_aala_payslip th {
+              font-family: inherit;
+              font-size: inherit;
+              line-height: inherit;
+            }
+            .dvz_aala_payslip table,
+            .dvz_aala_payslip thead,
+            .dvz_aala_payslip tbody,
+            .dvz_aala_payslip tfoot,
+            .dvz_aala_payslip tr,
+            .dvz_aala_payslip td,
+            .dvz_aala_payslip th {
+              border: 0 none;
+            }
+          </style>
+        <div class="page" style="font-family:Arial,'Liberation Sans',sans-serif;font-size:10pt;line-height:1.48;color:#253044;">
+          <div style="width:100%;max-width:none;margin:0;padding:0;">
+          <div class="dvz_aala_report_header" style="margin:0;padding:0;page-break-inside:avoid;">
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
+              <tr>
+                <td style="width:70%;height:18mm;vertical-align:middle;text-align:left;padding:0;">
+                  <img t-if="c.logo" t-att-src="image_data_uri(c.logo)" alt="Company logo" style="display:block;max-width:82mm;max-height:18mm;width:auto;height:auto;"/>
+                  <img t-if="not c.logo and c.name and 'aala' in c.name.lower()" src="/dvz_payroll_payslip/static/src/img/aala_reference_logo.png" alt="Aala Tech" style="display:block;width:82mm;max-height:18mm;height:auto;"/>
+                  <div t-if="not c.logo and (not c.name or 'aala' not in c.name.lower())" style="font-size:14pt;font-weight:bold;line-height:1.3;color:#173d68;" t-esc="c.name"/>
+                </td>
+                <td style="width:30%;vertical-align:top;text-align:right;padding:0;">
+                  <div t-if="o.number" style="font-size:9pt;color:#545b65;">Reference: <span t-esc="o.number"/></div>
+                </td>
+              </tr>
+            </table>
+            <div style="margin:12.5mm 0 10mm 0;text-align:center;font-size:14pt;font-weight:bold;line-height:1.2;color:#7a8dc5;">
+              Salary slip for the month of <span t-esc="o.date_to.strftime('%b- %Y') if o.date_to else ''"/>
+            </div>
+          </div>
+
+          <div style="background:#3b4e87;color:white;font-size:10pt;font-weight:bold;padding:5px 8px;border:1px solid #233b63;">Employee Information</div>
+          <table style="width:100%;border-collapse:collapse;margin:0 0 13px 0;border:1px solid #d3d8e0;table-layout:fixed;">
+            <tr>
+              <td style="width:17%;padding:6px 7px;font-weight:bold;">Name</td>
+              <td style="width:33%;padding:6px 7px;" t-esc="e.name or ''"/>
+              <td style="width:17%;padding:6px 7px;font-weight:bold;">Designation</td>
+              <td style="width:33%;padding:6px 7px;" t-esc="e.job_id.name or ''"/>
+            </tr>
+            <tr style="background:#f5f7fa;">
+              <td style="padding:5px 8px;font-weight:bold;" t-esc="'Iqama' if d['country']=='SA' else 'CNIC / ID'"/>
+              <td style="padding:5px 8px;" t-esc="e.identification_id or ''"/>
+              <td style="padding:5px 8px;font-weight:bold;">Department</td>
+              <td style="padding:5px 8px;" t-esc="e.department_id.name or ''"/>
+            </tr>
+            <tr>
+              <td style="padding:5px 8px;font-weight:bold;">Joining Date</td>
+              <td style="padding:5px 8px;" t-esc="o.dvz_report_joining_date()"/>
+              <td style="padding:5px 8px;font-weight:bold;">Employment Status</td>
+              <td style="padding:5px 8px;" t-esc="e.dvz_employment_status or ''"/>
+            </tr>
+            <tr style="background:#f5f7fa;">
+              <td style="padding:5px 8px;font-weight:bold;">Pay Period</td>
+              <td colspan="3" style="padding:5px 8px;" t-esc="('%s - %s' % (o.date_from.strftime('%d %b %Y'), o.date_to.strftime('%d %b %Y'))) if o.date_from and o.date_to else ''"/>
+            </tr>
+          </table>
+
+          <div style="font-size:10pt;font-weight:bold;margin-bottom:7px;">Breakup of salary earned is as under:</div>
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #9aa9bd;">
+            <thead>
+              <tr style="background:#3b4e87;color:white;">
+                <th style="width:44%;text-align:left;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:10pt;">Description</th>
+                <th style="width:28%;text-align:right;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:10pt;">Payments Amount</th>
+                <th style="width:28%;text-align:right;padding:7px 8px;font-size:10pt;">Deductions Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <t t-foreach="[r for r in d['rows'] if r['amount']]" t-as="r">
+                <tr t-att-style="'background:#f5f7fa;' if r_index % 2 else 'background:#ffffff;'">
+                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;" t-esc="r['label']"/>
+                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('%s %s' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if not r['ded'] else ''"/>
+                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('(%s %s)' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if r['ded'] else ''"/>
+                </tr>
+              </t>
+              <tr style="background:#edf1f7;font-weight:bold;">
+                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;border-right:1px solid #d0d7e0;">Total Pay and Other Earnings</td>
+                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;border-right:1px solid #d0d7e0;text-align:right;white-space:nowrap;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['gross']))"/>
+                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;text-align:right;white-space:nowrap;" t-esc="'(%s %s)' % (d['currency'].name, '{:,.2f}'.format(d['deductions']))"/>
+              </tr>
+            </tbody>
+          </table>
+          <table style="width:100%;border-collapse:collapse;margin-top:12px;">
+            <tr>
+              <td style="width:54%;"></td>
+              <td style="width:20%;text-align:right;font-weight:bold;padding:7px 8px 7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;white-space:nowrap;">Net Payable</td>
+              <td style="width:26%;text-align:right;font-size:10pt;font-weight:bold;white-space:nowrap;padding:7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
+            </tr>
+          </table>
+
+          <div style="margin-top:13mm;text-align:center;font-size:11pt;line-height:1.3;color:#000000;page-break-inside:avoid;">This is a computer generated slip and does not require a signature.</div>
+          </div>
+        </div>
+        </div>
+        <!-- Native PDF footer: reserve its own page area so long salary tables
+             cannot overlap the bottom-aligned company information. -->
+        <div class="footer dvz_aala_reference_footer" style="width:100%;padding-top:4mm;font-family:Arial,'Liberation Sans',sans-serif;font-size:8pt;line-height:1.3;color:#000000;">
+          <style>
+            body.o_body_pdf[data-report-id="dvz_payroll_payslip.action_aala_payslip"] {
+              width: 100% !important;
+              max-width: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+          </style>
+          <div style="width:100%;border-top:1px solid #000000;padding-top:2mm;text-align:center;">
+            <div style="margin-bottom:5mm;font-size:10pt;font-weight:bold;line-height:1.2;" t-esc="c.name or ''"/>
+            <div t-if="c.street" t-esc="c.street"/>
+            <div t-esc="', '.join([x for x in [c.street2,c.city,c.zip,c.country_id.name] if x])"/>
+            <div t-if="c.phone or c.email"><span t-if="c.phone">Tel: <span t-esc="c.phone or ''"/></span><span t-if="c.phone and c.email"> | </span><span t-if="c.email">Email: <span t-esc="c.email or ''"/></span></div>
+          </div>
+        </div>
+      </t>
+    </t>
+  </template>
+</odoo>
