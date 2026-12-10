@@ -151,3 +151,102 @@ salary table, values, report expressions, Python models, employee tabs, menus,
 calculations and existing migrations are unchanged from v19.0.1.3.8.
 Upgrade the existing addon to 19.0.1.3.9 and print a fresh PDF. Validation is a
 local wkhtmltopdf rendering and source comparison, not a live database upgrade.
+
+
+## v19.0.1.3.10 - two-column employee details and white salary rows
+
+Employee Information now has two borderless columns: one label and one value
+per row. All seven existing fields are retained, including Pay Period. The body
+background is white and Employment Status remains on one line.
+
+Salary-table body rows, including totals, are white. The horizontal rules between
+ordinary salary items are removed. The vertical column divisions, outer box and
+one separator above totals follow the supplied reference. The blue headings,
+salary column widths, amounts, formatting and zero-row filtering are unchanged.
+
+Header, footer, logo, title spacing, page size/margins, fonts, Net Payable,
+company/employee data expressions, Python models, tabs, menus and payroll
+calculations remain unchanged. Only the two report tables, version and this
+README are modified from v19.0.1.3.9.
+
+Replace the addon folder, restart Odoo, upgrade to 19.0.1.3.10 and print a fresh
+PDF. Validation is a local wkhtmltopdf rendering and source comparison; no live
+database upgrade was performed from this workspace.
+
+
+## v19.0.1.3.11 - employee-label colons and tighter table gap
+
+Each Employee Information label now ends in a space and colon, for example
+"Designation :". This applies to Name, Designation, CNIC / ID (or Iqama),
+Department, Employment Status, Joining Date and Pay Period.
+
+The margin below "Breakup of salary earned is as under:" is reduced from
+7 px to 2 px, bringing the salary table closer to the heading.
+
+Only these label and spacing changes, the version and this README differ from
+v19.0.1.3.10. The existing two-column borderless employee details, white salary
+rows, column borders, header, footer, fonts, colours and payroll calculations
+are preserved.
+
+Replace the addon folder, restart Odoo, upgrade to 19.0.1.3.11 and print a fresh
+PDF. Validation uses a local wkhtmltopdf rendering and a source comparison;
+no live database upgrade was performed from this workspace.
+
+
+## v19.0.1.3.12 - four-column layout and Pakistan footer
+
+- Employee Information restores two side-by-side label/value pairs (four physical
+  columns), in the order shown in the supplied December 2026 reference. Pay
+  Period spans the remaining value columns. Employee details are borderless and
+  white; all existing labels, colons and dynamic field values remain.
+- Salary breakup retains its three columns and blue header. Only vertical
+  borders are shown, including the outside vertical edges; no horizontal row
+  rules or total-row separator. All body cells, including totals, are white.
+  The separate Net Payable rules are unchanged.
+- Employee nationality (the existing employee `country_id.code`, provided in
+  `d['country']`) determines the footer: PK prints the supplied Lahore company
+  name, address and telephone; other nationalities retain the current dynamic
+  Odoo company footer. The report does not change company records.
+- Payroll Python logic, models, views, currency logic, report action, logo,
+  margins and migrations are unchanged.
+
+Replace the existing addon folder, restart Odoo, upgrade to 19.0.1.3.12,
+and print a new payslip. Do not uninstall the module.
+
+Validation: XML/Python syntax, ZIP integrity, source diff and local HTML/PDF
+rendering with sample data. No live Odoo or wkhtmltopdf upgrade/render test
+was performed; verify a fresh payslip in your Odoo installation.
+
+
+## v19.0.1.3.13 - two-column employee details and totals
+
+- Employee details use exactly two physical columns. Each cell contains its
+  label, colon, and value. The left and right groups retain their order and
+  white borderless backgrounds.
+- Employee and salary table headings, labels, amounts and the net-pay line
+  all use Arial (Liberation Sans fallback), 10 pt, normal weight. Existing
+  report title, logo and footer formatting is preserved.
+- The salary breakup retains vertical borders and white body cells; the
+  Total Pay and Other Earnings row alone adds top and bottom borders.
+- Net Payable label has no border. Only its amount has top and bottom
+  borders and a light grey (#e6e6e6) background; the amount aligns with
+  the deductions column.
+- All data expressions, currency and nationality-dependent footer logic,
+  payroll models and calculations remain unchanged.
+
+Upgrade the existing module to 19.0.1.3.13 and print a fresh payslip.
+Validation: XML and Python syntax, ZIP integrity, and local sample rendering.
+Live Odoo/wkhtmltopdf deployment has not been tested.
+
+
+## v19.0.1.3.14 - inline employee label and value
+
+- Exactly two equal-width columns, with each label and value combined into one inline text entry; no fixed-width labels or separate visual value columns.
+- Retains the previous version’s borders, fonts, salary totals and country-specific footer.
+- Upgrade the existing module. Local preview and XML/ZIP validation only; live Odoo testing remains pending.
+
+
+## v19.0.1.3.15 - uniform heavier table typography
+
+- Employee information, salary headings and values, totals and net payable use the same Arial 10 pt weight 600 (semibold requested; actual face depends on installed fonts). Layout, borders, background colours, logo, footer and all payroll logic are unchanged.
+- Upgrade the existing addon without uninstalling. Local Chromium sample rendering and ZIP/XML validation only; live Odoo/wkhtmltopdf testing remains pending.

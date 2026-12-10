@@ -60,6 +60,82 @@
             .dvz_aala_payslip th {
               border: 0 none;
             }
+
+            .dvz_aala_payslip .dvz_employee_info,
+            .dvz_aala_payslip .dvz_employee_info tr,
+            .dvz_aala_payslip .dvz_employee_info td {
+              border: 0 none !important;
+              background: #ffffff !important;
+              box-shadow: none !important;
+            }
+            .dvz_aala_payslip .dvz_employee_info td {
+              overflow-wrap: break-word;
+              word-wrap: break-word;
+              vertical-align: middle;
+            }
+            .dvz_aala_payslip .dvz_salary_breakup,
+            .dvz_aala_payslip .dvz_salary_breakup thead,
+            .dvz_aala_payslip .dvz_salary_breakup tbody,
+            .dvz_aala_payslip .dvz_salary_breakup tr,
+            .dvz_aala_payslip .dvz_salary_breakup th,
+            .dvz_aala_payslip .dvz_salary_breakup td {
+              border-top: 0 none !important;
+              border-bottom: 0 none !important;
+              box-shadow: none !important;
+            }
+            .dvz_aala_payslip .dvz_salary_breakup th,
+            .dvz_aala_payslip .dvz_salary_breakup td {
+              border-left: 0 none !important;
+              border-right: 1px solid #000000 !important;
+            }
+            .dvz_aala_payslip .dvz_salary_breakup th:first-child,
+            .dvz_aala_payslip .dvz_salary_breakup td:first-child {
+              border-left: 1px solid #000000 !important;
+            }
+            .dvz_aala_payslip .dvz_salary_breakup thead th {
+              background: #3b4e87 !important;
+              color: #ffffff !important;
+            }
+            .dvz_aala_payslip .dvz_salary_breakup tbody tr,
+            .dvz_aala_payslip .dvz_salary_breakup tbody td {
+              background: #ffffff !important;
+            }
+
+            /* Uniform typography for the employee, salary and net-pay sections. */
+            .dvz_aala_payslip .dvz_table_heading,
+            .dvz_aala_payslip .dvz_employee_info,
+            .dvz_aala_payslip .dvz_employee_info td,
+            .dvz_aala_payslip .dvz_employee_info span,
+            .dvz_aala_payslip .dvz_salary_breakup,
+            .dvz_aala_payslip .dvz_salary_breakup th,
+            .dvz_aala_payslip .dvz_salary_breakup td,
+            .dvz_aala_payslip .dvz_net_pay,
+            .dvz_aala_payslip .dvz_net_pay td {
+              font-family: Arial, 'Liberation Sans', sans-serif !important;
+              font-size: 10pt !important;
+              font-weight: 600 !important;
+              line-height: 1.48 !important;
+            }
+            .dvz_aala_payslip .dvz_employee_info td {
+              padding: 5px 8px;
+              vertical-align: top;
+            }
+            .dvz_aala_payslip .dvz_salary_breakup .dvz_salary_total td {
+              border-top: 1px solid #000000 !important;
+              border-bottom: 1px solid #000000 !important;
+            }
+            .dvz_aala_payslip .dvz_net_pay,
+            .dvz_aala_payslip .dvz_net_pay tr,
+            .dvz_aala_payslip .dvz_net_pay td {
+              border: 0 none !important;
+              background: #ffffff !important;
+              box-shadow: none !important;
+            }
+            .dvz_aala_payslip .dvz_net_pay td.dvz_net_amount {
+              border-top: 1px solid #000000 !important;
+              border-bottom: 1px solid #000000 !important;
+              background: #e6e6e6 !important;
+            }
           </style>
         <div class="page" style="font-family:Arial,'Liberation Sans',sans-serif;font-size:10pt;line-height:1.48;color:#253044;">
           <div style="width:100%;max-width:none;margin:0;padding:0;">
@@ -81,61 +157,61 @@
             </div>
           </div>
 
-          <div style="background:#3b4e87;color:white;font-size:10pt;font-weight:bold;padding:5px 8px;border:1px solid #233b63;">Employee Information</div>
-          <table style="width:100%;border-collapse:collapse;margin:0 0 13px 0;border:1px solid #d3d8e0;table-layout:fixed;">
-            <tr>
-              <td style="width:17%;padding:6px 7px;font-weight:bold;">Name</td>
-              <td style="width:33%;padding:6px 7px;" t-esc="e.name or ''"/>
-              <td style="width:22%;padding:6px 7px;font-weight:bold;">Designation</td>
-              <td style="width:28%;padding:6px 7px;" t-esc="e.job_id.name or ''"/>
-            </tr>
-            <tr style="background:#f5f7fa;">
-              <td style="padding:5px 8px;font-weight:bold;" t-esc="'Iqama' if d['country']=='SA' else 'CNIC / ID'"/>
-              <td style="padding:5px 8px;" t-esc="e.identification_id or ''"/>
-              <td style="padding:5px 8px;font-weight:bold;">Department</td>
-              <td style="padding:5px 8px;" t-esc="e.department_id.name or ''"/>
-            </tr>
-            <tr>
-              <td style="padding:5px 8px;font-weight:bold;">Joining Date</td>
-              <td style="padding:5px 8px;" t-esc="o.dvz_report_joining_date()"/>
-              <td style="padding:5px 8px;font-weight:bold;white-space:nowrap;">Employment Status</td>
-              <td style="padding:5px 8px;" t-esc="e.dvz_employment_status or ''"/>
-            </tr>
-            <tr style="background:#f5f7fa;">
-              <td style="padding:5px 8px;font-weight:bold;">Pay Period</td>
-              <td colspan="3" style="padding:5px 8px;" t-esc="('%s - %s' % (o.date_from.strftime('%d %b %Y'), o.date_to.strftime('%d %b %Y'))) if o.date_from and o.date_to else ''"/>
-            </tr>
+          <div class="dvz_table_heading" style="background:#3b4e87;color:white;padding:5px 8px;border:1px solid #233b63;">Employee Information</div>
+          <table class="dvz_employee_info" style="width:100%;border-collapse:collapse;margin:0 0 13px 0;border:0 none;table-layout:fixed;background:#ffffff;">
+            <colgroup>
+              <col style="width:50%;"/>
+              <col style="width:50%;"/>
+            </colgroup>
+            <tbody>
+              <tr>
+                <td t-esc="'Name : %s' % (e.name or '')"/>
+                <td t-esc="'Designation : %s' % (e.job_id.name or '')"/>
+              </tr>
+              <tr>
+                <td t-esc="'%s : %s' % ('Iqama' if d['country']=='SA' else 'CNIC / ID', e.identification_id or '')"/>
+                <td t-esc="'Department : %s' % (e.department_id.name or '')"/>
+              </tr>
+              <tr>
+                <td t-esc="'Joining Date : %s' % (o.dvz_report_joining_date())"/>
+                <td t-esc="'Employment Status : %s' % (e.dvz_employment_status or '')"/>
+              </tr>
+              <tr>
+                <td t-esc="'Pay Period : %s' % (('%s - %s' % (o.date_from.strftime('%d %b %Y'), o.date_to.strftime('%d %b %Y'))) if o.date_from and o.date_to else '')"/>
+                <td></td>
+              </tr>
+            </tbody>
           </table>
 
-          <div style="font-size:10pt;font-weight:bold;margin-bottom:7px;">Breakup of salary earned is as under:</div>
-          <table style="width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #9aa9bd;">
+          <div class="dvz_table_heading" style="margin-bottom:2px;">Breakup of salary earned is as under:</div>
+          <table class="dvz_salary_breakup" style="width:100%;border-collapse:collapse;table-layout:fixed;border:0 none;background:#ffffff;">
             <thead>
               <tr style="background:#3b4e87;color:white;">
-                <th style="width:44%;text-align:left;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:10pt;">Description</th>
-                <th style="width:28%;text-align:right;padding:7px 8px;border-right:1px solid #9aa9bd;font-size:10pt;">Payments Amount</th>
+                <th style="width:44%;text-align:left;padding:7px 8px;border-right:1px solid #000000;font-size:10pt;">Description</th>
+                <th style="width:28%;text-align:right;padding:7px 8px;border-right:1px solid #000000;font-size:10pt;">Payments Amount</th>
                 <th style="width:28%;text-align:right;padding:7px 8px;font-size:10pt;">Deductions Amount</th>
               </tr>
             </thead>
             <tbody>
               <t t-foreach="[r for r in d['rows'] if r['amount']]" t-as="r">
-                <tr t-att-style="'background:#f5f7fa;' if r_index % 2 else 'background:#ffffff;'">
-                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;" t-esc="r['label']"/>
-                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;border-right:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('%s %s' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if not r['ded'] else ''"/>
-                  <td style="padding:5px 8px;border-bottom:1px solid #e1e5eb;text-align:right;white-space:nowrap;" t-esc="('(%s %s)' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if r['ded'] else ''"/>
+                <tr style="background:#ffffff;">
+                  <td style="padding:5px 8px;border-right:1px solid #000000;" t-esc="r['label']"/>
+                  <td style="padding:5px 8px;border-right:1px solid #000000;text-align:right;white-space:nowrap;" t-esc="('%s %s' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if not r['ded'] else ''"/>
+                  <td style="padding:5px 8px;text-align:right;white-space:nowrap;" t-esc="('(%s %s)' % (d['currency'].name, '{:,.2f}'.format(r['amount']))) if r['ded'] else ''"/>
                 </tr>
               </t>
-              <tr style="background:#edf1f7;font-weight:bold;">
-                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;border-right:1px solid #d0d7e0;">Total Pay and Other Earnings</td>
-                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;border-right:1px solid #d0d7e0;text-align:right;white-space:nowrap;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['gross']))"/>
-                <td style="padding:7px 8px;border-top:1px solid #9aa9bd;text-align:right;white-space:nowrap;" t-esc="'(%s %s)' % (d['currency'].name, '{:,.2f}'.format(d['deductions']))"/>
+              <tr class="dvz_salary_total" style="background:#ffffff;">
+                <td style="padding:7px 8px;border-right:1px solid #000000;">Total Pay and Other Earnings</td>
+                <td style="padding:7px 8px;border-right:1px solid #000000;text-align:right;white-space:nowrap;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['gross']))"/>
+                <td style="padding:7px 8px;text-align:right;white-space:nowrap;" t-esc="'(%s %s)' % (d['currency'].name, '{:,.2f}'.format(d['deductions']))"/>
               </tr>
             </tbody>
           </table>
-          <table style="width:100%;border-collapse:collapse;margin-top:12px;">
+          <table class="dvz_net_pay" style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:12px;">
             <tr>
               <td style="width:54%;"></td>
-              <td style="width:20%;text-align:right;font-weight:bold;padding:7px 8px 7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;white-space:nowrap;">Net Payable</td>
-              <td style="width:26%;text-align:right;font-size:10pt;font-weight:bold;white-space:nowrap;padding:7px 0;border-top:1px solid #344e77;border-bottom:1px solid #344e77;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
+              <td style="width:18%;text-align:right;padding:7px 8px 7px 0;white-space:nowrap;">Net Payable</td>
+              <td class="dvz_net_amount" style="width:28%;text-align:right;white-space:nowrap;padding:7px 8px;" t-esc="'%s %s' % (d['currency'].name, '{:,.2f}'.format(d['net']))"/>
             </tr>
           </table>
 
@@ -155,10 +231,18 @@
             }
           </style>
           <div style="width:100%;border-top:1px solid #000000;padding-top:2mm;text-align:center;">
-            <div style="margin-bottom:5mm;font-size:10pt;font-weight:bold;line-height:1.2;" t-esc="c.name or ''"/>
-            <div t-if="c.street" t-esc="c.street"/>
-            <div t-esc="', '.join([x for x in [c.street2,c.city,c.zip,c.country_id.name] if x])"/>
-            <div t-if="c.phone or c.email"><span t-if="c.phone">Tel: <span t-esc="c.phone or ''"/></span><span t-if="c.phone and c.email"> | </span><span t-if="c.email">Email: <span t-esc="c.email or ''"/></span></div>
+            <t t-if="d['country'] == 'PK'">
+              <div style="margin-bottom:5mm;font-size:10pt;font-weight:bold;line-height:1.2;">Aala Tech (SMC-PVT) Limited</div>
+              <div>Ground Floor, Grace Center</div>
+              <div>Near Forces Academy, Canal Park, Service Bank Road, Gulberg – 2, Lahore – Pakistan</div>
+              <div>Tel: +92 (042) 37458129</div>
+            </t>
+            <t t-else="">
+              <div style="margin-bottom:5mm;font-size:10pt;font-weight:bold;line-height:1.2;" t-esc="c.name or ''"/>
+              <div t-if="c.street" t-esc="c.street"/>
+              <div t-esc="', '.join([x for x in [c.street2,c.city,c.zip,c.country_id.name] if x])"/>
+              <div t-if="c.phone or c.email"><span t-if="c.phone">Tel: <span t-esc="c.phone or ''"/></span><span t-if="c.phone and c.email"> | </span><span t-if="c.email">Email: <span t-esc="c.email or ''"/></span></div>
+            </t>
           </div>
         </div>
       </t>
