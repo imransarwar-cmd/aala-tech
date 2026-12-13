@@ -11,16 +11,16 @@
         {
           "col": "B",
           "style": 2,
-          "text": "Aala Tech Co. Ltd"
+          "text": null
         },
         {
           "col": "C",
-          "style": 2,
+          "style": 1,
           "text": null
         },
         {
           "col": "D",
-          "style": 1,
+          "style": 3,
           "text": null
         },
         {
@@ -45,7 +45,7 @@
         },
         {
           "col": "I",
-          "style": 3,
+          "style": 1,
           "text": null
         },
         {
@@ -135,11 +135,6 @@
         },
         {
           "col": "AA",
-          "style": 1,
-          "text": null
-        },
-        {
-          "col": "AB",
           "style": 1,
           "text": null
         }
@@ -160,12 +155,12 @@
         },
         {
           "col": "C",
-          "style": 2,
+          "style": 1,
           "text": null
         },
         {
           "col": "D",
-          "style": 1,
+          "style": 3,
           "text": null
         },
         {
@@ -190,7 +185,7 @@
         },
         {
           "col": "I",
-          "style": 3,
+          "style": 1,
           "text": null
         },
         {
@@ -280,11 +275,6 @@
         },
         {
           "col": "AA",
-          "style": 1,
-          "text": null
-        },
-        {
-          "col": "AB",
           "style": 1,
           "text": null
         }
@@ -306,17 +296,17 @@
         {
           "col": "C",
           "style": 5,
-          "text": null
+          "text": "Joining"
         },
         {
           "col": "D",
           "style": 5,
-          "text": "Joining"
+          "text": "Working"
         },
         {
           "col": "E",
           "style": 5,
-          "text": "Working"
+          "text": "Leave"
         },
         {
           "col": "F",
@@ -326,112 +316,107 @@
         {
           "col": "G",
           "style": 5,
-          "text": "Leave"
-        },
-        {
-          "col": "H",
-          "style": 5,
           "text": null
         },
         {
-          "col": "I",
+          "col": "H",
           "style": 4,
           "text": "Days"
         },
         {
-          "col": "J",
-          "style": 45,
+          "col": "I",
+          "style": 6,
           "text": "Salary"
         },
         {
+          "col": "J",
+          "style": 7,
+          "text": null
+        },
+        {
           "col": "K",
-          "style": 46,
+          "style": 7,
           "text": null
         },
         {
           "col": "L",
-          "style": 46,
+          "style": 7,
           "text": null
         },
         {
           "col": "M",
-          "style": 46,
+          "style": 7,
           "text": null
         },
         {
           "col": "N",
-          "style": 46,
-          "text": null
-        },
-        {
-          "col": "O",
-          "style": 47,
+          "style": 6,
           "text": "Tax Computation for Bank Transfers "
         },
         {
+          "col": "O",
+          "style": 7,
+          "text": null
+        },
+        {
           "col": "P",
-          "style": 48,
+          "style": 7,
           "text": null
         },
         {
           "col": "Q",
-          "style": 48,
+          "style": 7,
           "text": null
         },
         {
           "col": "R",
-          "style": 49,
-          "text": null
-        },
-        {
-          "col": "S",
-          "style": 50,
+          "style": 8,
           "text": "Allowances and Incentive"
         },
         {
+          "col": "S",
+          "style": 9,
+          "text": null
+        },
+        {
           "col": "T",
-          "style": 50,
+          "style": 9,
           "text": null
         },
         {
           "col": "U",
-          "style": 50,
+          "style": 9,
           "text": null
         },
         {
           "col": "V",
-          "style": 50,
+          "style": 9,
           "text": null
         },
         {
           "col": "W",
-          "style": 50,
+          "style": 9,
           "text": null
         },
         {
           "col": "X",
-          "style": 51,
+          "style": 10,
           "text": null
         },
         {
           "col": "Y",
-          "style": 52,
+          "style": 11,
           "text": "Total Payable"
         },
         {
           "col": "Z",
-          "style": 54,
+          "style": 12,
           "text": "Conversion Rate"
         },
         {
           "col": "AA",
-          "style": 6,
+          "style": 13,
           "text": "Total"
-        },
-        {
-          "col": "AB",
-          "style": 1,
-          "text": null
         }
       ]
     },
@@ -440,143 +425,138 @@
       "cells": [
         {
           "col": "A",
-          "style": 7,
+          "style": 14,
           "text": "No."
         },
         {
           "col": "B",
-          "style": 7,
+          "style": 14,
           "text": "Employee Name"
         },
         {
           "col": "C",
-          "style": 7,
-          "text": null
-        },
-        {
-          "col": "D",
-          "style": 7,
+          "style": 14,
           "text": "Date"
         },
         {
-          "col": "E",
-          "style": 7,
+          "col": "D",
+          "style": 14,
           "text": "Days"
         },
         {
-          "col": "F",
-          "style": 7,
+          "col": "E",
+          "style": 14,
           "text": "Approved"
         },
         {
-          "col": "G",
-          "style": 7,
+          "col": "F",
+          "style": 14,
           "text": "Deductible"
         },
         {
-          "col": "H",
-          "style": 7,
+          "col": "G",
+          "style": 14,
           "text": "Total"
         },
         {
-          "col": "I",
-          "style": 8,
+          "col": "H",
+          "style": 15,
           "text": "Worked"
         },
         {
-          "col": "J",
-          "style": 9,
+          "col": "I",
+          "style": 16,
           "text": "Package"
         },
         {
-          "col": "K",
-          "style": 10,
+          "col": "J",
+          "style": 17,
           "text": "Appraisal / (freeze)"
         },
         {
-          "col": "L",
-          "style": 11,
+          "col": "K",
+          "style": 18,
           "text": "Gross Salary"
         },
         {
-          "col": "M",
-          "style": 11,
+          "col": "L",
+          "style": 18,
           "text": "Employee Contribution Pfund"
         },
         {
-          "col": "N",
-          "style": 11,
+          "col": "M",
+          "style": 16,
           "text": "Salary for Worked Days"
         },
         {
-          "col": "O",
-          "style": 39,
+          "col": "N",
+          "style": 18,
           "text": "Salary"
         },
         {
-          "col": "P",
-          "style": 11,
+          "col": "O",
+          "style": 18,
           "text": "Taxable Salary "
         },
         {
-          "col": "Q",
-          "style": 11,
+          "col": "P",
+          "style": 18,
           "text": "Tax Deduction"
         },
         {
-          "col": "R",
-          "style": 40,
+          "col": "Q",
+          "style": 18,
           "text": "Salary After Tax"
         },
         {
-          "col": "S",
-          "style": 36,
+          "col": "R",
+          "style": 17,
           "text": "Arrears"
         },
         {
-          "col": "T",
-          "style": 10,
+          "col": "S",
+          "style": 17,
           "text": "Leave Encashment"
         },
         {
+          "col": "T",
+          "style": 17,
+          "text": "Accommodation "
+        },
+        {
           "col": "U",
-          "style": 10,
+          "style": 17,
           "text": "Fuel"
         },
         {
           "col": "V",
-          "style": 10,
+          "style": 17,
           "text": "Cash"
         },
         {
           "col": "W",
-          "style": 10,
+          "style": 17,
           "text": "Advance Adjustment"
         },
         {
           "col": "X",
-          "style": 10,
+          "style": 17,
           "text": "Incentive"
         },
         {
           "col": "Y",
-          "style": 53,
+          "style": 19,
           "text": null
         },
         {
           "col": "Z",
-          "style": 55,
+          "style": 20,
           "text": null
         },
         {
           "col": "AA",
-          "style": 12,
+          "style": 21,
           "text": "Payable SAR"
-        },
-        {
-          "col": "AB",
-          "style": 1,
-          "text": null
         }
       ]
     }
@@ -586,332 +566,42 @@
     "cells": [
       {
         "col": "A",
-        "style": 13,
+        "style": 22,
         "text": null
       },
       {
         "col": "B",
-        "style": 14,
+        "style": 23,
         "text": null
       },
       {
         "col": "C",
-        "style": 14,
-        "text": null
-      },
-      {
-        "col": "D",
-        "style": 15,
-        "text": null
-      },
-      {
-        "col": "E",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "F",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "G",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "H",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "I",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "J",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "K",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "L",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "M",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "N",
         "style": 24,
         "text": null
       },
       {
-        "col": "O",
-        "style": 41,
-        "text": null
-      },
-      {
-        "col": "P",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "Q",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "R",
-        "style": 16,
-        "text": null
-      },
-      {
-        "col": "S",
-        "style": 15,
-        "text": null
-      },
-      {
-        "col": "T",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "U",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "V",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "W",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "X",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "Y",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "Z",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "AA",
-        "style": 16,
-        "text": null
-      },
-      {
-        "col": "AB",
-        "style": 1,
-        "text": null
-      }
-    ]
-  },
-  "body_first": {
-    "height": 14.25,
-    "cells": [
-      {
-        "col": "A",
-        "style": 56,
-        "text": null
-      },
-      {
-        "col": "B",
-        "style": 27,
-        "text": null
-      },
-      {
-        "col": "C",
-        "style": 27,
-        "text": null
-      },
-      {
         "col": "D",
-        "style": 34,
+        "style": 22,
         "text": null
       },
       {
         "col": "E",
-        "style": 19,
+        "style": 22,
         "text": null
       },
       {
         "col": "F",
-        "style": 28,
+        "style": 22,
         "text": null
       },
       {
         "col": "G",
-        "style": 21,
+        "style": 22,
         "text": null
       },
       {
         "col": "H",
-        "style": 21,
-        "text": null
-      },
-      {
-        "col": "I",
-        "style": 21,
-        "text": null
-      },
-      {
-        "col": "J",
-        "style": 29,
-        "text": null
-      },
-      {
-        "col": "K",
-        "style": 29,
-        "text": null
-      },
-      {
-        "col": "L",
-        "style": 29,
-        "text": null
-      },
-      {
-        "col": "M",
-        "style": 29,
-        "text": null
-      },
-      {
-        "col": "N",
-        "style": 57,
-        "text": null
-      },
-      {
-        "col": "O",
-        "style": 58,
-        "text": null
-      },
-      {
-        "col": "P",
-        "style": 29,
-        "text": null
-      },
-      {
-        "col": "Q",
-        "style": 59,
-        "text": null
-      },
-      {
-        "col": "R",
-        "style": 43,
-        "text": null
-      },
-      {
-        "col": "S",
-        "style": 37,
-        "text": null
-      },
-      {
-        "col": "T",
-        "style": 23,
-        "text": null
-      },
-      {
-        "col": "U",
-        "style": 23,
-        "text": null
-      },
-      {
-        "col": "V",
-        "style": 23,
-        "text": null
-      },
-      {
-        "col": "W",
-        "style": 23,
-        "text": null
-      },
-      {
-        "col": "X",
-        "style": 23,
-        "text": null
-      },
-      {
-        "col": "Y",
-        "style": 23,
-        "text": null
-      },
-      {
-        "col": "Z",
-        "style": 24,
-        "text": null
-      },
-      {
-        "col": "AA",
-        "style": 25,
-        "text": null
-      },
-      {
-        "col": "AB",
-        "style": 26,
-        "text": null
-      }
-    ]
-  },
-  "body": {
-    "height": 14.25,
-    "cells": [
-      {
-        "col": "A",
-        "style": 13,
-        "text": null
-      },
-      {
-        "col": "B",
-        "style": 27,
-        "text": null
-      },
-      {
-        "col": "C",
-        "style": 17,
-        "text": null
-      },
-      {
-        "col": "D",
-        "style": 18,
-        "text": null
-      },
-      {
-        "col": "E",
-        "style": 19,
-        "text": null
-      },
-      {
-        "col": "F",
-        "style": 20,
-        "text": null
-      },
-      {
-        "col": "G",
-        "style": 28,
-        "text": null
-      },
-      {
-        "col": "H",
-        "style": 28,
+        "style": 22,
         "text": null
       },
       {
@@ -921,97 +611,652 @@
       },
       {
         "col": "J",
-        "style": 29,
+        "style": 22,
         "text": null
       },
       {
         "col": "K",
-        "style": 29,
+        "style": 22,
         "text": null
       },
       {
         "col": "L",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "M",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "N",
-        "style": 33,
+        "style": 22,
         "text": null
       },
       {
         "col": "O",
-        "style": 42,
+        "style": 22,
         "text": null
       },
       {
         "col": "P",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "Q",
-        "style": 60,
+        "style": 22,
         "text": null
       },
       {
         "col": "R",
-        "style": 43,
+        "style": 22,
         "text": null
       },
       {
         "col": "S",
-        "style": 37,
+        "style": 22,
         "text": null
       },
       {
         "col": "T",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "U",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "V",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "W",
-        "style": 29,
+        "style": 22,
         "text": null
       },
       {
         "col": "X",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "Y",
-        "style": 23,
+        "style": 22,
         "text": null
       },
       {
         "col": "Z",
-        "style": 24,
+        "style": 22,
         "text": null
       },
       {
         "col": "AA",
+        "style": 25,
+        "text": null
+      }
+    ]
+  },
+  "body_first": {
+    "height": 14.25,
+    "cells": [
+      {
+        "col": "A",
+        "style": 22,
+        "text": null
+      },
+      {
+        "col": "B",
+        "style": 26,
+        "text": null
+      },
+      {
+        "col": "C",
+        "style": 27,
+        "text": null
+      },
+      {
+        "col": "D",
+        "style": 28,
+        "text": null
+      },
+      {
+        "col": "E",
+        "style": 29,
+        "text": null
+      },
+      {
+        "col": "F",
         "style": 30,
         "text": null
       },
       {
-        "col": "AB",
-        "style": 26,
+        "col": "G",
+        "style": 30,
+        "text": null
+      },
+      {
+        "col": "H",
+        "style": 31,
+        "text": null
+      },
+      {
+        "col": "I",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "J",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "K",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "L",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "M",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "N",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "O",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "P",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "Q",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "R",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "S",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "T",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "U",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "V",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "W",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "X",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "Y",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "Z",
+        "style": 33,
+        "text": null
+      },
+      {
+        "col": "AA",
+        "style": 34,
+        "text": null
+      }
+    ]
+  },
+  "body": {
+    "height": 14.25,
+    "cells": [
+      {
+        "col": "A",
+        "style": 22,
+        "text": null
+      },
+      {
+        "col": "B",
+        "style": 36,
+        "text": null
+      },
+      {
+        "col": "C",
+        "style": 27,
+        "text": null
+      },
+      {
+        "col": "D",
+        "style": 28,
+        "text": null
+      },
+      {
+        "col": "E",
+        "style": 29,
+        "text": null
+      },
+      {
+        "col": "F",
+        "style": 37,
+        "text": null
+      },
+      {
+        "col": "G",
+        "style": 37,
+        "text": null
+      },
+      {
+        "col": "H",
+        "style": 31,
+        "text": null
+      },
+      {
+        "col": "I",
+        "style": 38,
+        "text": null
+      },
+      {
+        "col": "J",
+        "style": 38,
+        "text": null
+      },
+      {
+        "col": "K",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "L",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "M",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "N",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "O",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "P",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "Q",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "R",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "S",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "T",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "U",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "V",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "W",
+        "style": 38,
+        "text": null
+      },
+      {
+        "col": "X",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "Y",
+        "style": 32,
+        "text": null
+      },
+      {
+        "col": "Z",
+        "style": 33,
+        "text": null
+      },
+      {
+        "col": "AA",
+        "style": 39,
+        "text": null
+      }
+    ]
+  },
+  "subtotal": {
+    "height": 14.25,
+    "cells": [
+      {
+        "col": "A",
+        "style": 46,
+        "text": null
+      },
+      {
+        "col": "B",
+        "style": 47,
+        "text": null
+      },
+      {
+        "col": "C",
+        "style": 48,
+        "text": null
+      },
+      {
+        "col": "D",
+        "style": 46,
+        "text": null
+      },
+      {
+        "col": "E",
+        "style": 49,
+        "text": null
+      },
+      {
+        "col": "F",
+        "style": 50,
+        "text": null
+      },
+      {
+        "col": "G",
+        "style": 50,
+        "text": null
+      },
+      {
+        "col": "H",
+        "style": 46,
+        "text": null
+      },
+      {
+        "col": "I",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "J",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "K",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "L",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "M",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "N",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "O",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "P",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "Q",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "R",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "S",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "T",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "U",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "V",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "W",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "X",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "Y",
+        "style": 51,
+        "text": null
+      },
+      {
+        "col": "Z",
+        "style": 46,
+        "text": null
+      },
+      {
+        "col": "AA",
+        "style": 52,
+        "text": null
+      }
+    ]
+  },
+  "grand_total": {
+    "height": 21.0,
+    "cells": [
+      {
+        "col": "A",
+        "style": 93,
+        "text": null
+      },
+      {
+        "col": "B",
+        "style": 94,
+        "text": null
+      },
+      {
+        "col": "C",
+        "style": 95,
+        "text": null
+      },
+      {
+        "col": "D",
+        "style": 94,
+        "text": null
+      },
+      {
+        "col": "E",
+        "style": 94,
+        "text": null
+      },
+      {
+        "col": "F",
+        "style": 96,
+        "text": null
+      },
+      {
+        "col": "G",
+        "style": 96,
+        "text": null
+      },
+      {
+        "col": "H",
+        "style": 94,
+        "text": null
+      },
+      {
+        "col": "I",
+        "style": 97,
+        "text": null
+      },
+      {
+        "col": "J",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "K",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "L",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "M",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "N",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "O",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "P",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "Q",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "R",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "S",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "T",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "U",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "V",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "W",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "X",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "Y",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "Z",
+        "style": 98,
+        "text": null
+      },
+      {
+        "col": "AA",
+        "style": 99,
         "text": null
       }
     ]
@@ -1020,178 +1265,170 @@
     {
       "min": "1",
       "max": "1",
-      "width": "4.33203125",
+      "width": "5",
       "customWidth": "1"
     },
     {
       "min": "2",
+      "max": "2",
+      "width": "28",
+      "customWidth": "1"
+    },
+    {
+      "min": "3",
       "max": "3",
-      "width": "21.5546875",
+      "width": "13",
       "customWidth": "1"
     },
     {
       "min": "4",
       "max": "4",
-      "width": "12",
+      "width": "9",
       "customWidth": "1"
     },
     {
       "min": "5",
       "max": "5",
-      "width": "7.6640625",
-      "hidden": "1",
+      "width": "10",
       "customWidth": "1"
     },
     {
       "min": "6",
       "max": "6",
-      "width": "8.44140625",
-      "hidden": "1",
+      "width": "10",
       "customWidth": "1"
     },
     {
       "min": "7",
       "max": "7",
-      "width": "8.77734375",
-      "hidden": "1",
+      "width": "10",
       "customWidth": "1"
     },
     {
       "min": "8",
       "max": "8",
-      "width": "5.77734375",
-      "hidden": "1",
+      "width": "10",
       "customWidth": "1"
     },
     {
       "min": "9",
       "max": "9",
-      "width": "7.6640625",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "10",
       "max": "10",
-      "width": "11.33203125",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "11",
       "max": "11",
-      "width": "10.5546875",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "12",
       "max": "12",
-      "width": "11.33203125",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "13",
       "max": "13",
-      "width": "11",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "14",
+      "max": "14",
+      "width": "14",
+      "customWidth": "1"
+    },
+    {
+      "min": "15",
       "max": "15",
-      "width": "11.33203125",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "16",
       "max": "16",
-      "width": "16.77734375",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "17",
       "max": "17",
-      "width": "16.21875",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "18",
       "max": "18",
-      "width": "12.6640625",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "19",
       "max": "19",
-      "width": "9",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "20",
       "max": "20",
-      "width": "11.21875",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "21",
+      "max": "21",
+      "width": "14",
+      "customWidth": "1"
+    },
+    {
+      "min": "22",
       "max": "22",
-      "width": "10.109375",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "23",
       "max": "23",
-      "width": "10.88671875",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "24",
       "max": "24",
-      "width": "10.109375",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "25",
       "max": "25",
       "width": "14.109375",
-      "hidden": "1",
       "customWidth": "1"
     },
     {
       "min": "26",
       "max": "26",
-      "width": "11.6640625",
-      "hidden": "1",
+      "width": "14",
       "customWidth": "1"
     },
     {
       "min": "27",
       "max": "27",
-      "width": "14.77734375",
-      "hidden": "1",
-      "customWidth": "1"
-    },
-    {
-      "min": "28",
-      "max": "28",
-      "width": "12.109375",
-      "hidden": "1",
+      "width": "16",
       "customWidth": "1"
     }
   ],
   "merges": [
-    "J3:N3",
-    "O3:R3",
-    "S3:X3",
+    "I3:M3",
+    "N3:Q3",
+    "R3:X3",
     "Y3:Y4",
     "Z3:Z4"
   ]

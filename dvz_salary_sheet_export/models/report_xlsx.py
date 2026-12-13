@@ -24,43 +24,30 @@ DASH = '-'
 
 # Explicit aliases only; never use fuzzy matching on payroll amounts.
 MAIN_RULES = {
-    'K': ('DVZ_APPRAISAL', 'APPRAISAL', 'APPRAISAL_FREEZE'),
-    'L': ('GROSS', 'GROSS_SALARY'),
-    'M': ('DVZ_PF', 'DVZ_PF_EMPLOYEE', 'PF_EMPLOYEE', 'PF', 'PROVIDENT_FUND'),
-    'N': ('SALARY_WORKED_DAYS', 'DVZ_SALARY_WORKED_DAYS', 'WORKED_SALARY'),
-    'O': ('BANK_SALARY', 'SALARY_BANK_TRANSFER', 'BANK_TRANSFER_SALARY'),
-    'P': ('TAXABLE_SALARY', 'DVZ_TAXABLE_SALARY', 'TAXABLE'),
-    'Q': ('DVZ_FBR', 'FBR_TAX', 'INCOME_TAX', 'TAX_DEDUCTION'),
-    'R': ('SALARY_AFTER_TAX', 'DVZ_SALARY_AFTER_TAX'),
-    'S': ('DVZ_ARREARS', 'ARREARS'),
-    'T': ('DVZ_LEAVE_ENCASH', 'LEAVE_ENCASH', 'LEAVE_ENCASHMENT'),
+    'J': ('DVZ_APPRAISAL', 'APPRAISAL', 'APPRAISAL_FREEZE'),
+    'K': ('GROSS', 'GROSS_SALARY'),
+    'L': ('DVZ_PF', 'DVZ_PF_EMPLOYEE', 'PF_EMPLOYEE', 'PF', 'PROVIDENT_FUND'),
+    'M': ('SALARY_WORKED_DAYS', 'DVZ_SALARY_WORKED_DAYS', 'WORKED_SALARY'),
+    'N': ('BANK_SALARY', 'SALARY_BANK_TRANSFER', 'BANK_TRANSFER_SALARY'),
+    'O': ('TAXABLE_SALARY', 'DVZ_TAXABLE_SALARY', 'TAXABLE'),
+    'P': ('DVZ_FBR', 'FBR_TAX', 'INCOME_TAX', 'TAX_DEDUCTION'),
+    'Q': ('SALARY_AFTER_TAX', 'DVZ_SALARY_AFTER_TAX'),
+    'R': ('DVZ_ARREARS', 'ARREARS'),
+    'S': ('DVZ_LEAVE_ENCASH', 'LEAVE_ENCASH', 'LEAVE_ENCASHMENT'),
+    'T': ('DVZ_ACCOMMODATION', 'ACCOMMODATION', 'ACCOMMODATION_ALLOWANCE'),
     'U': ('DVZ_FUEL', 'FUEL', 'FUEL_ALLOWANCE'),
     'V': ('DVZ_CASH', 'CASH', 'CASH_ALLOWANCE'),
     'W': ('DVZ_ADVANCE', 'DVZ_ADVANCE_ADJ', 'ADVANCE_ADJ', 'SALARY_ADVANCE'),
     'X': ('DVZ_INCENTIVE', 'INCENTIVE'),
     'Y': ('NET', 'NET_SALARY', 'TOTAL_PAYABLE'),
-    'Z': ('PKR_PER_SAR', 'DVZ_PKR_PER_SAR'),
+    'Z': ('PKR_PER_SAR', 'DVZ_PKR_PER_SAR', 'CURRENCY_PER_SAR', 'DVZ_CURRENCY_PER_SAR'),
     'AA': ('NET_SAR', 'DVZ_NET_SAR', 'TOTAL_PAYABLE_SAR'),
 }
-FIXED_DETAILS = [
-    ('Medical Allowance', ('DVZ_MEDICAL','MEDICAL','MEDICAL_ALLOWANCE','EB_MEDICAL')),
-    ('Overtime', ('DVZ_OT','OT','OVERTIME','OVERTIME_PAY')),
-    ('Meal / Food Allowance', ('DVZ_MEAL','MEAL','FOOD_ALLOWANCE','MEAL_ALLOWANCE')),
-    ('Accommodation', ('DVZ_ACCOMMODATION','ACCOMMODATION','HOUSING_ALLOWANCE')),
-    ('Travel', ('DVZ_TRAVEL','TRAVEL','TRAVEL_ALLOWANCE')),
-    ('Mobile', ('DVZ_MOBILE','MOBILE','MOBILE_ALLOWANCE')),
-    ('Special Duty', ('DVZ_SPECIAL_DUTY','SPECIAL_DUTY')),
-    ('Car Maintenance', ('DVZ_CAR_MAINT','CAR_MAINT')),
-    ('Air Ticket', ('DVZ_AIR_TICKET','AIR_TICKET')),
-    ('Staff Welfare', ('DVZ_WELFARE','WELFARE')),
-    ('End of Service Benefits', ('DVZ_EOSB','EOSB')),
-    ('Notice Period', ('DVZ_NOTICE','NOTICE')),
-    ('Ex-Gratia', ('DVZ_EX_GRATIA','EX_GRATIA')),
-]
+AMOUNT_COLUMNS = tuple('IJKLMNOPQRSTUVWXY')
 
 
 def rule_value(lines, codes):
-    """Only the first existing alias; distinguish zero from an absent line."""
+    """Use the first present alias, preserving a computed zero."""
     for code in codes:
         if code in lines:
             return lines[code]
@@ -70,32 +57,70 @@ def rule_value(lines, codes):
 def main_values(record, number):
     lines = record['rules']
     days = record['days']
-    approved, unpaid = days.get('ANNUAL', 0), days.get('ABSENT', 0)
+    approved = days.get('ANNUAL', 0)
+    unpaid = days.get('ABSENT', 0)
     period = (record['date_to'] - record['date_from']).days + 1
-    values = {'A':number, 'B':record['employee'], 'C':None, 'D':record['joining'],
-              'E':period, 'F':approved, 'G':unpaid, 'H':approved + unpaid,
-              'I':period - unpaid, 'J':record['wage']}
-    values.update({col:rule_value(lines, aliases) for col,aliases in MAIN_RULES.items()})
-    # The sample's N is worked salary after employee PF. Prefer a dedicated line;
-    # otherwise use the actually computed BASIC plus its signed PF line, not a new proration.
-    if values['N'] is None:
-        basic = rule_value(lines, ('BASIC','BASIC_SALARY'))
-        if basic is not None:
-            values['N'] = basic + (values['M'] or 0)
-    # This is a stored result of the existing FBR computation, not a new calculation.
-    if values['P'] is None and values['Q'] is not None:
-        values['P'] = record.get('taxable_base')
-    if values['R'] is None and values['O'] is not None and values['Q'] is not None:
-        values['R'] = values['O'] + values['Q']
+    values = {'A': number, 'B': record['employee'], 'C': record['joining'],
+              'D': period, 'E': approved, 'F': unpaid, 'G': approved + unpaid,
+              'H': period - unpaid, 'I': record['wage']}
+    values.update({col: rule_value(lines, aliases) for col, aliases in MAIN_RULES.items()})
+    # The report follows the sample's column calculations only when the
+    # corresponding computed salary rule is unavailable. Never write payroll.
+    if values['M'] is None and values['K'] is not None:
+        values['M'] = round(values['K'] / period * values['H'] + (values['L'] or 0), 2)
+    # The sample uses bank transfer amounts for Pakistan, not a second payment
+    # for the KSA rows. Without a distinct bank rule this is a reporting proxy.
+    if values['N'] is None and record['country_code'] == 'PK':
+        values['N'] = values['M']
+    if values['O'] is None and record['country_code'] == 'PK' and values['N'] is not None:
+        values['O'] = round(values['N'] / 1.1, 2)
+    if values['Q'] is None and values['N'] is not None:
+        values['Q'] = round(values['N'] + (values['P'] or 0), 2)
+    # NET is always the computed payslip line, never inferred from visible
+    # allowance columns (the template does not list every salary component).
     if record['currency'] == 'SAR':
-        if values['Z'] is None:
-            values['Z'] = 1
+        values['Z'] = 1.0
         if values['AA'] is None:
             values['AA'] = values['Y']
-    elif record['currency'] == 'PKR' and values['AA'] is None:
-        if values['Y'] is not None and values['Z'] is not None and values['Z'] > 0:
+    else:
+        if record['currency'] != 'PKR':
+            values['Z'] = rule_value(lines, ('CURRENCY_PER_SAR', 'DVZ_CURRENCY_PER_SAR'))
+        if values['Z'] is None or values['Z'] <= 0:
+            values['Z'] = record.get('rate_per_sar')
+        if values['Z'] is not None and values['Z'] <= 0:
+            values['Z'] = None
+        if values['AA'] is None and values['Y'] is not None and values['Z']:
             values['AA'] = round(values['Y'] / values['Z'], 2)
-    values['AB'] = abs(values['Q']) if values['Q'] is not None else None
+    return values
+
+
+class ReportFormula:
+    def __init__(self, expression, value):
+        self.expression = expression
+        self.value = value
+
+
+def formula_values(record, number, row):
+    values = main_values(record, number)
+    lines = record['rules']
+    def derived(col, expr):
+        if values[col] is not None:
+            values[col] = ReportFormula(expr, values[col])
+    derived('G', f'SUM(E{row}:F{row})')
+    derived('H', f'D{row}-F{row}')
+    if rule_value(lines, MAIN_RULES['M']) is None:
+        derived('M', f'ROUND(K{row}/D{row}*H{row}+SUM(L{row}),2)')
+    if rule_value(lines, MAIN_RULES['N']) is None and record['country_code'] == 'PK':
+        derived('N', f'M{row}')
+    if rule_value(lines, MAIN_RULES['O']) is None and record['country_code'] == 'PK':
+        derived('O', f'ROUND(N{row}/1.1,2)')
+    if rule_value(lines, MAIN_RULES['Q']) is None:
+        derived('Q', f'ROUND(N{row}+SUM(P{row}),2)')
+    if rule_value(lines, MAIN_RULES['AA']) is None:
+        if record['currency'] == 'SAR':
+            derived('AA', f'Y{row}')
+        else:
+            derived('AA', f'ROUND(Y{row}/Z{row},2)')
     return values
 
 
@@ -126,6 +151,11 @@ def clean_text(value):
 
 def put_cell(row, coord, value, style=0):
     attrs={'r':coord,'s':str(style)}
+    if isinstance(value, ReportFormula):
+        cell = sub(row, 'c', attrs)
+        sub(cell, 'f').text = value.expression
+        sub(cell, 'v').text = str(value.value)
+        return
     if value is None:
         sub(row,'c',attrs)
         return
@@ -144,7 +174,7 @@ def styled_row(sheetdata, n, pattern, values=None, missing=False, style_map=None
     row=sub(sheetdata,'row',{'r':str(n),'ht':str(pattern['height']),'customHeight':'1'})
     for cell in pattern['cells']:
         col=cell['col']; val=values.get(col) if values is not None else cell['text']
-        if missing and val is None and col!='C':val=DASH
+        if missing and val is None:val=DASH
         style=cell['style']
         if style_map:style=style_map.get(col,style)
         put_cell(row,col+str(n),val,style)
@@ -170,8 +200,9 @@ def style_variants():
         sub(formats,'numFmt',{'numFmtId':str(n),'formatCode':code})
         return n
     fraction=numfmt('0.##;[Red](0.##);0')
-    currencies={c:numfmt('"'+c+'" #,##0.00;("'+c+'" #,##0.00);"'+c+'" 0.00') for c in ['PKR','SAR','OTHER']}
-    plain=numfmt('#,##0.00;(#,##0.00);0.00')
+    currency_fmt=numfmt('#,##0.00;(#,##0.00);0.00')
+    rate_fmt=numfmt('0.0000##')
+    date_fmt=numfmt('dd-mmm-yy')
     cache={}
     def variant(base,fmt):
         key=(base,fmt)
@@ -180,21 +211,19 @@ def style_variants():
             cache[key]=len(xfs);xfs.append(new)
         return cache[key]
     styles={}
-    for c in currencies:
-        styles[c]={}
-        for typ in ('body_first','body'):
-            mapping={}
-            for cell in LAYOUT[typ]['cells']:
-                col=cell['col'];base=cell['style']
-                if col in ('E','F','G','H','I'):mapping[col]=variant(base,fraction)
-                elif col=='Z':mapping[col]=variant(base,plain)
-                elif col in ('AA',):mapping[col]=variant(base,currencies['SAR'])
-                elif col in ('J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','AB'):
-                    # Keep the sample's font, border, color, alignment; use correct currency/precision.
-                    mapping[col]=variant(base,currencies[c] if c!='OTHER' else plain)
-            styles[c][typ]=mapping
-        styles[c]['details_amount']=variant(23,currencies[c] if c!='OTHER' else plain)
-    styles['detail_days']=variant(21,fraction)
+    for typ in ('body_first','body','subtotal','grand_total'):
+        mapping={}
+        for cell in LAYOUT[typ]['cells']:
+            col=cell['col'];base=cell['style']
+            if col=='C' and typ in ('body_first','body'):
+                mapping[col]=variant(base,date_fmt)
+            elif col in ('D','E','F','G','H'):
+                mapping[col]=variant(base,fraction)
+            elif col=='Z':
+                mapping[col]=variant(base,rate_fmt)
+            elif col in AMOUNT_COLUMNS or col=='AA':
+                mapping[col]=variant(base,currency_fmt)
+        styles[typ]=mapping
     formats.set('count',str(len(formats)));xfs.set('count',str(len(xfs)))
     return xml(root),styles
 
@@ -206,55 +235,58 @@ def view(root, freeze_cols,freeze_rows, selected=False):
 
 
 def salary_sheet(records, styles, selected=False):
-    first=records[0];currency=first['currency']; cstyles=styles.get(currency,styles['OTHER'])
+    first=records[0]
     root=ET.Element(q('worksheet'))
-    sub(root,'dimension',{'ref':'A1:AB'+str(5+len(records))});view(root,2,4,selected)
+    dimension=sub(root,'dimension',{'ref':'A1:AA1'})
+    view(root,2,4,selected)
     sub(root,'sheetFormatPr',{'defaultColWidth':'14.44','defaultRowHeight':'15'})
     cols=sub(root,'cols')
-    for col in LAYOUT['columns']:sub(cols,'col',col)
+    for col in LAYOUT['columns']:
+        sub(cols, 'col', {k:v for k,v in col.items() if k != 'hidden'})
     data=sub(root,'sheetData')
     for i,pat in enumerate(LAYOUT['headers'],1):
         overrides={c['col']:c['text'] for c in pat['cells']}
         if i==1:overrides['B']=first['company']
         if i==2:overrides['B']='Staff Salary Sheet %s - %s' % (first['date_to'].strftime('%b'),first['date_to'].year)
         styled_row(data,i,pat,overrides)
-    styled_row(data,5,LAYOUT['group'],{'B':first['country']+' Staff'})
-    for n,rec in enumerate(records,1):
-        typ='body_first' if n==1 else 'body'
-        styled_row(data,n+5,LAYOUT[typ],main_values(rec,n),True,cstyles[typ])
+    country_groups=defaultdict(list)
+    for rec in records:
+        country_groups[(rec['country_code'], rec['country'], rec['currency'])].append(rec)
+    row=5; totals=[]
+    priority={'PK':0,'SA':1,'IN':2}
+    for key,group in sorted(country_groups.items(), key=lambda item:(priority.get(item[0][0],3),item[0])):
+        country_code,country,currency=key
+        group=sorted(group,key=lambda r:(r['employee'].casefold(),r['reference']))
+        label={'PK':'Pakistan','SA':'Saudi Arabia','IN':'India'}.get(country_code,country)
+        styled_row(data,row,LAYOUT['group'],{'B':f'{label} Staff ({currency})'})
+        row+=1; start=row; raw=[]
+        for n,rec in enumerate(group,1):
+            typ='body_first' if n==1 else 'body'
+            raw.append(main_values(rec,n))
+            styled_row(data,row,LAYOUT[typ],formula_values(rec,n,row),True,styles[typ]);row+=1
+        subtotal={'B':'Sub Total'}
+        for col in (*AMOUNT_COLUMNS,'AA'):
+            amounts=[r[col] for r in raw if r.get(col) is not None]
+            # Do not present a partial NET or converted total as a complete one.
+            complete=col not in ('Y','AA') or len(amounts)==len(raw)
+            if amounts and complete:
+                subtotal[col]=ReportFormula(f'SUM({col}{start}:{col}{row-1})',round(sum(amounts),2))
+            else:
+                subtotal[col]=DASH
+        styled_row(data,row,LAYOUT['subtotal'],subtotal,False,styles['subtotal'])
+        totals.append((row,subtotal['AA'].value if isinstance(subtotal['AA'],ReportFormula) else None))
+        row+=2
+    grand={'B':'Total Salary in SAR'}
+    if all(val is not None for _,val in totals):
+        grand['AA']=ReportFormula('SUM('+','.join(f'AA{n}' for n,_ in totals)+')',round(sum(val for _,val in totals),2))
+    else:
+        grand['AA']=DASH
+    styled_row(data,row,LAYOUT['grand_total'],grand,False,styles['grand_total'])
+    dimension.set('ref',f'A1:AA{row}')
     merges=sub(root,'mergeCells',{'count':str(len(LAYOUT['merges']))})
     for ref in LAYOUT['merges']:sub(merges,'mergeCell',{'ref':ref})
     sub(root,'pageMargins',{'left':'0.70866','right':'0.70866','top':'0.74803','bottom':'0.74803','header':'0','footer':'0'})
     sub(root,'pageSetup',{'orientation':'landscape'})
-    return xml(root)
-
-
-def detail_sheet(records, styles):
-    first=records[0];currency=first['currency']; cstyles=styles.get(currency,styles['OTHER'])
-    # Fixed allowances stay visible even if no corresponding rule has been computed.
-    # Every actual code is also included; fixed groups are a convenience, not totals.
-    codes=sorted({code for rec in records for code in rec['rules']},key=str.casefold)
-    names={code:name for rec in records for code,name in rec.get('rule_names',{}).items()}
-    base=['No.','Employee Name','Payslip Reference','Period From','Period To','Nationality','Expected Currency','Native Currency','Present','Annual Leave','Weekends','Public Holidays','Unpaid Leave']
-    header=base+[label+' (summary)' for label,_ in FIXED_DETAILS]+[f'{names.get(code,code)} [{code}]' for code in codes]
-    root=ET.Element(q('worksheet'));sub(root,'dimension',{'ref':f'A1:{col_name(len(header))}{len(records)+2}'});view(root,2,2)
-    sub(root,'sheetFormatPr',{'defaultRowHeight':'15'});cols=sub(root,'cols')
-    for i in range(1,len(header)+1):
-        width=5 if i==1 else 30 if i==2 else 19 if i<=13 else 23
-        sub(cols,'col',{'min':str(i),'max':str(i),'width':str(width),'customWidth':'1'})
-    data=sub(root,'sheetData');r=sub(data,'row',{'r':'1','ht':'22','customHeight':'1'})
-    put_cell(r,'A1','Generated payslip rule totals | missing rule = - | summary columns repeat selected rule values; do not sum across columns',2)
-    r=sub(data,'row',{'r':'2','ht':'50.4','customHeight':'1'})
-    for i,h in enumerate(header,1):put_cell(r,col_name(i)+'2',h,7)
-    for n,rec in enumerate(records,1):
-        days=rec['days'];r=sub(data,'row',{'r':str(n+2),'ht':'15','customHeight':'1'})
-        vals=[n,rec['employee'],rec['reference'],rec['date_from'],rec['date_to'],rec['country'],rec['currency'],rec['native_currency'],days.get('PRESENT',0),days.get('ANNUAL',0),days.get('WEEKENDS',days.get('REST',0)),days.get('PUBLIC_HOLIDAY',0),days.get('ABSENT',0)]
-        vals += [rule_value(rec['rules'],aliases) for _,aliases in FIXED_DETAILS]
-        vals += [rec['rules'].get(code) for code in codes]
-        for i,v in enumerate(vals,1):
-            st=18 if i in (4,5) else styles['detail_days'] if 9<=i<=13 else cstyles['details_amount'] if i>13 else 27
-            put_cell(r,col_name(i)+str(n+2),DASH if v is None else v,st)
-    sub(root,'autoFilter',{'ref':f'A2:{col_name(len(header))}{len(records)+2}'})
     return xml(root)
 
 
@@ -277,13 +309,11 @@ def make_workbook(records):
     if not records:raise ValueError('No computed payslips selected.')
     groups=defaultdict(list)
     for rec in records:
-        groups[(rec['company_id'],rec['country_code'],rec['currency'],rec['date_from'],rec['date_to'])].append(rec)
+        groups[(rec['company_id'],rec['date_from'],rec['date_to'])].append(rec)
     styles_bytes,styles=style_variants();sheets=[];used=set()
-    for key,group in sorted(groups.items(),key=lambda kv:(kv[0][3],kv[0][4],kv[0][0],kv[0][1],kv[0][2])):
-        group=sorted(group,key=lambda r:(r['employee'].casefold(),r['reference']))
-        tag={'PK':'Pakistan','SA':'KSA'}.get(key[1],key[1] or 'Other')+' '+key[4].strftime('%b-%y')
+    for key,group in sorted(groups.items(),key=lambda kv:(kv[0][1],kv[0][2],kv[0][0])):
+        tag=key[2].strftime('%b-%y')
         sheets.append((unique_name(tag,used),salary_sheet(group,styles,not sheets)))
-        sheets.append((unique_name(tag+' Rules',used),detail_sheet(group,styles)))
     workbook=ET.Element(q('workbook'));views=sub(workbook,'bookViews');sub(views,'workbookView',{'activeTab':'0'});s=sub(workbook,'sheets')
     for i,(name,_) in enumerate(sheets,1):sub(s,'sheet',{'name':name,'sheetId':str(i),'{%s}id'%REL:'rId'+str(i)})
     content=ET.Element('Types',{'xmlns':CT})

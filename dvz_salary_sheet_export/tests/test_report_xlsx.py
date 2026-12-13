@@ -11,38 +11,64 @@ spec=importlib.util.spec_from_file_location('dvz_report_xlsx',p);m=importlib.uti
 N={'m':m.NS}
 
 def example(**extra):
-    rec={'employee':'Example Employee','reference':'SLIP/001','country_code':'PK','country':'Pakistan','company_id':1,'company':'Aala Tech Co. Ltd',
+    rec={'employee':'Example Employee','reference':'SLIP/001','country_code':'PK','country':'Pakistan','company_id':1,'company':'Example Company',
          'currency':'PKR','native_currency':'SAR','date_from':date(2026,10,26),'date_to':date(2026,11,25),'joining':date(2024,1,2),'wage':95000,
-         'taxable_base':85000,'rules':{'BASIC':95000,'GROSS':97000,'NET':92000,'DVZ_FBR':-1000,'DVZ_PF':-4000,'DVZ_FUEL':0},
+         'taxable_base':85000,'rate_per_sar':75,'rules':{'BASIC':95000,'GROSS':97000,'NET':92000,'DVZ_FBR':-1000,'DVZ_PF':-4000,'DVZ_FUEL':0},
          'rule_names':{'BASIC':'Basic','NET':'Net Salary'},'days':{'PRESENT':20,'ANNUAL':1.5,'ABSENT':0.5,'WEEKENDS':8,'PUBLIC_HOLIDAY':1}}
     rec.update(extra);return rec
 
 def cells(root):
     return {c.get('r'):(''.join(c.find('m:is',N).itertext()) if c.find('m:is',N) is not None else c.findtext('m:v',None,N)) for c in root.findall('.//m:sheetData/m:row/m:c',N)}
 
+def sheet(records):
+    with ZipFile(BytesIO(m.make_workbook(records))) as z:
+        assert z.testzip() is None
+        return ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+
 class ExportTests(TestCase):
-    def test_mapping(self):
-        row=m.main_values(example(),1)
-        self.assertEqual((row['E'],row['F'],row['G'],row['I']),(31,1.5,0.5,30.5));self.assertEqual(row['Y'],92000);self.assertEqual(row['N'],91000)
-        self.assertEqual(row['U'],0);self.assertIsNone(row['S']);self.assertEqual(row['P'],85000);self.assertIsNone(row['AA'])
-    def test_fixed_layout_and_dynamic_medical(self):
-        r1=example();r2=example(employee='Second Example',reference='SLIP/002',rules={'BASIC':100000,'NET':101500,'DVZ_MEDICAL':1500,'CUSTOM_NEW':123})
-        with ZipFile(BytesIO(m.make_workbook([r1,r2]))) as z:
-            self.assertIsNone(z.testzip());a=ET.fromstring(z.read('xl/worksheets/sheet1.xml'));b=ET.fromstring(z.read('xl/worksheets/sheet2.xml'))
-            va=cells(a);vb=cells(b);self.assertEqual(va['B4'],'Employee Name');self.assertEqual(va['F6'],'1.5');self.assertEqual(va['S6'],'-');self.assertEqual(va['U6'],'0');self.assertEqual(va['Y6'],'92000')
-            self.assertEqual(vb['N3'],'-');self.assertEqual(vb['N4'],'1500');self.assertTrue(any('CUSTOM_NEW' in str(v) for v in vb.values()));self.assertEqual(len(a.findall('m:mergeCells/m:mergeCell',N)),5)
-            self.assertTrue(any(c.get('hidden')=='1' for c in a.findall('m:cols/m:col',N)))
-            self.assertFalse(any('Asad Aslam' in z.read(n).decode(errors='ignore') for n in z.namelist()))
-    def test_grouping_currency(self):
+    def test_report_calculations_and_actual_net(self):
+        v=m.main_values(example(),1)
+        self.assertEqual((v['D'],v['E'],v['F'],v['G'],v['H']),(31,1.5,0.5,2,30.5))
+        self.assertEqual(v['Y'],92000)
+        self.assertEqual(v['M'],round(97000/31*30.5-4000,2))
+        self.assertEqual(v['N'],v['M']);self.assertEqual(v['O'],round(v['N']/1.1,2))
+        self.assertEqual(v['Q'],v['N']-1000)
+        self.assertEqual(v['U'],0);self.assertIsNone(v['T']);self.assertEqual(v['AA'],1226.67)
+    def test_net_89930(self):
+        r=example(rules={'BASIC':95000,'GROSS':95000,'NET':89930,'DVZ_FBR':-320,'DVZ_PF_EMPLOYEE':-4750},days={'PRESENT':20,'ANNUAL':2,'ABSENT':0,'WEEKENDS':8,'PUBLIC_HOLIDAY':1})
+        v=m.main_values(r,1)
+        for col,value in {'I':95000,'K':95000,'L':-4750,'M':90250,'N':90250,'O':82045.45,'P':-320,'Q':89930,'Y':89930}.items():self.assertEqual(v[col],value,col)
+        a=sheet([r]);self.assertEqual(cells(a)['Y6'],'89930');self.assertIsNone(a.find('.//m:c[@r="Y6"]/m:f',N));self.assertEqual(a.findtext('.//m:c[@r="O6"]/m:f',None,N),'ROUND(N6/1.1,2)')
+    def test_exact_template_and_visible(self):
+        a=sheet([example()]);v=cells(a)
+        self.assertEqual(v['C3'],'Joining');self.assertEqual(v['T4'].strip(),'Accommodation');self.assertEqual(v['Y3'],'Total Payable');self.assertEqual(v['AA4'],'Payable SAR')
+        self.assertEqual(len(a.findall('m:cols/m:col',N)),27)
+        self.assertFalse(any(c.get('hidden')=='1' for c in a.findall('m:cols/m:col',N)))
+        self.assertEqual([x.get('ref') for x in a.findall('m:mergeCells/m:mergeCell',N)],['I3:M3','N3:Q3','R3:X3','Y3:Y4','Z3:Z4'])
+        self.assertFalse(any(x.startswith('AB') for x in v))
+    def test_dynamic_benefits(self):
+        a=sheet([example(),example(employee='Second Example',rules={'NET':101500,'DVZ_ACCOMMODATION':1500,'DVZ_FUEL':800,'DVZ_ADVANCE':-500,'DVZ_INCENTIVE':400,'CUSTOM_NEW':123})]);v=cells(a)
+        self.assertEqual(v['T6'],'-');self.assertEqual(v['T7'],'1500');self.assertEqual(v['W7'],'-500');self.assertEqual(v['X7'],'400');self.assertEqual(v['Y7'],'101500');self.assertEqual(v['T8'],'1500')
+    def test_country_groups_and_subtotals(self):
         sa=example(employee='Saudi Example',country_code='SA',country='Saudi Arabia',currency='SAR',rules={'NET':5000})
-        with ZipFile(BytesIO(m.make_workbook([example(),sa]))) as z:
-            s=ET.fromstring(z.read('xl/workbook.xml')).findall('m:sheets/m:sheet',N)
-            self.assertEqual(len(s),4);self.assertTrue(any('KSA' in x.get('name') for x in s))
-        self.assertEqual(m.main_values(sa,1)['AA'],5000)
-    def test_exchange_rate_explicit(self):
-        r=example(rules={'NET':75000,'PKR_PER_SAR':75});self.assertEqual(m.main_values(r,1)['AA'],1000)
-    def test_injection(self):
-        with ZipFile(BytesIO(m.make_workbook([example(employee='=1+1')]))) as z:
-            r=ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
-            self.assertEqual(cells(r)['B6'],'=1+1');self.assertFalse(r.findall('.//m:f',N))
+        data=[example(),sa];a=sheet(data);v=cells(a)
+        self.assertEqual(v['B5'],'Pakistan Staff (PKR)');self.assertEqual(v['B9'],'Saudi Arabia Staff (SAR)');self.assertEqual(v['Z10'],'1.0');self.assertEqual(v['AA10'],'5000');self.assertEqual(v['AA7'],'1226.67');self.assertEqual(v['AA11'],'5000');self.assertEqual(v['AA13'],'6226.67');self.assertEqual(v['B13'],'Total Salary in SAR')
+        self.assertEqual(v['N10'],'-')
+        with ZipFile(BytesIO(m.make_workbook(data))) as z:
+            self.assertEqual(len(ET.fromstring(z.read('xl/workbook.xml')).findall('m:sheets/m:sheet',N)),1)
+    def test_missing_rate_never_guessed_and_partial_total_not_shown(self):
+        a=sheet([example(),example(employee='No rate',rate_per_sar=None)]);v=cells(a)
+        self.assertEqual(v['Z7'],'-');self.assertEqual(v['AA7'],'-');self.assertEqual(v['AA8'],'-');self.assertEqual(v['AA10'],'-')
+    def test_explicit_rate_overrides_configured_rate(self):
+        v=m.main_values(example(rules={'NET':75000,'PKR_PER_SAR':75},rate_per_sar=80),1)
+        self.assertEqual(v['Z'],75);self.assertEqual(v['AA'],1000)
+    def test_native_rule_precedence(self):
+        v=m.main_values(example(rules={'GROSS':95000,'NET':89930,'BANK_SALARY':80000,'TAXABLE_SALARY':71000,'SALARY_AFTER_TAX':79000,'SALARY_WORKED_DAYS':92000,'DVZ_ACCOMMODATION':500}),1)
+        self.assertEqual((v['M'],v['N'],v['O'],v['Q'],v['T']),(92000,80000,71000,79000,500))
+    def test_injection_and_pay_periods(self):
+        a=sheet([example(employee='=1+1')]);self.assertEqual(cells(a)['B6'],'=1+1');self.assertIsNone(a.find('.//m:c[@r="B6"]/m:f',N))
+        r=example(date_from=date(2027,1,26),date_to=date(2027,2,25))
+        self.assertEqual(m.main_values(r,1)['D'],31)
+        with ZipFile(BytesIO(m.make_workbook([example(),r]))) as z:self.assertEqual(len(ET.fromstring(z.read('xl/workbook.xml')).findall('m:sheets/m:sheet',N)),2)
+
 if __name__=='__main__':main()

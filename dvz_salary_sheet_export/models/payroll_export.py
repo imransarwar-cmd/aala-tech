@@ -1,11 +1,12 @@
 from collections import defaultdict
 import base64
+import math
 from urllib.parse import urlencode
 
 from odoo import fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
-from .report_xlsx import make_workbook
+from .report_xlsx import make_workbook, rule_value, MAIN_RULES
 
 
 def optional(record, name, default=None):
@@ -25,6 +26,35 @@ class DvzSalaryExport(models.TransientModel):
 
 class HrPayslip(models.Model):
     _inherit = 'hr.payslip'
+
+    def _dvz_export_rate_per_sar(self, currency, company, on_date):
+        """Read a configured historical rate; do not accept Odoo's missing-rate
+        fallback of 1 or a rate first recorded after the payroll period.
+        """
+        if currency.name == 'SAR':
+            return 1.0
+        try:
+            currencies = self.env['res.currency'].with_company(company).with_context(active_test=False)
+            sar = currencies.search([('name', '=', 'SAR')], limit=1)
+            if not sar:
+                return None
+            root_company = company.root_id
+            rate_model = self.env['res.currency.rate'].with_company(root_company)
+            for curr in (currency | sar):
+                if curr == root_company.currency_id:
+                    continue
+                if not rate_model.search_count([
+                    ('currency_id', '=', curr.id),
+                    ('name', '<=', on_date),
+                    ('company_id', 'in', [False, root_company.id]),
+                    ('rate', '>', 0),
+                ], limit=1):
+                    return None
+            rate = currencies._get_conversion_rate(sar, currency, company, on_date)
+            return rate if rate > 0 and math.isfinite(rate) else None
+        except AccessError:
+            # Preserve export permissions; never use sudo for payroll reporting.
+            return None
 
     def _dvz_export_salary_data(self):
         self.ensure_one()
@@ -72,6 +102,9 @@ class HrPayslip(models.Model):
         for line in slip.worked_days_line_ids:
             if line.code:
                 days[line.code] += line.number_of_days or 0.0
+        rate = rule_value(rules, MAIN_RULES['Z'] if expected_currency.name == 'PKR' else ('CURRENCY_PER_SAR', 'DVZ_CURRENCY_PER_SAR'))
+        if not rate or rate <= 0:
+            rate = self._dvz_export_rate_per_sar(expected_currency, company, slip.date_to)
         # Stored FBR calculation result is read only when it has actually been configured.
         taxable_base = None
         if country and country.code == 'PK' and optional(slip, 'dvz_tax_year_id'):
@@ -85,7 +118,7 @@ class HrPayslip(models.Model):
             'company_id': company.id, 'company': company.name,
             'currency': expected_currency.name, 'native_currency': native_currency.name,
             'date_from': slip.date_from, 'date_to': slip.date_to,
-            'joining': joining or None, 'wage': wage, 'taxable_base': taxable_base,
+            'joining': joining or None, 'wage': wage, 'taxable_base': taxable_base, 'rate_per_sar': rate,
             'rules': {k: round(v, 6) for k,v in rules.items()}, 'rule_names': names,
             'days': dict(days),
         }
