@@ -1,9 +1,9 @@
 # Aala Tech – Salary Sheet Excel Export (Odoo 19)
 
-Upgrade the existing `dvz_salary_sheet_export` addon to 19.0.1.5.0. It depends on the existing `om_hr_payroll` and `dvz_payroll_components` addons, which are not modified.
+Upgrade the existing `dvz_salary_sheet_export` addon to 19.0.1.5.2. It depends on the existing `om_hr_payroll` and `dvz_payroll_components` addons, which are not modified.
 
 ## Export
-Compute payslips, select them in Payroll → Employee Payslips → Actions → Export Salary Sheet (Excel), or use the same action on a payroll batch. The exporter builds one worksheet per company and exact pay period, with country/currency groups and subtotals on that worksheet. The month comes from the payslip end date. The download filename and in-sheet heading are AALA TECH Payroll Sheet - November 2026 (for this example); the worksheet tab is AALA TECH Payroll Sheet Nov 26 to fit Excel’s 31-character limit.
+Compute payslips, select them in Payroll → Employee Payslips → Actions → Export Salary Sheet (Excel), or use the same action on a payroll batch. The exporter builds one worksheet per company and exact pay period, with country/currency groups and subtotals on that worksheet. The month comes from the payslip end date. The download filename is `Aala Tech Salary Slip (KSA _ Pakistan).xlsx`. The in-sheet heading remains AALA TECH Payroll Sheet - November 2026 (for this example); the worksheet tab is AALA TECH Payroll Sheet Nov 26 to fit Excel’s 31-character limit.
 
 ## Layout and dynamic data
 The 27 payroll columns A:AA, grouped headings, borders, colors and subtotal/grand-total styles are taken from `Aala Tech Payroll Sheet - Nov 2026.xlsx`. All columns are visible. Column widths match the October sample by header, with Accommodation retaining the November sample width. All amount cells use their payroll currency code, whole units and parentheses for negatives, as in the original samples. Converted SAR totals show two decimals. Formatting does not change underlying numbers, formulas or exchange rates. No employee data, historic amounts or exchange rates from the template are bundled. No extra salary-rule columns or Rules sheet. Medical and overtime do not have separate columns in this latest template; they are included in the computed NET if present in the payslip. The office expenses section and manually named staffing/payment subgroups are not exported because they are not sourced from payslips.
@@ -18,3 +18,7 @@ The 27 payroll columns A:AA, grouped headings, borders, colors and subtotal/gran
 
 ## Security and scope
 Read-only export with existing access checks and private transient download. Existing salary, FBR, PF, attendance, medical and payroll rules are not modified. As before, nominal amounts follow the employee's configured expected payroll currency (PKR/SAR etc.), not an automatic conversion of the payslip's native company currency. Verify this matches the currency in which the salary was computed. No extra third-party Excel package required on Odoo. The included tests use synthetic records; live Odoo testing is required for deployment.
+
+
+## Advance Adjustment mapping (19.0.1.5.1)
+Column W accepts the computed `DVZ_ADVANCE`, `ADVANCE_ADJ`, and other explicit salary-advance code aliases, or an exact normalized salary-line name of Salary Advance Adjustment, Advance Adjustment, or Salary Advance. A nonzero computed match takes precedence over a zero placeholder. If several aliases represent the same deduction, the first nonzero match in the explicit priority order is used rather than summed. The computed sign is preserved. If no matching computed salary line exists, W stays a dash: compute the draft payslip and ensure the advance rule is enabled in its salary structure. This change does not read raw employee assignments as deductions or change payroll. No other column, template, formula or currency setting is changed.

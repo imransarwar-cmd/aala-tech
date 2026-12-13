@@ -49,6 +49,33 @@ class ExportTests(TestCase):
     def test_dynamic_benefits(self):
         a=sheet([example(),example(employee='Second Example',rules={'NET':101500,'DVZ_ACCOMMODATION':1500,'DVZ_FUEL':800,'DVZ_ADVANCE':-500,'DVZ_INCENTIVE':400,'CUSTOM_NEW':123})]);v=cells(a)
         self.assertEqual(v['T6'],'-');self.assertEqual(v['T7'],'1500');self.assertEqual(v['W7'],'-500');self.assertEqual(v['X7'],'400');self.assertEqual(v['Y7'],'101500');self.assertEqual(v['T8'],'1500')
+    def test_advance_adjustment_aliases(self):
+        for code in m.MAIN_RULES['W']:
+            r=example(rules={'NET':216217,code:-50000})
+            self.assertEqual(m.main_values(r,1)['W'],-50000,code)
+            v=cells(sheet([r]))
+            self.assertEqual(v['W6'],'-50000',code)
+            self.assertEqual(v['W7'],'-50000',code)
+            self.assertEqual(v['Y6'],'216217',code)
+
+    def test_advance_adjustment_exact_name(self):
+        r=example(rules={'NET':216217,'CUSTOM_ADVANCE':-50000},
+                  rule_names={'CUSTOM_ADVANCE':'  Salary Advance Adjustment '})
+        self.assertEqual(cells(sheet([r]))['W6'],'-50000')
+        r=example(rules={'NET':216217,'CUSTOM_ADVANCE':-50000},
+                  rule_names={'CUSTOM_ADVANCE':'Advance adjustment for expenses'})
+        self.assertEqual(cells(sheet([r]))['W6'],'-')
+
+    def test_advance_adjustment_zero_and_duplicates(self):
+        r=example(rules={'NET':216217,'DVZ_ADVANCE':0,'ADVANCE_ADJ':-50000})
+        self.assertEqual(cells(sheet([r]))['W6'],'-50000')
+        r=example(rules={'NET':216217,'DVZ_ADVANCE':-50000,'ADVANCE_ADJ':-50000})
+        self.assertEqual(cells(sheet([r]))['W6'],'-50000')
+        r=example(rules={'NET':216217,'DVZ_ADVANCE':0})
+        self.assertEqual(cells(sheet([r]))['W6'],'0')
+        r=example(rules={'NET':216217},benefits={'ADVANCE_ADJ':50000})
+        self.assertEqual(cells(sheet([r]))['W6'],'-')
+
     def test_country_groups_and_subtotals(self):
         sa=example(employee='Saudi Example',country_code='SA',country='Saudi Arabia',currency='SAR',rules={'NET':5000})
         data=[example(),sa];a=sheet(data);v=cells(a)
@@ -101,7 +128,7 @@ class ExportTests(TestCase):
 
     def test_dynamic_period_and_sheet_names(self):
         r=example()
-        self.assertEqual(m.export_filename([r]), 'AALA TECH Payroll Sheet - November 2026.xlsx')
+        self.assertEqual(m.export_filename([r]), 'Aala Tech Salary Slip (KSA _ Pakistan).xlsx')
         a=sheet([r]);v=cells(a)
         self.assertEqual(v['B2'], 'AALA TECH Payroll Sheet - November 2026')
         self.assertEqual(v['D6'], '30');self.assertEqual(v['H6'], '29.5')
@@ -112,7 +139,7 @@ class ExportTests(TestCase):
                                (date(2027,1,1),date(2027,1,1),1)]:
             self.assertEqual(m.main_values(example(date_from=start,date_to=end),1)['D'],days)
         r2=example(date_from=date(2026,11,26),date_to=date(2026,12,25))
-        self.assertEqual(m.export_filename([r,r2]), 'AALA TECH Payroll Sheet - Multiple Periods.xlsx')
+        self.assertEqual(m.export_filename([r,r2]), 'Aala Tech Salary Slip (KSA _ Pakistan).xlsx')
         with ZipFile(BytesIO(m.make_workbook([r,r2]))) as z:
             w=ET.fromstring(z.read('xl/workbook.xml'))
             names=[x.get('name') for x in w.findall('m:sheets/m:sheet',N)]

@@ -37,7 +37,11 @@ MAIN_RULES = {
     'T': ('DVZ_ACCOMMODATION', 'ACCOMMODATION', 'ACCOMMODATION_ALLOWANCE'),
     'U': ('DVZ_FUEL', 'FUEL', 'FUEL_ALLOWANCE'),
     'V': ('DVZ_CASH', 'CASH', 'CASH_ALLOWANCE'),
-    'W': ('DVZ_ADVANCE', 'DVZ_ADVANCE_ADJ', 'ADVANCE_ADJ', 'SALARY_ADVANCE'),
+    'W': ('DVZ_ADVANCE', 'DVZ_ADVANCE_ADJ', 'ADVANCE_ADJ', 'SALARY_ADVANCE',
+          'DVZ_ADVANCE_ADJUSTMENT', 'ADVANCE_ADJUSTMENT',
+          'DVZ_SALARY_ADVANCE', 'DVZ_SALARY_ADVANCE_ADJ',
+          'DVZ_SALARY_ADVANCE_ADJUSTMENT', 'SALARY_ADVANCE_ADJ',
+          'SALARY_ADVANCE_ADJUSTMENT', 'ADVANCE'),
     'X': ('DVZ_INCENTIVE', 'INCENTIVE'),
     'Y': ('NET', 'NET_SALARY', 'TOTAL_PAYABLE'),
     'Z': ('PKR_PER_SAR', 'DVZ_PKR_PER_SAR', 'CURRENCY_PER_SAR', 'DVZ_CURRENCY_PER_SAR'),
@@ -54,6 +58,31 @@ def rule_value(lines, codes):
     return None
 
 
+# Match computed lines only, not Employee Benefits assignments. Exact names
+# cover manually created salary rules with a custom code.
+ADVANCE_NAMES = frozenset((
+    'salary advance adjustment', 'advance adjustment', 'salary advance',
+))
+
+
+def advance_value(record):
+    lines = record['rules']
+    names = record.get('rule_names') or {}
+    candidates = [code for code in MAIN_RULES['W'] if code in lines]
+    candidates += sorted(
+        code for code, name in names.items()
+        if code in lines and code not in candidates
+        and ' '.join((name or '').split()).casefold() in ADVANCE_NAMES
+    )
+    # A zero placeholder must not mask a nonzero computed adjustment under
+    # another alias. Prefer the canonical rule when multiple aliases have a
+    # nonzero amount; never add duplicate versions of the same deduction.
+    for code in candidates:
+        if lines[code] != 0:
+            return lines[code]
+    return lines[candidates[0]] if candidates else None
+
+
 def main_values(record, number):
     lines = record['rules']
     days = record['days']
@@ -66,6 +95,7 @@ def main_values(record, number):
               'D': period, 'E': approved, 'F': unpaid, 'G': approved + unpaid,
               'H': period - unpaid, 'I': record['wage']}
     values.update({col: rule_value(lines, aliases) for col, aliases in MAIN_RULES.items()})
+    values['W'] = advance_value(record)
     # The report follows the sample's column calculations only when the
     # corresponding computed salary rule is unavailable. Never write payroll.
     if values['M'] is None and values['K'] is not None:
@@ -321,9 +351,7 @@ def unique_name(candidate,used):
 
 
 def export_filename(records):
-    months = {rec['date_to'].strftime('%B %Y') for rec in records}
-    suffix = next(iter(months)) if len(months) == 1 else 'Multiple Periods'
-    return 'AALA TECH Payroll Sheet - %s.xlsx' % suffix
+    return 'Aala Tech Salary Slip (KSA _ Pakistan).xlsx'
 
 
 def make_workbook(records):
