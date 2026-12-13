@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from odoo import fields, models, _
 from odoo.exceptions import AccessError, UserError
 
-from .report_xlsx import make_workbook, rule_value, MAIN_RULES
+from .report_xlsx import make_workbook, export_filename, rule_value, MAIN_RULES
 
 
 def optional(record, name, default=None):
@@ -134,10 +134,8 @@ class HrPayslip(models.Model):
         self.check_access('read')
         data = [slip._dvz_export_salary_data() for slip in self]
         workbook = make_workbook(data)
-        ends = {d['date_to'] for d in data}
-        suffix = next(iter(ends)).strftime('%b-%Y') if len(ends)==1 else 'Multiple-Periods'
         download = self.env['dvz.salary.export'].create({
-            'file_name': 'Salary Sheet %s.xlsx' % suffix,
+            'file_name': export_filename(data),
             'file_data': base64.b64encode(workbook),
         })
         return {

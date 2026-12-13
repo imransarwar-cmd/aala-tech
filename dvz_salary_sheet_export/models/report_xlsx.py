@@ -59,7 +59,9 @@ def main_values(record, number):
     days = record['days']
     approved = days.get('ANNUAL', 0)
     unpaid = days.get('ABSENT', 0)
-    period = (record['date_to'] - record['date_from']).days + 1
+    # Export convention: elapsed days (26 Oct to 25 Nov = 30).
+    # Keep a one-day minimum for single-day payslips to avoid division by zero.
+    period = max(1, (record['date_to'] - record['date_from']).days)
     values = {'A': number, 'B': record['employee'], 'C': record['joining'],
               'D': period, 'E': approved, 'F': unpaid, 'G': approved + unpaid,
               'H': period - unpaid, 'I': record['wage']}
@@ -260,7 +262,7 @@ def salary_sheet(records, styles, selected=False):
     for i,pat in enumerate(LAYOUT['headers'],1):
         overrides={c['col']:c['text'] for c in pat['cells']}
         if i==1:overrides['B']=first['company']
-        if i==2:overrides['B']='Staff Salary Sheet %s - %s' % (first['date_to'].strftime('%b'),first['date_to'].year)
+        if i==2:overrides['B']='AALA TECH Payroll Sheet - %s' % first['date_to'].strftime('%B %Y')
         styled_row(data,i,pat,overrides)
     country_groups=defaultdict(list)
     for rec in records:
@@ -318,6 +320,12 @@ def unique_name(candidate,used):
     used.add(name.casefold());return name
 
 
+def export_filename(records):
+    months = {rec['date_to'].strftime('%B %Y') for rec in records}
+    suffix = next(iter(months)) if len(months) == 1 else 'Multiple Periods'
+    return 'AALA TECH Payroll Sheet - %s.xlsx' % suffix
+
+
 def make_workbook(records):
     if not records:raise ValueError('No computed payslips selected.')
     groups=defaultdict(list)
@@ -325,7 +333,7 @@ def make_workbook(records):
         groups[(rec['company_id'],rec['date_from'],rec['date_to'])].append(rec)
     styles_bytes,styles=style_variants({'SAR'} | {rec['currency'] for rec in records});sheets=[];used=set()
     for key,group in sorted(groups.items(),key=lambda kv:(kv[0][1],kv[0][2],kv[0][0])):
-        tag=key[2].strftime('%b-%y')
+        tag='AALA TECH Payroll Sheet ' + key[2].strftime('%b %y')
         sheets.append((unique_name(tag,used),salary_sheet(group,styles,not sheets)))
     workbook=ET.Element(q('workbook'));views=sub(workbook,'bookViews');sub(views,'workbookView',{'activeTab':'0'});s=sub(workbook,'sheets')
     for i,(name,_) in enumerate(sheets,1):sub(s,'sheet',{'name':name,'sheetId':str(i),'{%s}id'%REL:'rId'+str(i)})

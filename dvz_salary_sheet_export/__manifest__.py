@@ -1,6 +1,6 @@
 {
     'name': 'Aala Tech - Salary Sheet Excel Export',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'category': 'Human Resources/Payroll',
     'summary': 'Read-only export of computed payslips using the supplied salary sheet layout',
     'author': 'Aala Tech',

@@ -28,9 +28,9 @@ def sheet(records):
 class ExportTests(TestCase):
     def test_report_calculations_and_actual_net(self):
         v=m.main_values(example(),1)
-        self.assertEqual((v['D'],v['E'],v['F'],v['G'],v['H']),(31,1.5,0.5,2,30.5))
+        self.assertEqual((v['D'],v['E'],v['F'],v['G'],v['H']),(30,1.5,0.5,2,29.5))
         self.assertEqual(v['Y'],92000)
-        self.assertEqual(v['M'],round(97000/31*30.5-4000,2))
+        self.assertEqual(v['M'],round(97000/30*29.5-4000,2))
         self.assertEqual(v['N'],v['M']);self.assertEqual(v['O'],round(v['N']/1.1,2))
         self.assertEqual(v['Q'],v['N']-1000)
         self.assertEqual(v['U'],0);self.assertIsNone(v['T']);self.assertEqual(v['AA'],1226.67)
@@ -96,7 +96,27 @@ class ExportTests(TestCase):
     def test_injection_and_pay_periods(self):
         a=sheet([example(employee='=1+1')]);self.assertEqual(cells(a)['B6'],'=1+1');self.assertIsNone(a.find('.//m:c[@r="B6"]/m:f',N))
         r=example(date_from=date(2027,1,26),date_to=date(2027,2,25))
-        self.assertEqual(m.main_values(r,1)['D'],31)
+        self.assertEqual(m.main_values(r,1)['D'],30)
         with ZipFile(BytesIO(m.make_workbook([example(),r]))) as z:self.assertEqual(len(ET.fromstring(z.read('xl/workbook.xml')).findall('m:sheets/m:sheet',N)),2)
+
+    def test_dynamic_period_and_sheet_names(self):
+        r=example()
+        self.assertEqual(m.export_filename([r]), 'AALA TECH Payroll Sheet - November 2026.xlsx')
+        a=sheet([r]);v=cells(a)
+        self.assertEqual(v['B2'], 'AALA TECH Payroll Sheet - November 2026')
+        self.assertEqual(v['D6'], '30');self.assertEqual(v['H6'], '29.5')
+        self.assertEqual(v['Y6'], '92000')
+        for start,end,days in [(date(2027,2,26),date(2027,3,25),27),
+                               (date(2028,2,26),date(2028,3,25),28),
+                               (date(2027,4,26),date(2027,5,25),29),
+                               (date(2027,1,1),date(2027,1,1),1)]:
+            self.assertEqual(m.main_values(example(date_from=start,date_to=end),1)['D'],days)
+        r2=example(date_from=date(2026,11,26),date_to=date(2026,12,25))
+        self.assertEqual(m.export_filename([r,r2]), 'AALA TECH Payroll Sheet - Multiple Periods.xlsx')
+        with ZipFile(BytesIO(m.make_workbook([r,r2]))) as z:
+            w=ET.fromstring(z.read('xl/workbook.xml'))
+            names=[x.get('name') for x in w.findall('m:sheets/m:sheet',N)]
+            self.assertEqual(names,['AALA TECH Payroll Sheet Nov 26','AALA TECH Payroll Sheet Dec 26'])
+            self.assertTrue(all(len(n)<=31 for n in names))
 
 if __name__=='__main__':main()
