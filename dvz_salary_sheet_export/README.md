@@ -1,12 +1,12 @@
 # Aala Tech – Salary Sheet Excel Export (Odoo 19)
 
-Upgrade the existing `dvz_salary_sheet_export` addon to 19.0.1.3.0. It depends on the existing `om_hr_payroll` and `dvz_payroll_components` addons, which are not modified.
+Upgrade the existing `dvz_salary_sheet_export` addon to 19.0.1.4.0. It depends on the existing `om_hr_payroll` and `dvz_payroll_components` addons, which are not modified.
 
 ## Export
 Compute payslips, select them in Payroll → Employee Payslips → Actions → Export Salary Sheet (Excel), or use the same action on a payroll batch. The exporter builds one worksheet per company and exact pay period, with country/currency groups and subtotals on that worksheet. The month comes from the payslip end date.
 
 ## Layout and dynamic data
-The 27 payroll columns A:AA, grouped headings, borders, colors and subtotal/grand-total styles are taken from `Aala Tech Payroll Sheet - Nov 2026.xlsx`. All columns are visible. Widths are adjusted for readability. No employee data, historic amounts or exchange rates from the template are bundled. No extra salary-rule columns or Rules sheet. Medical and overtime do not have separate columns in this latest template; they are included in the computed NET if present in the payslip. The office expenses section and manually named staffing/payment subgroups are not exported because they are not sourced from payslips.
+The 27 payroll columns A:AA, grouped headings, borders, colors and subtotal/grand-total styles are taken from `Aala Tech Payroll Sheet - Nov 2026.xlsx`. All columns are visible. Column widths match the October sample by header, with Accommodation retaining the November sample width. All amount cells use their payroll currency code, whole units and parentheses for negatives, as in the original samples. Converted SAR totals show two decimals. Formatting does not change underlying numbers, formulas or exchange rates. No employee data, historic amounts or exchange rates from the template are bundled. No extra salary-rule columns or Rules sheet. Medical and overtime do not have separate columns in this latest template; they are included in the computed NET if present in the payslip. The office expenses section and manually named staffing/payment subgroups are not exported because they are not sourced from payslips.
 
 - A: employee row number; B: employee name; C: joining date from employment version, then employee fallback.
 - D: inclusive payroll period days, not a hardcoded 30-day month. E and F: native approved annual and unpaid days. G = E+F; H = D-F (report worked days, not actual attendance check-ins).

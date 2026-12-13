@@ -181,8 +181,8 @@ def styled_row(sheetdata, n, pattern, values=None, missing=False, style_map=None
     return row
 
 
-def style_variants():
-    """Copy original styles; keep currency/precision appropriate for KSA and fractions."""
+def style_variants(currencies):
+    """Restore original currency display without changing numeric amounts."""
     root=ET.fromstring((RESOURCES/'styles.xml').read_bytes())
     for parent in list(root.iter()):
         for key in list(parent.attrib):
@@ -200,9 +200,17 @@ def style_variants():
         sub(formats,'numFmt',{'numFmtId':str(n),'formatCode':code})
         return n
     fraction=numfmt('0.##;[Red](0.##);0')
-    currency_fmt=numfmt('#,##0.00;(#,##0.00);0.00')
-    rate_fmt=numfmt('0.0000##')
-    date_fmt=numfmt('dd-mmm-yy')
+    # Original salary cells display currency codes and whole units. Converted
+    # SAR amounts display two decimals. Use formatting, not string conversion
+    # or rounding of the stored salary values.
+    def currency_format(code, decimals=0):
+        digits = '#,##0' + ('.' + '0' * decimals if decimals else '')
+        if re.fullmatch(r'[A-Z]{3}', code or ''):
+            return r'[$%s]\ %s_);\([$%s]\ %s\)' % (code, digits, code, digits)
+        return digits + ';(' + digits + ')'
+    converted_fmt=numfmt(currency_format('SAR', 2))
+    rate_fmt=0  # General, as in the October workbook; preserve the full rate.
+    date_fmt=numfmt(r'[$-409]d\-mmm\-yy')
     cache={}
     def variant(base,fmt):
         key=(base,fmt)
@@ -211,19 +219,24 @@ def style_variants():
             cache[key]=len(xfs);xfs.append(new)
         return cache[key]
     styles={}
-    for typ in ('body_first','body','subtotal','grand_total'):
-        mapping={}
-        for cell in LAYOUT[typ]['cells']:
-            col=cell['col'];base=cell['style']
-            if col=='C' and typ in ('body_first','body'):
-                mapping[col]=variant(base,date_fmt)
-            elif col in ('D','E','F','G','H'):
-                mapping[col]=variant(base,fraction)
-            elif col=='Z':
-                mapping[col]=variant(base,rate_fmt)
-            elif col in AMOUNT_COLUMNS or col=='AA':
-                mapping[col]=variant(base,currency_fmt)
-        styles[typ]=mapping
+    for currency in sorted(set(currencies)):
+        currency_fmt=numfmt(currency_format(currency))
+        styles[currency]={}
+        for typ in ('body_first','body','subtotal','grand_total'):
+            mapping={}
+            for cell in LAYOUT[typ]['cells']:
+                col=cell['col'];base=cell['style']
+                if col=='C' and typ in ('body_first','body'):
+                    mapping[col]=variant(base,date_fmt)
+                elif col in ('D','E','F','G','H'):
+                    mapping[col]=variant(base,fraction)
+                elif col=='Z':
+                    mapping[col]=variant(base,rate_fmt)
+                elif col=='AA':
+                    mapping[col]=variant(base,converted_fmt)
+                elif col in AMOUNT_COLUMNS:
+                    mapping[col]=variant(base,currency_fmt)
+            styles[currency][typ]=mapping
     formats.set('count',str(len(formats)));xfs.set('count',str(len(xfs)))
     return xml(root),styles
 
@@ -263,7 +276,7 @@ def salary_sheet(records, styles, selected=False):
         for n,rec in enumerate(group,1):
             typ='body_first' if n==1 else 'body'
             raw.append(main_values(rec,n))
-            styled_row(data,row,LAYOUT[typ],formula_values(rec,n,row),True,styles[typ]);row+=1
+            styled_row(data,row,LAYOUT[typ],formula_values(rec,n,row),True,styles[currency][typ]);row+=1
         subtotal={'B':'Sub Total'}
         for col in (*AMOUNT_COLUMNS,'AA'):
             amounts=[r[col] for r in raw if r.get(col) is not None]
@@ -273,7 +286,7 @@ def salary_sheet(records, styles, selected=False):
                 subtotal[col]=ReportFormula(f'SUM({col}{start}:{col}{row-1})',round(sum(amounts),2))
             else:
                 subtotal[col]=DASH
-        styled_row(data,row,LAYOUT['subtotal'],subtotal,False,styles['subtotal'])
+        styled_row(data,row,LAYOUT['subtotal'],subtotal,False,styles[currency]['subtotal'])
         totals.append((row,subtotal['AA'].value if isinstance(subtotal['AA'],ReportFormula) else None))
         row+=2
     grand={'B':'Total Salary in SAR'}
@@ -281,7 +294,7 @@ def salary_sheet(records, styles, selected=False):
         grand['AA']=ReportFormula('SUM('+','.join(f'AA{n}' for n,_ in totals)+')',round(sum(val for _,val in totals),2))
     else:
         grand['AA']=DASH
-    styled_row(data,row,LAYOUT['grand_total'],grand,False,styles['grand_total'])
+    styled_row(data,row,LAYOUT['grand_total'],grand,False,styles['SAR']['grand_total'])
     dimension.set('ref',f'A1:AA{row}')
     merges=sub(root,'mergeCells',{'count':str(len(LAYOUT['merges']))})
     for ref in LAYOUT['merges']:sub(merges,'mergeCell',{'ref':ref})
@@ -310,7 +323,7 @@ def make_workbook(records):
     groups=defaultdict(list)
     for rec in records:
         groups[(rec['company_id'],rec['date_from'],rec['date_to'])].append(rec)
-    styles_bytes,styles=style_variants();sheets=[];used=set()
+    styles_bytes,styles=style_variants({'SAR'} | {rec['currency'] for rec in records});sheets=[];used=set()
     for key,group in sorted(groups.items(),key=lambda kv:(kv[0][1],kv[0][2],kv[0][0])):
         tag=key[2].strftime('%b-%y')
         sheets.append((unique_name(tag,used),salary_sheet(group,styles,not sheets)))

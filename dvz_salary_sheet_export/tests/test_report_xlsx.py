@@ -65,6 +65,34 @@ class ExportTests(TestCase):
     def test_native_rule_precedence(self):
         v=m.main_values(example(rules={'GROSS':95000,'NET':89930,'BANK_SALARY':80000,'TAXABLE_SALARY':71000,'SALARY_AFTER_TAX':79000,'SALARY_WORKED_DAYS':92000,'DVZ_ACCOMMODATION':500}),1)
         self.assertEqual((v['M'],v['N'],v['O'],v['Q'],v['T']),(92000,80000,71000,79000,500))
+    def test_original_currency_formats_and_widths(self):
+        pk=example(rules={'NET':89930.25,'GROSS':95000.5,'DVZ_PF':-4750.25},rate_per_sar=73.68)
+        sa=example(employee='Saudi Example',country_code='SA',country='Saudi Arabia',currency='SAR',rules={'NET':5000.75})
+        with ZipFile(BytesIO(m.make_workbook([pk,sa]))) as z:
+            a=ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+            st=ET.fromstring(z.read('xl/styles.xml'))
+            fmt={x.get('numFmtId'):x.get('formatCode') for x in st.findall('m:numFmts/m:numFmt',N)}
+            xfs=st.find('m:cellXfs',N)
+            def nf(coord):
+                style=int(a.find('.//m:c[@r="'+coord+'"]',N).get('s'))
+                key=xfs[style].get('numFmtId')
+                return fmt.get(key,key)
+            pkr=r'[$PKR]\ #,##0_);\([$PKR]\ #,##0\)'
+            sar=r'[$SAR]\ #,##0_);\([$SAR]\ #,##0\)'
+            converted=r'[$SAR]\ #,##0.00_);\([$SAR]\ #,##0.00\)'
+            for coord in ('I6','L6','Y6','Y7'):
+                self.assertEqual(nf(coord),pkr,coord)
+            for coord in ('I10','Y10','Y11'):
+                self.assertEqual(nf(coord),sar,coord)
+            for coord in ('AA6','AA7','AA10','AA11','AA13'):
+                self.assertEqual(nf(coord),converted,coord)
+            self.assertEqual(nf('Z6'),'0')
+            self.assertEqual(cells(a)['Y6'],'89930.25')
+            self.assertEqual(cells(a)['L6'],'-4750.25')
+            self.assertEqual(cells(a)['Y10'],'5000.75')
+            widths=[x.get('width') for x in a.findall('m:cols/m:col',N)]
+            self.assertEqual(widths,['4.33203125','21.5546875','12','7.6640625','8.44140625','8.77734375','5.77734375','7.6640625','11.33203125','10.5546875','11.33203125','11','11.33203125','11.33203125','16.77734375','16.21875','12.6640625','9','11.21875','11.21875','10.109375','10.109375','10.88671875','10.109375','14.109375','11.6640625','14.77734375'])
+            self.assertFalse(any(x.get('hidden')=='1' for x in a.findall('m:cols/m:col',N)))
     def test_injection_and_pay_periods(self):
         a=sheet([example(employee='=1+1')]);self.assertEqual(cells(a)['B6'],'=1+1');self.assertIsNone(a.find('.//m:c[@r="B6"]/m:f',N))
         r=example(date_from=date(2027,1,26),date_to=date(2027,2,25))
