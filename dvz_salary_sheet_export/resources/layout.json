@@ -5,12 +5,12 @@
       "cells": [
         {
           "col": "A",
-          "style": 1,
+          "style": 2,
           "text": null
         },
         {
           "col": "B",
-          "style": 2,
+          "style": 1,
           "text": null
         },
         {
@@ -145,12 +145,12 @@
       "cells": [
         {
           "col": "A",
-          "style": 1,
+          "style": 2,
           "text": null
         },
         {
           "col": "B",
-          "style": 2,
+          "style": 1,
           "text": null
         },
         {
@@ -1426,6 +1426,8 @@
     }
   ],
   "merges": [
+    "A1:D1",
+    "A2:D2",
     "I3:M3",
     "N3:Q3",
     "R3:X3",

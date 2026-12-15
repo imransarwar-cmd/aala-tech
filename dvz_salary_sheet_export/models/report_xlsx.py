@@ -115,7 +115,9 @@ def main_values(record, number):
         if values['AA'] is None:
             values['AA'] = values['Y']
     else:
-        if record['currency'] != 'PKR':
+        if record['currency'] == 'PKR':
+            values['Z'] = 73.68
+        else:
             values['Z'] = rule_value(lines, ('CURRENCY_PER_SAR', 'DVZ_CURRENCY_PER_SAR'))
         if values['Z'] is None or values['Z'] <= 0:
             values['Z'] = record.get('rate_per_sar')
@@ -291,8 +293,8 @@ def salary_sheet(records, styles, selected=False):
     data=sub(root,'sheetData')
     for i,pat in enumerate(LAYOUT['headers'],1):
         overrides={c['col']:c['text'] for c in pat['cells']}
-        if i==1:overrides['B']=first['company']
-        if i==2:overrides['B']='AALA TECH Payroll Sheet - %s' % first['date_to'].strftime('%B %Y')
+        if i==1:overrides['A']=first['company']
+        if i==2:overrides['A']='AALA TECH Payroll Sheet - %s' % first['date_to'].strftime('%B %Y')
         styled_row(data,i,pat,overrides)
     country_groups=defaultdict(list)
     for rec in records:

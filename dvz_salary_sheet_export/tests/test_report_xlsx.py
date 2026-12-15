@@ -33,7 +33,7 @@ class ExportTests(TestCase):
         self.assertEqual(v['M'],round(97000/30*29.5-4000,2))
         self.assertEqual(v['N'],v['M']);self.assertEqual(v['O'],round(v['N']/1.1,2))
         self.assertEqual(v['Q'],v['N']-1000)
-        self.assertEqual(v['U'],0);self.assertIsNone(v['T']);self.assertEqual(v['AA'],1226.67)
+        self.assertEqual(v['U'],0);self.assertIsNone(v['T']);self.assertEqual(v['AA'],1248.64)
     def test_net_89930(self):
         r=example(rules={'BASIC':95000,'GROSS':95000,'NET':89930,'DVZ_FBR':-320,'DVZ_PF_EMPLOYEE':-4750},days={'PRESENT':20,'ANNUAL':2,'ABSENT':0,'WEEKENDS':8,'PUBLIC_HOLIDAY':1})
         v=m.main_values(r,1)
@@ -44,7 +44,10 @@ class ExportTests(TestCase):
         self.assertEqual(v['C3'],'Joining');self.assertEqual(v['T4'].strip(),'Accommodation');self.assertEqual(v['Y3'],'Total Payable');self.assertEqual(v['AA4'],'Payable SAR')
         self.assertEqual(len(a.findall('m:cols/m:col',N)),27)
         self.assertFalse(any(c.get('hidden')=='1' for c in a.findall('m:cols/m:col',N)))
-        self.assertEqual([x.get('ref') for x in a.findall('m:mergeCells/m:mergeCell',N)],['I3:M3','N3:Q3','R3:X3','Y3:Y4','Z3:Z4'])
+        self.assertEqual([x.get('ref') for x in a.findall('m:mergeCells/m:mergeCell',N)],['A1:D1','A2:D2','I3:M3','N3:Q3','R3:X3','Y3:Y4','Z3:Z4'])
+        self.assertEqual(v['A1'],'Example Company')
+        for pos in ('B1','C1','D1','B2','C2','D2'):
+            self.assertFalse(v.get(pos))
         self.assertFalse(any(x.startswith('AB') for x in v))
     def test_dynamic_benefits(self):
         a=sheet([example(),example(employee='Second Example',rules={'NET':101500,'DVZ_ACCOMMODATION':1500,'DVZ_FUEL':800,'DVZ_ADVANCE':-500,'DVZ_INCENTIVE':400,'CUSTOM_NEW':123})]);v=cells(a)
@@ -79,16 +82,17 @@ class ExportTests(TestCase):
     def test_country_groups_and_subtotals(self):
         sa=example(employee='Saudi Example',country_code='SA',country='Saudi Arabia',currency='SAR',rules={'NET':5000})
         data=[example(),sa];a=sheet(data);v=cells(a)
-        self.assertEqual(v['B5'],'Pakistan Staff (PKR)');self.assertEqual(v['B9'],'Saudi Arabia Staff (SAR)');self.assertEqual(v['Z10'],'1.0');self.assertEqual(v['AA10'],'5000');self.assertEqual(v['AA7'],'1226.67');self.assertEqual(v['AA11'],'5000');self.assertEqual(v['AA13'],'6226.67');self.assertEqual(v['B13'],'Total Salary in SAR')
+        self.assertEqual(v['B5'],'Pakistan Staff (PKR)');self.assertEqual(v['B9'],'Saudi Arabia Staff (SAR)');self.assertEqual(v['Z10'],'1.0');self.assertEqual(v['AA10'],'5000');self.assertEqual(v['AA7'],'1248.64');self.assertEqual(v['AA11'],'5000');self.assertEqual(v['AA13'],'6248.64');self.assertEqual(v['B13'],'Total Salary in SAR')
         self.assertEqual(v['N10'],'-')
         with ZipFile(BytesIO(m.make_workbook(data))) as z:
             self.assertEqual(len(ET.fromstring(z.read('xl/workbook.xml')).findall('m:sheets/m:sheet',N)),1)
     def test_missing_rate_never_guessed_and_partial_total_not_shown(self):
-        a=sheet([example(),example(employee='No rate',rate_per_sar=None)]);v=cells(a)
+        a=sheet([example(currency='INR'),example(currency='INR',employee='No rate',rate_per_sar=None)]);v=cells(a)
         self.assertEqual(v['Z7'],'-');self.assertEqual(v['AA7'],'-');self.assertEqual(v['AA8'],'-');self.assertEqual(v['AA10'],'-')
-    def test_explicit_rate_overrides_configured_rate(self):
+    def test_pkr_conversion_rate_is_fixed(self):
         v=m.main_values(example(rules={'NET':75000,'PKR_PER_SAR':75},rate_per_sar=80),1)
-        self.assertEqual(v['Z'],75);self.assertEqual(v['AA'],1000)
+        self.assertEqual(v['Z'],73.68);self.assertEqual(v['AA'],1017.92)
+        self.assertEqual(cells(sheet([example(rate_per_sar=None)]))['Z6'],'73.68')
     def test_native_rule_precedence(self):
         v=m.main_values(example(rules={'GROSS':95000,'NET':89930,'BANK_SALARY':80000,'TAXABLE_SALARY':71000,'SALARY_AFTER_TAX':79000,'SALARY_WORKED_DAYS':92000,'DVZ_ACCOMMODATION':500}),1)
         self.assertEqual((v['M'],v['N'],v['O'],v['Q'],v['T']),(92000,80000,71000,79000,500))
@@ -130,7 +134,7 @@ class ExportTests(TestCase):
         r=example()
         self.assertEqual(m.export_filename([r]), 'Aala Tech Salary Slip (KSA _ Pakistan).xlsx')
         a=sheet([r]);v=cells(a)
-        self.assertEqual(v['B2'], 'AALA TECH Payroll Sheet - November 2026')
+        self.assertEqual(v['A2'], 'AALA TECH Payroll Sheet - November 2026')
         self.assertEqual(v['D6'], '30');self.assertEqual(v['H6'], '29.5')
         self.assertEqual(v['Y6'], '92000')
         for start,end,days in [(date(2027,2,26),date(2027,3,25),27),
