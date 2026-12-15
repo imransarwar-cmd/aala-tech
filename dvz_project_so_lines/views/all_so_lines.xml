@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="costing_add_all_so_lines" model="ir.ui.view">
+        <field name="name">dvz.delivery.cost.summary.all.so.lines</field>
+        <field name="model">dvz.delivery.cost.summary</field>
+        <field name="inherit_id" ref="dvz_project_delivery_cost.actual_cost_summary_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook[page[@name='dvz_products']]" position="inside">
+                <page name="dvz_pdc_all_so_lines" string="All SO Lines">
+                    <div class="dvz_section_heading">
+                        <h3>Sales order lines</h3>
+                        <span class="dvz_count"><field name="dvz_pdc_row_count" readonly="1"/> total rows</span>
+                        <span class="dvz_count"><field name="dvz_pdc_item_count" readonly="1"/> items and services</span>
+                    </div>
+                    <p class="dvz_table_hint">
+                        Each row follows the original sales order. Delivered matches the SO line.
+                        Remaining is ordered minus delivered. The truck opens linked completed transfers.
+                        Select Details to see the full description and quantities for one row.
+                    </p>
+                    <p class="text-muted" invisible="dvz_pdc_row_count != 0">
+                        No order lines in this selection. Check the project and SO filter, then select Refresh Costing.
+                    </p>
+                    <field name="dvz_pdc_all_line_ids" readonly="1" nolabel="1"
+                           options="{'no_create': True, 'no_open': True}" class="dvz_cost_table">
+                        <list create="0" edit="0" delete="0" default_order="order_id,sequence,id"
+                              limit="100" class="dvz_cost_table"
+                              decoration-bf="display_type in ('line_section', 'line_subsection')"
+                              decoration-muted="display_type == 'line_note' or (is_downpayment and not display_type)">
+                            <field name="sequence" column_invisible="1"/>
+                            <field name="company_id" column_invisible="1"/>
+                            <field name="allowed_uom_ids" column_invisible="1"/>
+                            <field name="display_type" column_invisible="1"/>
+                            <field name="is_downpayment" column_invisible="1"/>
+                            <field name="dvz_pdc_number" string="No."/>
+                            <field name="order_id" readonly="1" string="Sales Order" options="{'no_create': True}"/>
+                            <field name="dvz_pdc_kind" string="Line Type" optional="show"/>
+                            <field name="product_id" readonly="1" string="Product" invisible="display_type or is_downpayment"
+                                   options="{'no_create': True, 'no_open': True}" optional="show"/>
+                            <field name="name" readonly="1" string="SO Description" optional="show"/>
+                            <field name="product_uom_qty" readonly="1" string="Sale Order Qty" invisible="display_type or is_downpayment"/>
+                            <field name="qty_delivered" readonly="1" string="SO Delivered Qty" invisible="display_type or is_downpayment"/>
+                            <field name="dvz_pdc_remaining" string="Remaining Qty" invisible="display_type or is_downpayment"
+                                   decoration-warning="dvz_pdc_remaining &gt; 0" decoration-danger="dvz_pdc_remaining &lt; 0"/>
+                            <field name="product_uom_id" readonly="1" string="Unit" invisible="display_type or is_downpayment"
+                                   options="{'no_open': True}" optional="show"/>
+                            <field name="dvz_pdc_delivery_refs" string="Deliveries / Returns" optional="show"/>
+                            <button name="action_dvz_pdc_open_transfers" type="object" icon="fa-truck"
+                                    title="Open completed deliveries and returns for this line"
+                                    invisible="not dvz_pdc_delivery_refs"/>
+                            <button name="action_dvz_pdc_line_details" type="object" string="Details" icon="fa-eye"
+                                    title="View this sales order line"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
