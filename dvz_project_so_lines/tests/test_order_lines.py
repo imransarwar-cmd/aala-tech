@@ -145,16 +145,17 @@ class DetailChecks(unittest.TestCase):
         for kind in ['line_section', 'line_subsection', 'line_note']:
             self.add_line(0, 0, display=kind)
         self.add_line(0, 0, payment=True)
+        self.add_line().product_id = False
         w = self.get_rows()
         r = w.dvz_pdc_all_line_ids
-        self.assertEqual((w.dvz_pdc_row_count, w.dvz_pdc_item_count), (7, 3))
-        self.assertEqual(r.ids, [c.id, a.id, b.id, 4, 5, 6, 7])
+        self.assertEqual((w.dvz_pdc_row_count, w.dvz_pdc_item_count), (3, 3))
+        self.assertEqual(r.ids, [c.id, a.id, b.id])
         r._compute_dvz_pdc_number()
         r._compute_dvz_pdc_quantities()
-        self.assertEqual([x.dvz_pdc_number for x in r], list(range(1, 8)))
+        self.assertEqual([x.dvz_pdc_number for x in r], list(range(1, 4)))
         self.assertEqual([x.dvz_pdc_kind for x in r],
-                         ['Service','Item','Item','Section','Subsection','Note','Down payment'])
-        self.assertEqual([x.dvz_pdc_remaining for x in r], [1,0,26,0,0,0,0])
+                         ['Service','Item','Item'])
+        self.assertEqual([x.dvz_pdc_remaining for x in r], [1,0,26])
 
     def test_quantities_use_so_line(self):
         for q, d in [(2, 0), (5, 2.5), (1, 1.5), (6, 6), (1, 0.5)]:
@@ -247,8 +248,8 @@ class DetailChecks(unittest.TestCase):
     def test_view_isolation(self):
         m = ast.literal_eval((ROOT / '__manifest__.py').read_text())
         self.assertIn('dvz_project_delivery_cost', m['depends'])
-        self.assertEqual(m['data'], ['views/line_details.xml', 'views/all_so_lines.xml'])
-        form, tab = [ET.parse(ROOT / name) for name in m['data']]
+        self.assertEqual(m['data'], ['security/ir.model.access.csv', 'views/line_details.xml', 'views/all_so_lines.xml'])
+        form, tab = [ET.parse(ROOT / name) for name in m['data'] if name.endswith('.xml')]
         self.assertEqual(tab.find(".//field[@name='inherit_id']").get('ref'),
                          'dvz_project_delivery_cost.actual_cost_summary_form')
         self.assertEqual([x.get('position') for x in tab.iter('xpath')], ['inside'])
@@ -256,11 +257,15 @@ class DetailChecks(unittest.TestCase):
         for view in [form.find('.//form'),tab.find('.//list')]:
             for attr in ('create','edit','delete'):
                 self.assertEqual(view.get(attr),'0')
-            for field in ['allowed_uom_ids','product_uom_id','product_uom_qty','qty_delivered',
-                          'dvz_pdc_remaining','dvz_pdc_number','name','dvz_pdc_delivery_refs']:
-                self.assertIsNotNone(view.find(".//field[@name='%s']" % field))
-        for b in tab.iter('button'):
-            self.assertIn(b.get('name'), METHODS)
+        for field in ['allowed_uom_ids','product_uom_id','product_uom_qty','qty_delivered',
+                      'dvz_pdc_remaining','dvz_pdc_number','name','dvz_pdc_delivery_refs']:
+            self.assertIsNotNone(form.find(".//field[@name='%s']" % field))
+        visible = [f for f in tab.find('.//list').findall('field') if not f.get('column_invisible')]
+        self.assertEqual(len(visible), 25)
+        self.assertEqual(sum(f.get('optional') == 'show' for f in visible), 16)
+        self.assertEqual(sum(f.get('optional') == 'hide' for f in visible), 9)
+        self.assertEqual([b.get('name') for b in tab.iter('button')],
+                         ['action_dvz_pdc_export_lines', 'action_dvz_pdc_line_details'])
         forbidden = {'write','unlink','sudo','create','report_action','action_export','action_refresh'}
         self.assertFalse(forbidden & {n.attr for n in ast.walk(TREE) if isinstance(n, ast.Attribute)})
         self.assertFalse(forbidden & set(METHODS))

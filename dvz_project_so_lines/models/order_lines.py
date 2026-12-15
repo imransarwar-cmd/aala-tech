@@ -47,12 +47,12 @@ class DeliveryCostSummary(models.TransientModel):
                     lines = Line.search([
                         ('order_id', 'in', orders.ids),
                         ('company_id', '=', wizard.company_id.id),
+                        ('product_id', '!=', False), ('display_type', '=', False),
+                        ('is_downpayment', '=', False),
                     ], order='order_id, sequence, id')
             wizard.dvz_pdc_all_line_ids = lines
             wizard.dvz_pdc_row_count = len(lines)
-            wizard.dvz_pdc_item_count = sum(
-                1 for line in lines if not line.display_type and not line.is_downpayment
-            )
+            wizard.dvz_pdc_item_count = len(lines)
 
 
 class SaleOrderLine(models.Model):
