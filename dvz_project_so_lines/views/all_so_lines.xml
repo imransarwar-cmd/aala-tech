@@ -12,14 +12,25 @@
                         <span class="dvz_count" invisible="not dvz_pdc_ready">
                             <field name="dvz_pdc_display_count" readonly="1"/> items and services
                         </span>
+                    </div>
+                    <div class="dvz_so_export_bar" invisible="not dvz_pdc_ready or dvz_pdc_issue">
+                        <label for="dvz_pdc_template_id" string="Excel template"/>
+                        <field name="dvz_pdc_template_id" placeholder="Full workbook (default)"
+                               domain="[('company_id', '=', company_id), ('user_id', '=', uid)]"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <button name="action_dvz_pdc_new_template" type="object"
+                                string="New Template" icon="fa-plus" class="btn-secondary"/>
+                        <button name="action_dvz_pdc_edit_template" type="object"
+                                string="Edit Template" icon="fa-pencil" class="btn-secondary"
+                                invisible="not dvz_pdc_template_id"/>
                         <button name="action_dvz_pdc_export_lines" type="object"
                                 string="Export All SO Lines to Excel" icon="fa-file-excel-o"
-                                class="btn-secondary" invisible="not dvz_pdc_ready or dvz_pdc_issue"/>
+                                class="btn-primary"/>
                     </div>
                     <field name="dvz_pdc_ready" invisible="1"/>
                     <p class="dvz_table_hint">
-                        Each row represents one sales order line. Shared purchases and costs are split by ordered
-                        quantity. Select Details for the sales order and original line description.
+                        Use the arrow to expand each line. Shared purchases and costs follow ordered quantities.
+                        Choose a template to export only its columns, or clear the field for the full workbook.
                     </p>
                     <p class="text-muted" invisible="dvz_pdc_ready">
                         Select Refresh Costing to load the lines for this selection.
@@ -27,10 +38,11 @@
                     <div class="text-warning" invisible="not dvz_pdc_ready or not dvz_pdc_issue">
                         <field name="dvz_pdc_issue" readonly="1" nolabel="1"/>
                     </div>
-                    <field name="dvz_pdc_product_line_ids" readonly="1" nolabel="1"
+                    <field name="dvz_pdc_product_line_ids" widget="dvz_expandable_so_lines" readonly="1" nolabel="1"
                            invisible="not dvz_pdc_ready or dvz_pdc_issue"
                            options="{'no_create': True, 'no_open': True}" class="dvz_cost_table">
                         <list create="0" edit="0" delete="0" default_order="row_number,id" class="dvz_cost_table">
+                          <field name="dvz_line_info" column_invisible="1"/>
                           <field name="row_number" string="No." optional="show"/>
                           <field name="dvz_product_code" string="Product Code" optional="show"/>
                           <field name="product_name" string="Description" optional="show"/>

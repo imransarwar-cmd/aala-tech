@@ -12,6 +12,7 @@ from odoo.addons.dvz_project_delivery_cost.models.cost_summary import (
 )
 from .so_allocation import allocate_product, known_sum
 from .so_workbook import render_lines_xlsx
+from .column_export import render_selected_xlsx
 
 _logger = logging.getLogger(__name__)
 
@@ -87,6 +88,26 @@ class CostSalesOrderLine(models.TransientModel):
     po_full_ordered_quantity_valid = fields.Boolean(readonly=True)
     po_full_received_qty = fields.Float(readonly=True)
     po_full_received_quantity_valid = fields.Boolean(readonly=True)
+
+    dvz_line_info = fields.Json(compute='_compute_dvz_line_info', compute_sudo=False)
+
+    @api.depends('sale_line_id', 'sale_line_id.name', 'sale_line_id.order_id.name',
+                 'sale_line_id.dvz_pdc_number', 'sale_line_id.product_uom_id.name',
+                 'sale_line_id.product_uom_qty', 'sale_line_id.qty_delivered',
+                 'sale_line_id.dvz_pdc_delivery_refs')
+    @api.depends_context('uid', 'company', 'lang')
+    def _compute_dvz_line_info(self):
+        # Native quantities and transfers are specific to this sales line.
+        # Prefetch across the loaded page and respect the current user's access.
+        for row in self:
+            line = row.sale_line_id
+            row.dvz_line_info = {
+                'order': line.order_id.name or '', 'position': line.dvz_pdc_number,
+                'description': line.name or '', 'unit': line.product_uom_id.name or '',
+                'ordered': line.product_uom_qty or 0.0, 'delivered': line.qty_delivered or 0.0,
+                'remaining': line.dvz_pdc_remaining,
+                'transfers': line.dvz_pdc_delivery_refs or '',
+            } if line else False
 
     def _dvz_pdc_check_access(self):
         self.ensure_one()
@@ -219,6 +240,43 @@ class CostSummarySOReport(models.TransientModel):
     dvz_pdc_xlsx = fields.Binary(attachment=False, readonly=True)
     dvz_pdc_xlsx_name = fields.Char(readonly=True)
 
+    dvz_pdc_template_id = fields.Many2one(
+        'dvz.pdc.export.template', string='Excel template', ondelete='set null',
+        help='Leave empty for the full All SO Lines workbook.')
+
+    @api.onchange('company_id')
+    def _dvz_pdc_reset_template(self):
+        if self.dvz_pdc_template_id and self.dvz_pdc_template_id.company_id != self.company_id:
+            self.dvz_pdc_template_id = False
+
+    def _dvz_pdc_template_dialog(self, template=None):
+        self.ensure_one()
+        self.check_access('write')
+        if self.company_id not in self.env.companies:
+            raise AccessError(_('Choose a company you can access.'))
+        view = self.env.ref('dvz_project_so_lines.view_dvz_pdc_export_template_form')
+        action = {
+            'type': 'ir.actions.act_window',
+            'name': _('Edit Excel Template') if template else _('New Excel Template'),
+            'res_model': 'dvz.pdc.export.template', 'view_mode': 'form',
+            'views': [(view.id, 'form')], 'target': 'new',
+            'context': {'default_company_id': self.company_id.id,
+                        'dvz_pdc_wizard_id': self.id, 'form_view_initial_mode': 'edit'},
+        }
+        if template:
+            template._for_report(self)
+            action['res_id'] = template.id
+        return action
+
+    def action_dvz_pdc_new_template(self):
+        return self._dvz_pdc_template_dialog()
+
+    def action_dvz_pdc_edit_template(self):
+        self.ensure_one()
+        if not self.dvz_pdc_template_id:
+            raise UserError(_('Choose a saved Excel template to edit.'))
+        return self._dvz_pdc_template_dialog(self.dvz_pdc_template_id)
+
     def _dvz_pdc_scope_key(self):
         self.ensure_one()
         return '%s/%s/%s' % (self.company_id.id, self.account_id.id, self.sale_order_id.id or 0)
@@ -341,7 +399,11 @@ class CostSummarySOReport(models.TransientModel):
         if set(current.ids) != set(rows.mapped('sale_line_id').ids) or len(current) != len(rows):
             raise UserError(_('Sales order lines changed. Refresh Costing before exporting.'))
         categories = dict(self.env['dvz.delivery.cost.product.line']._fields['category'].selection)
-        content = render_lines_xlsx(rows, self.currency_id.name, categories)
+        template = self.dvz_pdc_template_id
+        if template:
+            content = render_selected_xlsx(rows, self.currency_id.name, categories, template._for_report(self))
+        else:
+            content = render_lines_xlsx(rows, self.currency_id.name, categories)
         self.write({'dvz_pdc_xlsx': base64.b64encode(content),
                     'dvz_pdc_xlsx_name': 'All_SO_Lines.xlsx'})
         return {

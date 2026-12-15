@@ -38,6 +38,7 @@ def test_methods():
     path = MODELS / 'so_report.py'
     tree = ast.parse(path.read_text())
     ns = dict(known_sum=allocation.known_sum, allocate_product=allocation.allocate_product,
+              render_selected_xlsx=load_file("column_export").render_selected_xlsx,
               render_lines_xlsx=workbook.render_lines_xlsx, _=lambda x: x,
               _normalized_quantity=lambda q, src, target: None if src is None else q * src.factor / target.factor,
               _line_uom=lambda row: row.uom, _report_stock_balance=balance,
@@ -238,7 +239,7 @@ class ExcelTest(unittest.TestCase):
     def test_full_download_across_pages(self):
         rows=self.values(125)
         wizard=Obj(ensure_one=lambda:None,check_access=lambda op:None, dvz_pdc_ready=True,
-                   dvz_pdc_issue=False,currency_id=Obj(name='SAR'),dvz_pdc_product_line_ids=rows,
+                   dvz_pdc_issue=False,dvz_pdc_template_id=False,currency_id=Obj(name='SAR'),dvz_pdc_product_line_ids=rows,
                    dvz_pdc_display_count=len(rows),_name='dvz.delivery.cost.summary',id=3,
                    dvz_pdc_all_line_ids=rows.mapped('sale_line_id'),export_file=b'unchanged',
                    env={'dvz.delivery.cost.product.line':Obj(_fields={'category':Obj(selection=[('direct','Direct Cost')])})})

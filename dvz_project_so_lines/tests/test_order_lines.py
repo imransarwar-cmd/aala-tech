@@ -248,8 +248,9 @@ class DetailChecks(unittest.TestCase):
     def test_view_isolation(self):
         m = ast.literal_eval((ROOT / '__manifest__.py').read_text())
         self.assertIn('dvz_project_delivery_cost', m['depends'])
-        self.assertEqual(m['data'], ['security/ir.model.access.csv', 'views/line_details.xml', 'views/all_so_lines.xml'])
-        form, tab = [ET.parse(ROOT / name) for name in m['data'] if name.endswith('.xml')]
+        self.assertEqual(m['data'], ['security/ir.model.access.csv', 'security/template_rules.xml',
+                                     'views/export_template.xml', 'views/line_details.xml', 'views/all_so_lines.xml'])
+        form, tab = [ET.parse(ROOT / name) for name in m['data'] if name in ('views/line_details.xml', 'views/all_so_lines.xml')]
         self.assertEqual(tab.find(".//field[@name='inherit_id']").get('ref'),
                          'dvz_project_delivery_cost.actual_cost_summary_form')
         self.assertEqual([x.get('position') for x in tab.iter('xpath')], ['inside'])
@@ -265,7 +266,8 @@ class DetailChecks(unittest.TestCase):
         self.assertEqual(sum(f.get('optional') == 'show' for f in visible), 16)
         self.assertEqual(sum(f.get('optional') == 'hide' for f in visible), 9)
         self.assertEqual([b.get('name') for b in tab.iter('button')],
-                         ['action_dvz_pdc_export_lines', 'action_dvz_pdc_line_details'])
+                         ['action_dvz_pdc_new_template', 'action_dvz_pdc_edit_template',
+                          'action_dvz_pdc_export_lines', 'action_dvz_pdc_line_details'])
         forbidden = {'write','unlink','sudo','create','report_action','action_export','action_refresh'}
         self.assertFalse(forbidden & {n.attr for n in ast.walk(TREE) if isinstance(n, ast.Attribute)})
         self.assertFalse(forbidden & set(METHODS))
