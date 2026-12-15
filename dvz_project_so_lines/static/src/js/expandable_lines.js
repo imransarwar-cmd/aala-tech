@@ -27,6 +27,39 @@ export class ExpandableSalesLines extends ListRenderer {
         return first?.id === column.id;
     }
 
+    // Odoo already calls this hook on the data row, before the cell handlers.
+    // The detail panel is a separate row and has no capture handler.
+    onClickCapture(record, ev) {
+        super.onClickCapture(record, ev);
+        if (!record.data.dvz_line_info || this.selectionMode === true || ev.defaultPrevented ||
+            ev.cancelBubble || ev.button !== 0 || ev.ctrlKey || ev.metaKey ||
+            ev.shiftKey || ev.altKey) {
+            return;
+        }
+        const row = ev.currentTarget;
+        const target = ev.target;
+        if (target.closest("tr") !== row) {
+            return;
+        }
+        // Leave the chevron, Details, linked documents and other controls alone.
+        const control = target.closest(
+            "button, a, input, select, textarea, label, [role='button'], [role='link'], " +
+            "[role='checkbox'], [role='switch'], [contenteditable='true'], " +
+            ".o_list_record_selector, .o_list_record_remove, .o_list_record_open_form_view, " +
+            ".o_handle_cell, .o_tag, .dropdown-toggle"
+        );
+        if (control && row.contains(control)) {
+            return;
+        }
+        const selection = row.ownerDocument.getSelection();
+        if (selection && !selection.isCollapsed && selection.containsNode(row, true)) {
+            return;
+        }
+        // Consume only a plain row click, so no cell also tries to open the record.
+        ev.stopPropagation();
+        this.dvzToggle(record);
+    }
+
     dvzExpanded(record) {
         return Boolean(this.dvzOpen[record.resId || record.id]);
     }

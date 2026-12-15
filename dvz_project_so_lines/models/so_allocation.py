@@ -177,7 +177,10 @@ def allocate_product(sales, purchases, sources, *, closed, sar, rounding, stock_
             'quantity': accounting_qty, 'po_received_amount': receipt_amount,
             'po_full_ordered_qty': known_sum(po['full_ordered'] for po in linked),
             'po_full_received_qty': known_sum(po['full_received'] for po in linked),
-            'receipt_stock_qty': difference(billed_receipts, sale.get('so_native_delivered', delivered)),
+            # Stock Qty follows this SO's lock. Keep each negative line intact.
+            'receipt_stock_qty': stock_balance(
+                billed_receipts, sale.get('so_native_delivered', delivered), sale.get('locked', closed),
+            ),
         }
     balances = _stock_quantities(differences, closed, stock_balance)
     for row, stock in zip(results.values(), balances):

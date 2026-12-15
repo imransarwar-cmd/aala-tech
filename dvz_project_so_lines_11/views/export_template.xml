@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_dvz_pdc_export_template_form" model="ir.ui.view">
+        <field name="name">dvz.pdc.export.template.form</field>
+        <field name="model">dvz.pdc.export.template</field>
+        <field name="arch" type="xml">
+            <form string="All SO Lines Excel Template" duplicate="0">
+                <sheet>
+                    <group>
+                        <field name="name" placeholder="For example, Weekly deliveries" required="1"/>
+                        <field name="company_id" readonly="1" options="{'no_open': True}"/>
+                    </group>
+                    <p class="text-muted">Choose the columns to include in Excel. Only you can use this template in the selected company.</p>
+                    <notebook>
+                        <page string="Order and quantities">
+                            <group>
+                                <group string="Sales order">
+                                    <field name="col_row_number"/>
+                                    <field name="col_order_ref"/>
+                                    <field name="col_order_position"/>
+                                    <field name="col_dvz_product_code"/>
+                                    <field name="col_product_name"/>
+                                    <field name="col_order_description"/>
+                                    <field name="col_uom_id"/>
+                                    <field name="col_delivery_refs"/>
+                                </group>
+                                <group string="Quantities">
+                                    <field name="col_report_so_ordered_qty"/>
+                                    <field name="col_report_so_delivered_qty"/>
+                                    <field name="col_report_so_to_deliver_qty"/>
+                                    <field name="col_report_po_ordered_qty"/>
+                                    <field name="col_report_po_received_qty"/>
+                                    <field name="col_report_po_to_receive_qty"/>
+                                    <field name="col_report_qty_to_order"/>
+                                    <field name="col_report_stock_qty"/>
+                                    <field name="col_receipt_stock_qty"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Costs and sources">
+                            <group>
+                                <group string="Amounts">
+                                    <field name="col_report_unit_cost"/>
+                                    <field name="col_report_po_ordered_amount"/>
+                                    <field name="col_report_so_delivered_amount"/>
+                                    <field name="col_report_stock_amount"/>
+                                    <field name="col_amount"/>
+                                    <field name="col_po_received_amount"/>
+                                    <field name="col_direct_cost"/>
+                                    <field name="col_indirect_cost"/>
+                                </group>
+                                <group string="Source documents">
+                                    <field name="col_date"/>
+                                    <field name="col_category"/>
+                                    <field name="col_partner_ids"/>
+                                    <field name="col_report_purchase_ids"/>
+                                    <field name="col_move_ids"/>
+                                    <field name="col_description"/>
+                                    <field name="col_report_warning"/>
+                                    <field name="col_expense_account_id"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Audit fields">
+                            <group>
+                                <group string="Supporting quantities">
+                                    <field name="col_quantity"/>
+                                    <field name="col_po_full_ordered_qty"/>
+                                    <field name="col_po_full_received_qty"/>
+                                    <field name="col_quantity_warning"/>
+                                    <field name="col_allocated_cost"/>
+                                </group>
+                                <group string="References">
+                                    <field name="col_dvz_product_description"/>
+                                    <field name="col_source_count"/>
+                                    <field name="col_analytic_refs"/>
+                                    <field name="col_purchase_refs"/>
+                                    <field name="col_journal_refs"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <footer>
+                    <button name="action_save_and_use" string="Save &amp; Use" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -29,7 +29,7 @@
                     </div>
                     <field name="dvz_pdc_ready" invisible="1"/>
                     <p class="dvz_table_hint">
-                        Use the arrow to expand each line. Shared purchases and costs follow ordered quantities.
+                        Click a row to expand or collapse it. Buttons and links open separately. Shared purchases and costs follow ordered quantities.
                         Choose a template to export only its columns, or clear the field for the full workbook.
                     </p>
                     <p class="text-muted" invisible="dvz_pdc_ready">

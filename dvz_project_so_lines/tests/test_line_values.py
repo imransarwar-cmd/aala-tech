@@ -144,6 +144,27 @@ class AllocationTest(unittest.TestCase):
         self.assertEqual(sum(v['amount'] for v in r.values()),30)
         self.assertIn('No usable ordered quantity ratio',r[1]['warnings'][0])
 
+    def test_receipt_stock_by_sales_order(self):
+        sales = [dict(sale(1, 60, 0), locked=False, so_native_delivered=11),
+                 dict(sale(2, 60, 0), locked=True, so_native_delivered=11),
+                 dict(sale(3, 60, 0), locked=False, so_native_delivered=90)]
+        rows = allocate(sales, [purchase(180, 180, 1800)])
+        self.assertEqual([row['receipt_stock_qty'] for row in rows.values()], [0, 49, -30])
+        self.assertEqual([row['report']['stock_qty'] for row in rows.values()], [0, 0, 0])
+        self.assertEqual([row['report']['po_received_qty'] for row in rows.values()], [60, 60, 60])
+        sales[0]['locked'], sales[1]['locked'] = True, False
+        rows = allocate(sales, [purchase(180, 180, 1800)])
+        self.assertEqual([row['receipt_stock_qty'] for row in rows.values()], [49, 0, -30])
+
+    def test_invalid_receipt_stock_stays_unavailable(self):
+        for lock in (False, True):
+            rows = allocate([dict(sale(1, 10, 0), so_native_delivered=None)],
+                            [purchase(10, 5, 100)], locked=lock)
+            self.assertIsNone(rows[1]['receipt_stock_qty'])
+            unknown = dict(purchase(10, 5, 100), received=None, full_received=None)
+            rows = allocate([sale(1, 10, 0)], [unknown], locked=lock)
+            self.assertIsNone(rows[1]['receipt_stock_qty'])
+
     def test_uneven_shipping_and_stock_lock(self):
         sales=[sale(1,2,2),sale(2,6,0)]
         for lock,expected in [(False,0),(True,2)]:

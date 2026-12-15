@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dvz_pdc_so_lines_user,dvz.cost.so.line user,model_dvz_delivery_cost_so_line,account.group_account_user,1,1,1,1
+access_dvz_pdc_so_lines_manager,dvz.cost.so.line manager,model_dvz_delivery_cost_so_line,account.group_account_manager,1,1,1,1
+access_dvz_pdc_template_user,SO line Excel template user,model_dvz_pdc_export_template,account.group_account_user,1,1,1,1
+access_dvz_pdc_template_manager,SO line Excel template manager,model_dvz_pdc_export_template,account.group_account_manager,1,1,1,1

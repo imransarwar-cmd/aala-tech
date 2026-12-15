@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dvz_project_so_lines.ExpandableRow" t-inherit="web.ListRenderer.RecordRow" t-inherit-mode="primary">
+        <xpath expr="//td[@t-att-name='column.name']/t[@t-if='!isInvisible']" position="before">
+            <button t-if="this.dvzFirstCell(record, column)" type="button"
+                    class="dvz_so_toggle btn btn-link p-0"
+                    t-att-aria-expanded="this.dvzExpanded(record) ? 'true' : 'false'"
+                    t-att-aria-label="this.dvzLabel(record)" t-att-title="this.dvzLabel(record)"
+                    t-on-click.stop.prevent="() => this.dvzToggle(record)">
+                <i aria-hidden="true" t-att-class="this.dvzExpanded(record) ? 'fa fa-chevron-down' : 'fa fa-chevron-right'"/>
+            </button>
+        </xpath>
+        <xpath expr="//tr[hasclass('o_data_row')]" position="after">
+            <tr t-if="this.dvzExpanded(record) and record.data.dvz_line_info" class="dvz_so_expansion">
+                <td t-att-colspan="nbCols">
+                    <t t-set="info" t-value="record.data.dvz_line_info"/>
+                    <div class="dvz_so_panel">
+                        <div class="dvz_so_detail_header">
+                            <strong><t t-esc="info.order"/></strong>
+                            <span>SO Line No. <t t-esc="info.position"/></span>
+                            <span>Ordered <b t-esc="info.ordered"/> <t t-esc="info.unit"/></span>
+                            <span>Delivered <b t-esc="info.delivered"/> <t t-esc="info.unit"/></span>
+                            <span>Remaining <b t-esc="info.remaining"/> <t t-esc="info.unit"/></span>
+                        </div>
+                        <div class="dvz_so_text" t-esc="info.description"/>
+                        <div class="dvz_so_text">
+                            <strong>Deliveries / returns</strong>
+                            <span class="ms-2" t-if="info.transfers" t-esc="info.transfers"/>
+                            <span class="ms-2 text-muted" t-else="">No linked transfers to show</span>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </xpath>
+    </t>
+</templates>

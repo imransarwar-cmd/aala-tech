@@ -1,0 +1,70 @@
+.dvz_so_export_bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-block: 0.5rem 0.75rem;
+}
+
+.dvz_so_export_bar label,
+.dvz_so_export_bar .o_field_widget {
+    margin-bottom: 0;
+}
+
+.dvz_so_export_bar .o_field_widget {
+    flex: 0 1 19rem;
+    min-width: 12rem;
+}
+
+.o_field_dvz_expandable_so_lines td.o_data_cell:first-child {
+    min-width: 5.75rem;
+}
+
+.o_field_dvz_expandable_so_lines .dvz_so_toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-inline-end: 0.3rem;
+    vertical-align: middle;
+}
+
+.o_field_dvz_expandable_so_lines .dvz_so_toggle:focus-visible {
+    outline: 2px solid currentColor;
+}
+
+.o_field_dvz_expandable_so_lines .dvz_so_expansion > td {
+    padding: 0;
+    white-space: normal;
+    background-color: var(--o-view-background-color, var(--body-bg));
+}
+
+.o_field_dvz_expandable_so_lines .dvz_so_panel {
+    position: sticky;
+    inset-inline-start: 0;
+    width: 69vw;
+    max-width: 72rem;
+    padding: 0.85rem 1.2rem;
+    border-inline-start: 0.25rem solid var(--o-brand-primary, #017e84);
+    background: rgba(1, 126, 132, 0.065);
+    text-align: start;
+}
+
+.o_field_dvz_expandable_so_lines .dvz_so_detail_header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.6rem;
+}
+
+.o_field_dvz_expandable_so_lines .dvz_so_text {
+    margin-top: 0.4rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+    .o_field_dvz_expandable_so_lines .dvz_so_panel {
+        width: 82vw;
+    }
+}

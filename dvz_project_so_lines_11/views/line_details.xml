@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- Opened explicitly by the row action. Do not inherit the standard Sales form. -->
+    <record id="view_dvz_pdc_line_details" model="ir.ui.view">
+        <field name="name">sale.order.line.dvz.project.costing.details</field>
+        <field name="model">sale.order.line</field>
+        <field name="priority" eval="9999"/>
+        <field name="arch" type="xml">
+            <form string="Sales Order Line" create="0" edit="0" delete="0" duplicate="0">
+                <field name="display_type" invisible="1"/>
+                <field name="allowed_uom_ids" invisible="1"/>
+                <field name="is_downpayment" invisible="1"/>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="order_id" string="Sales Order" readonly="1" options="{'no_open': True}"/>
+                            <field name="dvz_pdc_number" string="Line No." readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="dvz_pdc_kind" string="Line Type" readonly="1"/>
+                            <field name="company_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="product_id" readonly="1" invisible="display_type or is_downpayment"
+                               options="{'no_open': True}"/>
+                        <field name="name" string="SO Description" readonly="1"/>
+                    </group>
+                    <group string="Quantities" invisible="display_type or is_downpayment">
+                        <group>
+                            <field name="product_uom_qty" string="Sale Order Qty" readonly="1"/>
+                            <field name="qty_delivered" string="SO Delivered Qty" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="dvz_pdc_remaining" string="Remaining Qty" readonly="1"
+                                   decoration-warning="dvz_pdc_remaining &gt; 0"
+                                   decoration-danger="dvz_pdc_remaining &lt; 0"/>
+                            <field name="product_uom_id" string="Unit" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                    </group>
+                    <div invisible="display_type or is_downpayment">
+                        <p class="text-muted" invisible="dvz_pdc_remaining &gt;= 0">
+                            The delivered quantity exceeds the ordered quantity.
+                        </p>
+                        <separator string="Completed deliveries and returns"/>
+                        <field name="dvz_pdc_delivery_refs" nolabel="1" readonly="1"
+                               invisible="not dvz_pdc_delivery_refs" class="text-break"/>
+                        <p class="text-muted" invisible="dvz_pdc_delivery_refs">
+                            No completed transfer is visible for this line.
+                        </p>
+                    </div>
+                    <p class="text-muted" invisible="not display_type and not is_downpayment">
+                        Delivery quantities do not apply to this row.
+                    </p>
+                </sheet>
+                <footer>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

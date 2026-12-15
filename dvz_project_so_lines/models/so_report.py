@@ -317,6 +317,7 @@ class CostSummarySOReport(models.TransientModel):
             sales[product.id].append({
                 'id': line.id, 'ordered': _normalized_quantity(line.product_uom_qty, uom, product.uom_id),
                 'delivered': actual, 'so_native_delivered': native,
+                'locked': line.order_id.locked,
             })
 
         costs = defaultdict(list)

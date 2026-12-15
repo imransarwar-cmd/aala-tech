@@ -80,6 +80,32 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(raw['C3'].data_type,'n')
         self.assertEqual(raw['C4'].value,'=SUM(C2:C3)')
 
+    def test_column_j_stock_qty_respects_lock_and_totals(self):
+        keys = ['row_number', 'dvz_product_code', 'product_name', 'report_so_ordered_qty',
+                'report_so_delivered_qty', 'report_so_to_deliver_qty', 'report_po_ordered_qty',
+                'report_po_received_qty', 'report_po_to_receive_qty', 'receipt_stock_qty']
+        balances = [0, 49, -30, -26, -16, 15, 5]
+        for locked in (False, True):
+            lines = []
+            for i, delta in enumerate(balances, 1):
+                so = Obj(id=i, name='Example', order_id=Obj(locked=locked),
+                         product_id=Obj(id=i, name='Item', default_code='X', uom_id=Obj(id=1)))
+                data = fixtures.allocate([fixtures.sale(i, 60, 60 - delta)],
+                                         [fixtures.purchase(60, 60, 600)], locked=locked)
+                row = Obj(**fixtures.M._line_values(i, so, data[i], True))
+                self.assertTrue(row.receipt_stock_qty_valid)
+                lines.append(row)
+            expected = balances if locked else [min(0, q) for q in balances]
+            self.assertEqual([row.receipt_stock_qty for row in lines], expected)
+            data = columns.render_selected_xlsx(lines, 'SAR', {}, keys)
+            sheet = openpyxl.load_workbook(BytesIO(data), data_only=True).active
+            self.assertEqual(sheet['J1'].value, 'Stock Qty')
+            self.assertEqual([cell.value for cell in sheet['J'][1:-1]], expected)
+            self.assertTrue(all(cell.data_type == 'n' for cell in sheet['J'][1:]))
+            self.assertIn('[Red]', sheet['J4'].number_format)
+            self.assertEqual(sheet['J9'].value, sum(expected))
+            self.assertEqual(sheet['H9'].value, 420)
+
     def test_all_choices(self):
         rows=sample()
         data=columns.render_selected_xlsx(rows,'SAR',{'direct':'Direct Cost'},columns.COLUMN_KEYS)
