@@ -42,6 +42,7 @@ NAMESPACE = {
     '_': lambda text: text, 'UserError': ValueError, 'AccessError': PermissionError,
     'fields': SimpleNamespace(Command=Command, Date=SimpleNamespace(to_date=lambda value: value)),
     '_READ_ONLY_CONTEXT': {'create': False, 'edit': False, 'delete': False},
+    '_REPORT_SAR_RATES': {'SAR': 1.0, 'USD': 3.75, 'EUR': 4.05, 'AED': 1.02, 'GBP': 4.75},
     'aggregate_cost_rows': AGG.aggregate_cost_rows, 'unique_cost_rows': AGG.unique_cost_rows,
     'project_distribution_percent': AGG.project_distribution_percent,
     'quantity_rate_amount': AGG.quantity_rate_amount,
@@ -60,7 +61,7 @@ def function(name, class_name=None):
     return NAMESPACE[target]
 
 
-for helper in ('_source_action', '_line_uom', '_po_project_percent', '_other_expense_reason', '_normalized_quantity'):
+for helper in ('_report_stock_balance', '_report_rate', '_source_action', '_line_uom', '_po_project_percent', '_other_expense_reason', '_normalized_quantity'):
     function(helper)
 
 
@@ -487,6 +488,7 @@ class RefreshTests(unittest.TestCase):
                     setattr(fixture, key, values[key])
         fixture.write = write
         fixture._build_product_lines = lambda: setattr(fixture, 'build_count', fixture.build_count + 1)
+        fixture._refresh_product_report_values = lambda: None
         return fixture, order
 
     def test_refresh_replaces_old_snapshots_and_is_idempotent(self):
@@ -775,6 +777,16 @@ class ExportTests(unittest.TestCase):
             po_ordered_amount=1600, po_ordered_amount_valid=True, stock_amount=-800, stock_amount_valid=True,
             po_received_amount=800, po_received_amount_valid=True, receipt_stock_qty=5, receipt_stock_qty_valid=True,
         )
+        report = {'so_ordered_qty': 6, 'so_delivered_qty': 3, 'so_to_deliver_qty': 3,
+                  'po_ordered_qty': 16, 'po_received_qty': 8, 'po_to_receive_qty': 8,
+                  'qty_to_order': -10, 'stock_qty': 0, 'unit_cost': 110,
+                  'po_ordered_amount': 1760, 'so_delivered_amount': 330, 'stock_amount': 0}
+        for key, value in report.items():
+            setattr(product, 'report_' + key, value)
+            setattr(product, 'report_' + key + '_valid', True)
+        product.report_stock_rate = 90
+        product.report_warning = ''
+        product.report_purchase_ids = purchase
         refund = record('account.move', 9, move_type='out_refund', name='RINV/9',
                         invoice_date=datetime.date(2026, 8, 20), currency_id=SimpleNamespace(name='SAR'),
                         amount_untaxed=100, amount_residual=115)
@@ -821,10 +833,15 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(products['T2'].value, 'Total Cost\nIn SAR\n(Purchased)')
         self.assertEqual((products['I3'].value, products['L3'].value, products['M3'].value), (3, 16, 8))
         self.assertEqual(products['N3'].value, '=L3-M3')
-        self.assertEqual(products['Q3'].value, '=L3-I3')
+        self.assertEqual(products['Q3'].value, 0)
+        self.assertEqual(products['S3'].value, 110)
+        for letter in ('B','C','E','X','Y','Z','AA','AB','AG','AH','AI','AJ','AK','AL','AM'):
+            from openpyxl.utils import column_index_from_string
+            index = column_index_from_string(letter)
+            self.assertTrue(any(dim.hidden and dim.min <= index <= dim.max for dim in products.column_dimensions.values()), letter)
         self.assertEqual(products['T3'].value, '=L3*S3')
         self.assertEqual(products['U3'].value, '=I3*S3')
-        self.assertEqual(products['V3'].value, '=Q3*S3')
+        self.assertEqual(products['V3'].value, '=Q3*90')
         self.assertEqual(products['Z3'].value, 500)
         self.assertEqual(products['AA3'].value, 500)
         self.assertEqual(products['AF3'].value, 500)
@@ -841,6 +858,10 @@ class ExportTests(unittest.TestCase):
     def test_unavailable_quantities_and_unit_cost_export_as_blank(self):
         fixture = self.fixture()
         product = fixture.product_line_ids[0]
+        for name in ('so_ordered_qty','so_delivered_qty','so_to_deliver_qty','po_ordered_qty',
+                     'po_received_qty','po_to_receive_qty','qty_to_order','stock_qty',
+                     'unit_cost','po_ordered_amount','so_delivered_amount','stock_amount'):
+            setattr(product, 'report_' + name + '_valid', False)
         product.accounting_quantity_valid = False
         product.unit_cost_available = False
         product.so_quantity_valid = False
@@ -859,6 +880,100 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(sheet['Z4'].value, 500)
         self.assertEqual(sheet['AG3'].value, 2)
 
+
+class MarkedProductSummaryTests(unittest.TestCase):
+    def test_stock_balance_open_locked_used_and_no_order(self):
+        balance = function('_report_stock_balance')
+        self.assertEqual(balance(10, 4, False), 0)
+        self.assertEqual(balance(10, 4, True), 6)
+        self.assertEqual(balance(4, 10, False), -6)
+        self.assertEqual(balance(4, 10, True), -6)
+        self.assertIsNone(balance(None, 4, False))
+
+    def test_actual_report_refresh_uses_delivery_notes_po_share_and_locked_stock(self):
+        unit = Unit(1)
+        product = record('product.product', 7, type='consu', uom_id=unit)
+        company = record('res.company', 1)
+        account = record('account.analytic.account', 77)
+        order = record('sale.order', 5, locked=False)
+        sales = Records('sale.order.line', [
+            record('sale.order.line', 6, product_id=product, product_uom_qty=12,
+                   qty_delivered=99, product_uom_id=unit, _fields={'product_uom_id': True})
+        ])
+        # Same product, two confirmed PO lines, different project shares/currencies.
+        po1 = record('purchase.order', 8, currency_id=SimpleNamespace(name='USD'))
+        po2 = record('purchase.order', 9, currency_id=SimpleNamespace(name='SAR'))
+        purchases = Records('purchase.order.line', [
+            record('purchase.order.line', 81, product_id=product, product_qty=10, qty_received=8,
+                   price_subtotal=100, order_id=po1, analytic_distribution={'77': 50},
+                   product_uom_id=unit, _fields={'product_uom_id': True}),
+            record('purchase.order.line', 82, product_id=product, product_qty=5, qty_received=4,
+                   price_subtotal=100, order_id=po2, analytic_distribution={'77': 100},
+                   product_uom_id=unit, _fields={'product_uom_id': True}),
+        ])
+        internal, customer = SimpleNamespace(usage='internal'), SimpleNamespace(usage='customer')
+        moves = Records('stock.move', [
+            record('stock.move', 91, product_id=product, quantity=8, location_id=internal,
+                   location_dest_id=customer, product_uom=unit, _fields={'product_uom': True}),
+            record('stock.move', 92, product_id=product, quantity=2, location_id=customer,
+                   location_dest_id=internal, product_uom=unit, _fields={'product_uom': True}),
+        ])
+        report = record('dvz.delivery.cost.product.line', 10, product_id=product, amount=1234,
+                        stock_qty=88, unit_cost=99)
+        report.write = lambda values: report.__dict__.update(values)
+        fixture = SimpleNamespace(ensure_one=lambda: None,
+            product_line_ids=Records('dvz.delivery.cost.product.line', [report]),
+            sale_order_id=Records('sale.order', [order]), order_ids=Records('sale.order', [order]),
+            company_id=company, account_id=account, currency_id=SimpleNamespace(name='SAR'),
+            _scope_sale_lines=lambda: sales, _report_latest_stock_rate=lambda product: 42,
+            env={'purchase.order.line': SimpleNamespace(search=lambda domain: purchases),
+                 'stock.move': SimpleNamespace(search=lambda domain: moves)})
+        refresh = function('_refresh_product_report_values', 'CostSummary')
+        refresh(fixture)
+        self.assertEqual((report.report_so_ordered_qty, report.report_so_delivered_qty), (12, 6))
+        self.assertEqual((report.report_po_ordered_qty, report.report_po_received_qty), (10, 8))
+        self.assertEqual((report.report_so_to_deliver_qty, report.report_po_to_receive_qty, report.report_qty_to_order), (6, 2, 2))
+        self.assertAlmostEqual(report.report_unit_cost, 28.75)
+        self.assertAlmostEqual(report.report_po_ordered_amount, 287.5)
+        self.assertAlmostEqual(report.report_so_delivered_amount, 172.5)
+        self.assertEqual(report.report_stock_qty, 0)
+        order.locked = True
+        refresh(fixture)
+        self.assertEqual(report.report_stock_qty, 4)
+        self.assertEqual(report.report_stock_amount, 168)
+        order.locked = False
+        moves[0].quantity = 15
+        refresh(fixture)
+        self.assertEqual(report.report_stock_qty, -3)
+        self.assertEqual(report.report_stock_amount, -126)
+        self.assertEqual((report.amount, report.unit_cost, report.stock_qty), (1234, 99, 88))
+
+    def test_latest_inward_or_bill_rate_uses_newest_priced_document(self):
+        unit = Unit(1)
+        product = record('product.product', 7, uom_id=unit)
+        purchase = record('purchase.order', 8, currency_id=SimpleNamespace(name='USD'))
+        po = record('purchase.order.line', 9, product_qty=10, price_subtotal=200,
+                    order_id=purchase, product_uom_id=unit, _fields={'product_uom_id': True})
+        receipt = Records('stock.move', [record('stock.move', 10,
+                            date=datetime.date(2026, 12, 10), purchase_line_id=po)])
+        bill = Records('account.move.line', [record('account.move.line', 11,
+            date=datetime.date(2026, 12, 11), quantity=4, price_subtotal=120,
+            currency_id=SimpleNamespace(name='EUR'), product_uom_id=unit,
+            _fields={'product_uom_id': True})])
+        fixture = SimpleNamespace(company_id=record('res.company', 1), env={
+            'stock.move': SimpleNamespace(search=lambda *a, **kw: receipt[0]),
+            'account.move.line': SimpleNamespace(search=lambda *a, **kw: bill[0])})
+        latest = function('_report_latest_stock_rate', 'CostSummary')
+        self.assertAlmostEqual(latest(fixture, product), 121.5)
+        bill[0].date = datetime.date(2026, 12, 9)
+        self.assertAlmostEqual(latest(fixture, product), 75.0)
+
+    def test_fixed_sar_rates_and_unknown_currency(self):
+        rate = function('_report_rate')
+        for currency, expected in [('SAR', 1), ('USD', 3.75), ('EUR', 4.05), ('AED', 1.02), ('GBP', 4.75)]:
+            self.assertAlmostEqual(rate(100, 10, currency), 10 * expected)
+        self.assertIsNone(rate(100, 10, 'JPY'))
+        self.assertIsNone(rate(100, 0, 'USD'))
 
 if __name__ == '__main__':
     unittest.main()

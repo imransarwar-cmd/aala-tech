@@ -10,13 +10,18 @@ export class DvzCurrencyPrefixField extends Component {
     static props = { ...standardFieldProps };
 
     get currency() {
+        const code = this.currencyName;
+        return code === "SAR" ? "SR" : code;
+    }
+
+    get currencyName() {
         const raw = this.props.record.data.currency_id;
         if (raw && typeof raw === "object") {
             // Odoo relational values can be records or serialized references.
             const name = raw.display_name || raw.displayName || raw.name || raw.data?.name || raw.data?.display_name;
             if (typeof name === "string" && name.trim()) return name.trim();
         }
-        if (Array.isArray(raw) && typeof raw[1] === "string") return raw[1];
+        if (Array.isArray(raw) && typeof raw[1] === "string") return raw[1].trim();
         if (typeof raw === "string" && raw.trim() && !/^\d+$/.test(raw.trim())) return raw.trim();
         // Project Costing is an explicitly SAR-formatted report. Currency can be
         // absent in list row payloads despite being present on the view.

@@ -8,6 +8,7 @@ import ast
 import base64
 import datetime
 import io
+import importlib.util
 from math import fsum
 from pathlib import Path
 from types import MethodType, SimpleNamespace
@@ -21,6 +22,9 @@ from test_cost_aggregation import AGG
 
 SOURCE = Path(__file__).resolve().parents[1] / 'models' / 'cost_summary.py'
 TREE = ast.parse(SOURCE.read_text())
+SPEC = importlib.util.spec_from_file_location('sale_descriptions', SOURCE.with_name('sale_descriptions.py'))
+DESCRIPTIONS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(DESCRIPTIONS)
 
 
 class Command:
@@ -38,6 +42,7 @@ class Command:
 
 
 NAMESPACE = {
+    'SaleDescriptions': DESCRIPTIONS.SaleDescriptions,
     'base64': base64, 'io': io, 'fsum': fsum, 'xlsxwriter': xlsxwriter,
     '_': lambda text: text, 'UserError': ValueError, 'AccessError': PermissionError,
     'fields': SimpleNamespace(Command=Command, Date=SimpleNamespace(to_date=lambda value: value)),
@@ -61,7 +66,7 @@ def function(name, class_name=None):
     return NAMESPACE[target]
 
 
-for helper in ('_report_stock_balance', '_report_rate', '_source_action', '_line_uom', '_po_project_percent', '_other_expense_reason', '_normalized_quantity'):
+for helper in ('_currency_label', '_report_stock_balance', '_report_rate', '_source_action', '_line_uom', '_po_project_percent', '_other_expense_reason', '_normalized_quantity'):
     function(helper)
 
 
@@ -247,14 +252,14 @@ class ProjectQuantityMethodTests(unittest.TestCase):
                    product_id=product, uom_id=unit, quantity=6, amount=600,
                    analytic_line_id=record('account.analytic.line', identifier),
                    journal_item_id=record('account.move.line', identifier + 10),
-                   product_name='Module', dvz_product_code='IQ5-IO-4UIO',
+                   product_name='Module', dvz_product_code='IQ5-IO-4UIO', dvz_product_description='Source cost',
                    expense_account_id=record('account.account', 10), category='direct',
                    po_line_id=po_line, purchase_id=record('purchase.order', 8),
                    move_id=record('account.move', identifier + 20), partner_id=record('res.partner', 1),
                    date=datetime.date(2026, 8, 20), description='Posted cost')
             for identifier in (1, 2)
         ])
-        sales = Records('sale.order.line', [record('sale.order.line', 15, qty_delivered=16,
+        sales = Records('sale.order.line', [record('sale.order.line', 15, qty_delivered=16, name='SO item 15', display_type=False, is_downpayment=False,
                         product_id=product, product_uom_id=unit, _fields={'product_uom_id': object()})])
         fixture = SimpleNamespace(ensure_one=lambda: None, line_ids=details,
                                   account_id=record('account.analytic.account', 77),
@@ -265,6 +270,7 @@ class ProjectQuantityMethodTests(unittest.TestCase):
         rows = [command[2] for command in fixture.written['product_line_ids'] if command[0] == 0]
         self.assertEqual(len(rows), 1)
         result = rows[0]
+        self.assertEqual(result['dvz_product_description'], 'SO item 15')
         self.assertAlmostEqual(result['po_ordered_qty'], 19.2)
         self.assertTrue(result['stock_quantity_valid'])
         self.assertAlmostEqual(result['stock_qty'], 3.2)  # 19.2 purchased - 16 delivered
@@ -491,6 +497,24 @@ class RefreshTests(unittest.TestCase):
         fixture._refresh_product_report_values = lambda: None
         return fixture, order
 
+    def test_unlabelled_cogs_displays_linked_sales_description_and_preserves_amounts(self):
+        fixture, order = self.fixture()
+        product = record('product.product', 17, name='Control panel', default_code='CP')
+        order.order_line = linked('sale.order.line', 901, name='CP\nRoof extract fan',
+                                  product_id=product, display_type=False, is_downpayment=False)
+        journal = fixture.env['account.analytic.line'].search([])[0].move_line_id
+        journal.product_id = Records('product.product')
+        journal.purchase_line_id = False
+        journal._fields['sale_line_ids'] = True
+        journal.sale_line_ids = order.order_line
+        function('action_refresh', 'CostSummary')(fixture)
+        row = fixture.detail_rows[0]
+        self.assertEqual(row['dvz_product_description'], 'CP\nRoof extract fan')
+        self.assertEqual(row['dvz_display_product_id'], 17)
+        self.assertFalse(row['product_id'])
+        self.assertEqual(row['other_expense_reason'], 'no_product')
+        self.assertEqual((row['amount'], fixture.total_cost), (600, 500))
+
     def test_refresh_replaces_old_snapshots_and_is_idempotent(self):
         fixture, unused = self.fixture()
         refresh = function('action_refresh', 'CostSummary')
@@ -681,6 +705,43 @@ class OtherExpenseTests(unittest.TestCase):
 class DocumentCountTests(unittest.TestCase):
     def fixture(self, empty=False):
         purchase_a, purchase_b = record('purchase.order', 101), record('purchase.order', 102)
+        for purchase in (purchase_a, purchase_b):
+            purchase.currency_id = record('res.currency', 1, name='SAR', round=lambda price: round(price, 2))
+            purchase.partner_id = record('res.partner', 8)
+        def po_line(identifier, order, distribution, subtotal):
+            return record('purchase.order.line', identifier, order_id=order,
+                          product_id=record('product.product', 55), name='Controller\nLine %s' % identifier,
+                          _fields={'product_uom_id': True}, product_uom_id=Unit(1),
+                          product_qty=10, price_unit=subtotal / 10, price_subtotal=subtotal,
+                          price_total=subtotal * 1.15, analytic_distribution=distribution)
+        purchases = [
+            po_line(81, purchase_a, {'77,5': 40, '177,5': 60}, 1000),
+            po_line(82, purchase_a, {'177': 100}, 8000),
+            po_line(83, purchase_a, {'77': 100}, 200),
+            po_line(84, purchase_b, {'77': 25}, 600),
+            po_line(85, purchase_b, {'77': 0, '88': 100}, 9000),
+            po_line(86, purchase_b, False, 20000),
+        ]
+        def search(domain, order):
+            self.assertIn(('order_id', 'in', [101, 102]), domain)
+            self.assertIn(('company_id', '=', 1), domain)
+            self.assertIn(('display_type', '=', False), domain)
+            self.assertIn(('analytic_distribution', 'in', [fixture.account_id.id]), domain)
+            return purchases
+        model = 'dvz.delivery.cost.purchase.line'
+        def create(values):
+            rows = Records(model, [record(model, 1000 + len(fixture.created) + i, **vals)
+                                   for i, vals in enumerate(values)])
+            fixture.created.extend(rows)
+            return rows
+        class Environment(dict):
+            def ref(self, xml_id):
+                return SimpleNamespace(id={
+                    'dvz_project_delivery_cost.project_purchase_line_list': 501,
+                    'dvz_project_delivery_cost.project_purchase_line_search': 502,
+                }[xml_id])
+        env = Environment({'purchase.order.line': SimpleNamespace(search=search),
+                           model: SimpleNamespace(create=create, browse=lambda ids: Records(model))})
         bill_a = record('account.move', 201, move_type='in_invoice')
         refund = record('account.move', 202, move_type='in_refund')
         bill_b = record('account.move', 203, move_type='in_invoice')
@@ -694,16 +755,22 @@ class DocumentCountTests(unittest.TestCase):
             record('dvz.delivery.cost.summary.line', 5, purchase_id=False, move_id=journal),
             record('dvz.delivery.cost.summary.line', 6, purchase_id=False, move_id=customer),
         ]
+        for entry in lines:
+            entry.product_id = entry.journal_item_id = False
         fixture = SimpleNamespace(
-            ensure_one=lambda: None,
+            ensure_one=lambda: None, currency_id=purchase_a.currency_id, po_lines=purchases,
+            _scope_sale_lines=lambda: Records('sale.order.line'),
             order_ids=Records('sale.order', [] if empty else [record('sale.order', 11), record('sale.order', 12)]),
             invoice_ids=Records('account.move', [] if empty else [
                 record('account.move', 501, move_type='out_invoice'),
                 record('account.move', 502, move_type='out_refund'),
             ]),
             line_ids=Records('dvz.delivery.cost.summary.line', [] if empty else lines),
+            env=env, id=4, created=[], company_id=record('res.company', 1),
+            account_id=record('account.analytic.account', 77, display_name='Project A'),
         )
         fixture._open_records = MethodType(function('_open_records', 'CostSummary'), fixture)
+        fixture._project_purchase_lines = MethodType(function('_project_purchase_lines', 'CostSummary'), fixture)
         return fixture
 
     def test_unique_document_counts_match_the_exact_existing_action_domains(self):
@@ -717,10 +784,68 @@ class DocumentCountTests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertEqual(getattr(fixture, field), value)
                 action = function(action_names[field], 'CostSummary')(fixture)
-                self.assertEqual(getattr(fixture, field), len(set(action['domain'][0][2])))
+                ids = set(action['domain'][0][2])
+                if field == 'purchase_order_count':
+                    ids = {row.purchase_id for row in fixture.created if row.id in ids}
+                self.assertEqual(getattr(fixture, field), len(ids))
         bills = function('action_bills', 'CostSummary')(fixture)
         self.assertEqual(bills['domain'], [('id', 'in', [201, 202, 203])])
         self.assertNotEqual(fixture.purchase_order_count, len(fixture.line_ids))
+
+    def test_purchase_tile_allocates_exact_lines_and_isolates_reopened_views(self):
+        fixture = self.fixture()
+        click = function('action_purchases', 'CostSummary')
+        first = click(fixture)
+        self.assertEqual(first['res_model'], 'dvz.delivery.cost.purchase.line')
+        self.assertEqual(first['views'], [(501, 'list')])
+        self.assertEqual(first['context']['search_default_group_purchase'], 1)
+        self.assertFalse(any(first['context'][key] for key in ('create', 'edit', 'delete')))
+        self.assertEqual([row.po_line_id for row in fixture.created], [81, 83, 84])
+        self.assertEqual([row.amount_untaxed for row in fixture.created], [400, 200, 150])
+        function('_compute_document_counts', 'CostSummary')([fixture])
+        self.assertEqual(fixture.project_po_cost, 750)
+        self.assertEqual(fixture.project_po_cost, sum(row.amount_untaxed for row in fixture.created))
+        self.assertFalse(any(hasattr(row, 'amount_total') or hasattr(row, 'unit_price') for row in fixture.created))
+        self.assertEqual([row.project_qty for row in fixture.created], [4, 10, 2.5])
+        self.assertEqual(fixture.created[0].product_id, 55)
+        self.assertEqual(fixture.created[0].description, 'Controller\nLine 81')
+        second = click(fixture)
+        self.assertEqual(len(second['domain'][0][2]), 3)
+        self.assertTrue(set(first['domain'][0][2]).isdisjoint(second['domain'][0][2]))
+
+    def test_only_80_of_8000_is_shown_for_either_a_matching_line_or_a_share(self):
+        for split in (False, True):
+            fixture = self.fixture()
+            paths = fixture.po_lines
+            del paths[2:]
+            paths[0].price_subtotal = 8000 if split else 80
+            paths[0].analytic_distribution = {'77,5': 1, '177,5': 99} if split else {'77': 100}
+            paths[1].price_subtotal = 0 if split else 7920
+            self.assertEqual(sum(p.price_subtotal for p in paths), 8000)
+            function('_compute_document_counts', 'CostSummary')([fixture])
+            self.assertEqual((fixture.purchase_order_count, fixture.project_po_cost), (1, 80))
+            function('action_purchases', 'CostSummary')(fixture)
+            self.assertEqual([row.amount_untaxed for row in fixture.created], [80])
+            self.assertEqual([row.po_line_id for row in fixture.created], [81])
+
+    def test_project_cost_combines_currencies_using_report_rates(self):
+        fixture = self.fixture()
+        fixture.po_lines[3].order_id.currency_id = record('res.currency', 2, name='USD')
+        function('_compute_document_counts', 'CostSummary')([fixture])
+        self.assertEqual(fixture.project_po_cost, 600 + 150 * 3.75)
+        function('action_purchases', 'CostSummary')(fixture)
+        self.assertEqual(sum(line.amount_untaxed for line in fixture.created), fixture.project_po_cost)
+        self.assertEqual({line.currency_id for line in fixture.created}, {1})
+
+    def test_purchase_tile_omits_orders_without_a_matching_line(self):
+        fixture = self.fixture()
+        for account, orders, line_ids in ((177, 1, [81, 82]), (7, 0, [])):
+            fixture.account_id.id = account
+            function('_compute_document_counts', 'CostSummary')([fixture])
+            action = function('action_purchases', 'CostSummary')(fixture)
+            self.assertEqual(fixture.purchase_order_count, orders)
+            self.assertEqual([row.po_line_id for row in fixture.created if row.id in action['domain'][0][2]], line_ids)
+            self.assertEqual(fixture.vendor_bill_count, 3)
 
     def test_empty_documents_report_zero_counts_and_empty_action_domains(self):
         fixture = self.fixture(empty=True)
@@ -765,7 +890,7 @@ class ExportTests(unittest.TestCase):
         details = Records('dvz.delivery.cost.summary.line', details)
         product = record('dvz.delivery.cost.product.line', 1,
             row_number=1, date=datetime.date(2026, 8, 20), category='direct', description='Module cost',
-            dvz_product_code='IQ5-IO-4UIO', product_name='Module', expense_account_id=empty,
+            dvz_product_code='IQ5-IO-4UIO', product_name='Module', dvz_product_description='SO Module text', expense_account_id=empty,
             so_delivered_qty=3, so_quantity_valid=True, po_ordered_qty=16, po_ordered_quantity_valid=True,
             po_received_qty=8, po_received_quantity_valid=True, uom_id=SimpleNamespace(name='Units'),
             po_full_ordered_qty=20, po_full_ordered_quantity_valid=True,
@@ -829,12 +954,18 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((products['L2'].value, products['M2'].value, products['N2'].value, products['O2'].value),
                          ('Purchase Order Qty', 'PO Received Qty ', 'PO Qty to be Received', 'Qty to be Ordered'))
         self.assertEqual(products['Q2'].value, 'Qty Released/\nUsed from Stock')
-        self.assertEqual(products['S2'].value, 'Unit Cost\nIn SAR')
-        self.assertEqual(products['T2'].value, 'Total Cost\nIn SAR\n(Purchased)')
+        self.assertEqual(products['S2'].value, 'Unit Cost\nIn SR')
+        self.assertEqual(products['T2'].value, 'Total Cost\nIn SR\n(Purchased)')
         self.assertEqual((products['I3'].value, products['L3'].value, products['M3'].value), (3, 16, 8))
         self.assertEqual(products['N3'].value, '=L3-M3')
         self.assertEqual(products['Q3'].value, 0)
         self.assertEqual(products['S3'].value, 110)
+        self.assertIn('"SR "', products['S3'].number_format)
+        self.assertEqual(products['F3'].value, 'SO Module text')
+        self.assertEqual(details['H2'].value, 'Four point module')
+        self.assertFalse(details.column_dimensions['H'].hidden)
+        self.assertEqual(book['Customer Invoices']['C2'].value, 'SR')
+        self.assertEqual(book['Summary']['B2'].value, 'SR')
         for letter in ('B','C','E','X','Y','Z','AA','AB','AG','AH','AI','AJ','AK','AL','AM'):
             from openpyxl.utils import column_index_from_string
             index = column_index_from_string(letter)
@@ -879,6 +1010,69 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(sheet['Z3'].value, 500)
         self.assertEqual(sheet['Z4'].value, 500)
         self.assertEqual(sheet['AG3'].value, 2)
+
+
+class SaleDescriptionTests(unittest.TestCase):
+    def setUp(self):
+        self.product = record('product.product', 17, name='DDC Panel', default_code='DDC-17')
+        def sale(i, text, section=False, down=False):
+            return record('sale.order.line', i, product_id=self.product, name=text, display_type=section, is_downpayment=down)
+        self.a = sale(11, 'DDC panel\nGround floor')
+        self.b = sale(12, 'DDC panel\nLevel 1')
+        self.sales = DESCRIPTIONS.SaleDescriptions([self.a, self.b, sale(13, 'Header', True),
+                                                 sale(14, 'Deposit', False, True), self.b])
+        self.analytic = record('account.analytic.line', 23, name='Expense label')
+        self.journal = record('account.move.line', 48, product_id=False, name='Bill entry',
+                              move_id=record('account.move', 79), account_id=record('account.account', 4,
+                              name='Cost of Goods Sold in Trading'), _fields={'sale_line_ids': True},
+                              sale_line_ids=Records('sale.order.line', [self.b]))
+
+    def test_no_product_uses_exact_so_link_without_changing_posting(self):
+        product, description = self.sales.resolve(self.analytic, self.journal)
+        self.assertEqual((product, description), (self.product, self.b.name))
+        self.assertFalse(self.journal.product_id)
+        self.assertEqual(self.sales.for_product(17), self.a.name + '\n' + self.b.name)
+
+    def test_unlinked_account_uses_label_never_first_sale(self):
+        self.journal.sale_line_ids.clear()
+        self.assertEqual(self.sales.resolve(self.analytic, self.journal)[1], 'Bill entry')
+        self.journal.name = self.journal.account_id.name
+        self.assertEqual(self.sales.resolve(self.analytic, self.journal)[1], 'Expense label')
+        self.journal.product_id = self.product
+        self.assertEqual(self.sales.resolve(self.analytic, self.journal)[1], 'Expense label')
+        self.assertEqual(DESCRIPTIONS.SaleDescriptions([self.a]).resolve(self.analytic, self.journal)[1], self.a.name)
+
+    def test_explicit_other_order_does_not_borrow_scoped_description(self):
+        self.journal.product_id = self.product
+        self.assertEqual(DESCRIPTIONS.SaleDescriptions([self.a]).resolve(self.analytic, self.journal)[1], 'Bill entry')
+
+    def test_cogs_origin_and_stock_and_purchase_relations(self):
+        self.journal.sale_line_ids.clear()
+        for name in ('cogs_origin_id', 'stock_move_id', 'purchase_line_id'):
+            linked = record('stock.move', 38, product_id=self.product, _fields={'sale_line_id': True}, sale_line_id=self.a)
+            self.journal._fields = {name:True}
+            setattr(self.journal, name, linked)
+            po = linked if name == 'purchase_line_id' else False
+            self.assertEqual(self.sales.resolve(self.analytic, self.journal, po)[1], self.a.name)
+
+    def test_cogs_origin_product_without_sale_link(self):
+        self.journal._fields = {'cogs_origin_id': True}
+        self.journal.cogs_origin_id = record('account.move.line', 25, product_id=self.product)
+        sales = DESCRIPTIONS.SaleDescriptions([self.a])
+        self.assertEqual(sales.resolve(self.analytic, self.journal), (self.product, self.a.name))
+
+    def test_purchase_description_respects_exact_link_and_ambiguity(self):
+        po = record('purchase.order.line', 88, product_id=self.product, name='PO text',
+                    _fields={'sale_line_id': True}, sale_line_id=self.b)
+        self.assertEqual(self.sales.for_purchase(po), self.b.name)
+        po.sale_line_id = False
+        self.assertEqual(self.sales.for_purchase(po), 'PO text')
+        self.assertEqual(DESCRIPTIONS.SaleDescriptions([self.a]).for_purchase(po), self.a.name)
+
+    def test_currency_label_does_not_change_conversion(self):
+        label = function('_currency_label')
+        self.assertEqual((label('SAR'), label('EUR'), label(False)), ('SR','EUR',''))
+        self.assertEqual(function('_report_rate')(100, 2, 'SAR'), 50)
 
 
 class MarkedProductSummaryTests(unittest.TestCase):

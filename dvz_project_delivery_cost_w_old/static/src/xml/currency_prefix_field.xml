@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<templates xml:space="preserve">
-    <t t-name="dvz_project_delivery_cost.CurrencyPrefixField">
-        <span class="dvz_currency_prefix" t-esc="amount"/>
-    </t>
-</templates>

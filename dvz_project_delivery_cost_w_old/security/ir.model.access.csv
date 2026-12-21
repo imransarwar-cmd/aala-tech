@@ -1,8 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_dvz_project_delivery_cost_line_user,dvz.project.delivery.cost.line user,model_dvz_project_delivery_cost_line,base.group_user,1,0,0,0
-access_cost_summary,dvz.cost.summary,model_dvz_delivery_cost_summary,account.group_account_user,1,1,1,1
-access_cost_summary_line,dvz.cost.summary.line,model_dvz_delivery_cost_summary_line,account.group_account_user,1,1,1,1
-access_cost_summary_manager,dvz.cost.summary manager,model_dvz_delivery_cost_summary,account.group_account_manager,1,1,1,1
-access_cost_summary_line_manager,dvz.cost.summary.line manager,model_dvz_delivery_cost_summary_line,account.group_account_manager,1,1,1,1
-access_cost_product_summary,dvz.cost.product.summary,model_dvz_delivery_cost_product_line,account.group_account_user,1,1,1,1
-access_cost_product_summary_manager,dvz.cost.product.summary manager,model_dvz_delivery_cost_product_line,account.group_account_manager,1,1,1,1
