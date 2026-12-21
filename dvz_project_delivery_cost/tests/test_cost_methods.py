@@ -270,7 +270,8 @@ class ProjectQuantityMethodTests(unittest.TestCase):
         rows = [command[2] for command in fixture.written['product_line_ids'] if command[0] == 0]
         self.assertEqual(len(rows), 1)
         result = rows[0]
-        self.assertEqual(result['dvz_product_description'], 'SO item 15')
+        self.assertNotIn('dvz_product_description', result)
+        self.assertEqual(result['dvz_cost_description_text'], 'SO item 15')
         self.assertAlmostEqual(result['po_ordered_qty'], 19.2)
         self.assertTrue(result['stock_quantity_valid'])
         self.assertAlmostEqual(result['stock_qty'], 3.2)  # 19.2 purchased - 16 delivered
@@ -509,11 +510,31 @@ class RefreshTests(unittest.TestCase):
         journal.sale_line_ids = order.order_line
         function('action_refresh', 'CostSummary')(fixture)
         row = fixture.detail_rows[0]
-        self.assertEqual(row['dvz_product_description'], 'CP\nRoof extract fan')
+        self.assertNotIn('dvz_product_description', row)
+        self.assertEqual(row['dvz_cost_description_text'], 'CP\nRoof extract fan')
         self.assertEqual(row['dvz_display_product_id'], 17)
         self.assertFalse(row['product_id'])
         self.assertEqual(row['other_expense_reason'], 'no_product')
         self.assertEqual((row['amount'], fixture.total_cost), (600, 500))
+
+    def test_laser_printer_description_is_plain_text_on_repeated_refresh(self):
+        fixture, order = self.fixture()
+        analytic = fixture.env['account.analytic.line'].search([])[0]
+        analytic.name = 'Hp Pinter Laser Black'
+        journal = analytic.move_line_id
+        text = "[Laser Printer] Laser Printer\nHP's A4 — Black & White"
+        order.order_line = linked('sale.order.line', 901, name=text, product_id=journal.product_id,
+                                  display_type=False, is_downpayment=False)
+        journal._fields['sale_line_ids'] = True
+        journal.sale_line_ids = order.order_line
+        refresh = function('action_refresh', 'CostSummary')
+        for _ in range(2):
+            refresh(fixture)
+            row = fixture.detail_rows[0]
+            self.assertNotIn('dvz_product_description', row)
+            self.assertEqual(row['dvz_cost_description_text'], text)
+            self.assertEqual(row['description'], analytic.name)
+            self.assertEqual((len(fixture.detail_rows), fixture.total_cost), (2, 500))
 
     def test_refresh_replaces_old_snapshots_and_is_idempotent(self):
         fixture, unused = self.fixture()
@@ -986,6 +1007,16 @@ class ExportTests(unittest.TestCase):
         metrics = {row[0]: row[1] for row in book['Summary'].iter_rows(values_only=True)}
         self.assertEqual(metrics['Other Expenses (included in Total Cost)'], -100)
 
+    def test_bracketed_multiline_description_survives_excel_export(self):
+        fixture = self.fixture()
+        text = "[Laser Printer] Laser Printer\nHP's A4 — Black & White"
+        fixture.product_line_ids[0].dvz_product_description = text
+        fixture.line_ids[0].dvz_product_description = text
+        function('action_export', 'CostSummary')(fixture)
+        book = openpyxl.load_workbook(io.BytesIO(base64.b64decode(fixture.export_file)))
+        self.assertEqual(book['Product Summary']['F3'].value, text)
+        self.assertEqual(book['Cost Details']['H2'].value, text)
+
     def test_unavailable_quantities_and_unit_cost_export_as_blank(self):
         fixture = self.fixture()
         product = fixture.product_line_ids[0]
@@ -1010,6 +1041,23 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(sheet['Z3'].value, 500)
         self.assertEqual(sheet['Z4'].value, 500)
         self.assertEqual(sheet['AG3'].value, 2)
+
+
+class DescriptionStorageTests(unittest.TestCase):
+    def test_both_snapshot_models_avoid_writes_to_legacy_json_column(self):
+        for model in ('CostSummaryLine', 'CostProductLine'):
+            cls = next(n for n in TREE.body if isinstance(n, ast.ClassDef) and n.name == model)
+            declarations = {n.targets[0].id: n.value for n in cls.body if isinstance(n, ast.Assign)}
+            storage = declarations['dvz_cost_description_text']
+            alias = declarations['dvz_product_description']
+            self.assertEqual((storage.func.attr, alias.func.attr), ('Text', 'Text'))
+            options = {arg.arg: ast.literal_eval(arg.value) for arg in storage.keywords}
+            self.assertTrue(options['store'])
+            self.assertFalse(options['translate'])
+            options = {arg.arg: ast.literal_eval(arg.value) for arg in alias.keywords}
+            self.assertEqual(options['related'], 'dvz_cost_description_text')
+            self.assertFalse(options['store'])
+            self.assertTrue(options['readonly'])
 
 
 class SaleDescriptionTests(unittest.TestCase):

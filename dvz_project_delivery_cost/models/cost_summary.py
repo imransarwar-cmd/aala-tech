@@ -476,7 +476,7 @@ class CostSummary(models.TransientModel):
         for group in grouped:
             values = {key: group[key] for key in scalar_fields}
             sources = [source_details[i] for i in group['source_line_ids']]
-            values['dvz_product_description'] = (
+            values['dvz_cost_description_text'] = (
                 descriptions.for_product(group['product_id'])
                 or '\n'.join(dict.fromkeys(row.dvz_product_description for row in sources
                                            if row.dvz_product_description))
@@ -685,7 +685,7 @@ class CostSummary(models.TransientModel):
                 'unit_cost': amount / quantity if quantity else 0.0,
                 'product_id': journal_item.product_id.id,
                 'dvz_display_product_id': display_product.id if display_product and not journal_item.product_id else False,
-                'dvz_product_description': sale_text or _('No linked sales order description'),
+                'dvz_cost_description_text': sale_text or _('No linked sales order description'),
                 'uom_id': line.product_uom_id.id if 'product_uom_id' in line._fields else False,
                 'payment_status': move.payment_state if move.move_type in ('in_invoice', 'in_refund') else '',
                 'po_line_id': po_line.id if po_line else False,
@@ -1113,8 +1113,16 @@ class CostSummaryLine(models.TransientModel):
     dvz_display_product_id = fields.Many2one('product.product', readonly=True,
                                               help='Display only. Does not change the accounting product or quantities.')
     dvz_product_code = fields.Char(string='Product Code', compute='_compute_product_name')
-    dvz_product_description = fields.Text(string='Description', readonly=True,
-                                          help='Sales order line description or the available source text.')
+    # Older databases may have a JSONB column for the former product-name
+    # relation. Keep the public field read-only and never write to that column.
+    dvz_cost_description_text = fields.Text(
+        string='Costing Description Snapshot', readonly=True, store=True, translate=False,
+    )
+    dvz_product_description = fields.Text(
+        string='Description', related='dvz_cost_description_text', store=False,
+        translate=False, readonly=True, compute_sudo=False,
+        help='Sales order line description or the available source text.',
+    )
     uom_id = fields.Many2one('uom.uom', string='Analytic UoM')
     has_so_delivery_moves = fields.Boolean(string='Has Delivery Lines', compute='_compute_has_so_delivery_moves')
 
@@ -1232,8 +1240,16 @@ class CostProductLine(models.TransientModel):
     product_id = fields.Many2one('product.product', readonly=True)
     product_name = fields.Char(string='Product', readonly=True)
     dvz_product_code = fields.Char(string='Product Code', related='product_id.default_code', readonly=True)
-    dvz_product_description = fields.Text(string='Description', readonly=True,
-                                          help='Sales order line description or the available source text.')
+    # Older databases may have a JSONB column for the former product-name
+    # relation. Keep the public field read-only and never write to that column.
+    dvz_cost_description_text = fields.Text(
+        string='Costing Description Snapshot', readonly=True, store=True, translate=False,
+    )
+    dvz_product_description = fields.Text(
+        string='Description', related='dvz_cost_description_text', store=False,
+        translate=False, readonly=True, compute_sudo=False,
+        help='Sales order line description or the available source text.',
+    )
     expense_account_id = fields.Many2one('account.account', readonly=True, string='Expense Account (no product)')
     uom_id = fields.Many2one('uom.uom', readonly=True)
     stock_qty = fields.Float(string='Released/Used Stock', readonly=True, digits='Product Unit of Measure',
