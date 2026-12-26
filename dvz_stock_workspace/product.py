@@ -1,0 +1,137 @@
+from collections import defaultdict
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
+from .helpers import CANONICAL, normalize_search
+
+
+class Product(models.Model):
+    _inherit = 'product.product'
+
+    dvz_buffer_qty = fields.Float(
+        string='Buffer Qty', compute='_compute_dvz_buffer', digits='Product Unit',
+        help='Current sum of active reordering rule minimums. This is a planning threshold.')
+    dvz_alloc_project_ids = fields.Many2many(
+        'project.project', compute='_compute_dvz_parties', string='Project',
+        help='Distinct projects on accessible active reservations.')
+    dvz_alloc_customer_ids = fields.Many2many(
+        'res.partner', compute='_compute_dvz_parties', string='Customer',
+        help='Distinct customers on accessible active reservations.')
+
+    @api.model
+    def fields_get(self, allfields=None, attributes=None):
+        result = super().fields_get(allfields=allfields, attributes=attributes)
+        # Two families of Many2one fields coexist. Retain old values and RPC access.
+        for old, new in CANONICAL.items():
+            if old in result and new in self._fields:
+                meta = dict(result[old])
+                if 'groupable' in meta:
+                    meta['groupable'] = False
+                if 'string' in meta:
+                    meta['string'] = _('Legacy inventory • %s', meta['string'])
+                result[old] = meta
+        return result
+
+    @api.model
+    def _get_view(self, view_id=None, view_type='form', **options):
+        arch, view = super()._get_view(view_id, view_type, **options)
+        if view_type == 'search':
+            normalize_search(arch)
+        return arch, view
+
+    def _dvz_scope(self, location_field):
+        domain = [('company_id', 'in', self.env.companies.ids)]
+        ctx = self.env.context
+        for key, target in [('location', location_field), ('warehouse_id', location_field+'.warehouse_id')]:
+            val = ctx.get(key)
+            if not val:
+                continue
+            ids = val if isinstance(val, (tuple, list)) else [val]
+            if not all(isinstance(x, int) for x in ids):
+                # Do not fall back to all warehouses for an unsupported context.
+                return [('id', '=', 0)]
+            domain.append((target, 'child_of' if key == 'location' else 'in', list(ids)))
+        return domain
+
+    @api.depends_context('company', 'uid', 'location', 'warehouse_id')
+    def _compute_dvz_buffer(self):
+        totals = defaultdict(float)
+        points = self.env['stock.warehouse.orderpoint']
+        if self.ids and points.has_access('read'):
+            domain = self._dvz_scope('location_id') + [
+                ('product_id', 'in', self.ids), ('active', '=', True)]
+            for point in points.search(domain):
+                totals[point.product_id.id] += point.product_min_qty
+        for product in self:
+            product.dvz_buffer_qty = totals[product.id]
+
+    def _dvz_move_domain(self):
+        domain = self._dvz_scope('location_id') + [
+            ('state', 'in', ['assigned','partially_available']),
+            ('dvz_current_reserved_qty', '>', 0),
+            ('location_id.usage', '=', 'internal')]
+        if self.ids:
+            domain.append(('product_id', 'in', self.ids))
+        return domain
+
+    @api.depends_context('company', 'uid', 'location', 'warehouse_id', 'to_date')
+    def _compute_dvz_parties(self):
+        projects, customers = defaultdict(set), defaultdict(set)
+        if self.ids and not self.env.context.get('to_date'):
+            moves = self.env['stock.move'].search(self._dvz_move_domain())
+            for move in moves:
+                if move.dvz_project_id:
+                    projects[move.product_id.id].add(move.dvz_project_id.id)
+                if move.dvz_report_customer_id:
+                    customers[move.product_id.id].add(move.dvz_report_customer_id.id)
+        def visible(model, groups):
+            records = self.env[model]
+            ids = set().union(*groups.values())
+            if not ids or not records.has_access('read'):
+                return set()
+            return set(records.search([('id','in',list(ids))]).ids)
+        permitted_p = visible('project.project', projects)
+        permitted_c = visible('res.partner', customers)
+        for product in self:
+            product.dvz_alloc_project_ids = self.env['project.project'].browse(
+                sorted(projects[product.id] & permitted_p))
+            product.dvz_alloc_customer_ids = self.env['res.partner'].browse(
+                sorted(customers[product.id] & permitted_c))
+
+    def _dvz_check(self):
+        if not self.env.user.has_group('stock.group_stock_user'):
+            raise AccessError(_('Inventory access is required.'))
+        self.check_access('read')
+        if self.env.context.get('to_date'):
+            raise UserError(_('Return to current stock to manage reservations.'))
+
+    def action_dvz_manual_reserve(self):
+        self._dvz_check()
+        self.env['dvz.reserve'].check_access('create')
+        if any(not p.is_storable or (p.company_id and p.company_id != self.env.company) for p in self):
+            raise UserError(_('Select stockable products in the current company.'))
+        defaults = {'default_company_id': self.env.company.id,
+                    'default_line_ids': [(0, 0, {'product_id': p.id, 'quantity': 1.0}) for p in self]}
+        warehouse = self.env.context.get('warehouse_id')
+        if isinstance(warehouse, int) and warehouse:
+            wh = self.env['stock.warehouse'].search([
+                ('id','=',warehouse), ('company_id','=',self.env.company.id)], limit=1)
+            if wh:
+                defaults['default_warehouse_id'] = wh.id
+        return {'name': _('Manual Reserve'), 'type': 'ir.actions.act_window',
+                'res_model': 'dvz.reserve', 'view_mode': 'form', 'target': 'new',
+                'views': [(self.env.ref('dvz_stock_reserve.view_dvz_reservation_form').id,'form')],
+                'context': defaults}
+
+    def _dvz_groups(self, group):
+        self._dvz_check()
+        action = self.env['ir.actions.actions']._for_xml_id('dvz_stock_reserve.action_dvz_reserved_moves')
+        action['domain'] = self._dvz_move_domain()
+        action['context'] = {'create':False, 'edit':False, 'delete':False,
+                             'group_by':[group, 'product_id', 'product_uom']}
+        return action
+
+    def action_dvz_by_project(self):
+        return self._dvz_groups('dvz_project_id')
+
+    def action_dvz_by_customer(self):
+        return self._dvz_groups('dvz_report_customer_id')

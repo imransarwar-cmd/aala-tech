@@ -1,0 +1,49 @@
+<odoo>
+    <record id="stock_workspace" model="ir.ui.view">
+        <field name="name">product.product.dvz.workspace.stock</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="dvz_inventory_report.stock_report_classification_list"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="class" add="dvz_stock_grid" separator=" "/>
+            </xpath>
+            <xpath expr="//list/header" position="inside">
+                <button name="action_dvz_manual_reserve" type="object" string="Manual Reserve" class="btn-primary" icon="fa-lock" display="always" groups="stock.group_stock_user"/>
+                <button name="action_dvz_by_project" type="object" string="By Project" icon="fa-folder-open-o" display="always" groups="stock.group_stock_user" help="Group current reservations for selected products. Without a selection, show all accessible reservations."/>
+                <button name="action_dvz_by_customer" type="object" string="By Customer" icon="fa-users" display="always" groups="stock.group_stock_user" help="Group current reservations for selected products. Without a selection, show all accessible reservations."/>
+            </xpath>
+            <xpath expr="//list/field[@name='dvz_product_department_id']" position="attributes"><attribute name="string">Department</attribute></xpath>
+            <xpath expr="//list/field[@name='dvz_product_system_id']" position="attributes"><attribute name="string">System</attribute></xpath>
+            <xpath expr="//list/field[@name='dvz_product_brand_id']" position="attributes"><attribute name="string">Brand</attribute></xpath>
+            <xpath expr="//list/field[@name='inventory_reserved_qty']" position="attributes">
+                <attribute name="string">Reserved Qty</attribute>
+                <attribute name="decoration-warning">inventory_reserved_qty &gt; 0</attribute>
+            </xpath>
+            <xpath expr="//list/field[@name='inventory_reserved_qty']" position="after">
+                <field name="dvz_buffer_qty" string="Buffer Qty" optional="show" readonly="1" groups="stock.group_stock_user"/>
+            </xpath>
+            <xpath expr="//list/field[@name='free_qty']" position="attributes">
+                <attribute name="string">Spare Qty</attribute>
+                <attribute name="decoration-danger">free_qty &lt; 0</attribute>
+                <attribute name="decoration-success">free_qty &gt; 0</attribute>
+                <attribute name="decoration-bf">free_qty != 0</attribute>
+            </xpath>
+            <xpath expr="//list/field[@name='free_qty']" position="after">
+                <field name="dvz_alloc_project_ids" string="Project" optional="hide" readonly="1" widget="many2many_tags" options="{'no_create':True}"/>
+                <field name="dvz_alloc_customer_ids" string="Customer" optional="hide" readonly="1" widget="many2many_tags" options="{'no_create':True}"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="stock_search" model="ir.ui.view">
+        <field name="name">product.product.dvz.workspace.search</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="dvz_product_classification.stock_report_classification_search"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='classification_missing']" position="attributes">
+                <attribute name="help">Find products missing a DVZ department, system or brand.</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>
