@@ -11,7 +11,7 @@
             <xpath expr="//list/field[@name='display_name']" position="after">
                 <field name="dvz_alloc_project_ids" string="Project" readonly="1" widget="many2many_tags" optional="hide" options="{'no_create':True}"/>
                 <field name="dvz_alloc_customer_ids" string="Customer" readonly="1" widget="many2many_tags" optional="hide" options="{'no_create':True}"/>
-                <button name="action_dvz_history" type="object" icon="fa-history" title="Reservation history by project and customer" string="Reservations" groups="stock.group_stock_user"/>
+                <field name="dvz_history_link" string="Reservations" widget="dvz_history_link" optional="hide" readonly="1" groups="stock.group_stock_user"/>
             </xpath>
             <xpath expr="//list/header" position="inside">
                 <button name="action_dvz_manual_reserve" type="object" string="Manual Reserve" class="dvz_stock_action btn-primary" icon="fa-lock" display="always" groups="stock.group_stock_user"/>

@@ -1,5 +1,8 @@
 # DVZ Stock Workspace · Odoo 19 Community
 
+## 19.0.1.2.2
+Reservations, Buffer Qty, Total Value and Unit are hidden by default on the stock list. Use the column selector to restore them. Saved user preferences can override the defaults. Reserved Qty and Unit Cost retain their original settings. Reservation history remains available from the dashboard.
+
 ## 19.0.1.2.0
 Upgrade the existing module, restart the Odoo workers and refresh browser assets. The search box shares the toolbar when space permits. Buffer Qty defaults to hidden. Existing personal column preferences may override the default.
 

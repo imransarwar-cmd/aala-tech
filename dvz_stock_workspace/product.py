@@ -1,7 +1,7 @@
 from collections import defaultdict
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
-from .helpers import CANONICAL, normalize_search
+from .helpers import CANONICAL, normalize_search, stock_column_defaults
 
 
 class Product(models.Model):
@@ -36,6 +36,8 @@ class Product(models.Model):
         arch, view = super()._get_view(view_id, view_type, **options)
         if view_type == 'search':
             normalize_search(arch)
+        elif view_type == 'list':
+            stock_column_defaults(arch)
         return arch, view
 
     def _dvz_scope(self, location_field):
@@ -201,3 +203,9 @@ class Product(models.Model):
         action['name'] = (_('Reservations by project') if dimension == 'project'
                           else _('Reservations by customer'))
         return action
+
+    dvz_history_link = fields.Char(string='Reservations', compute='_compute_history_link')
+
+    def _compute_history_link(self):
+        for product in self:
+            product.dvz_history_link = _('Reservations')

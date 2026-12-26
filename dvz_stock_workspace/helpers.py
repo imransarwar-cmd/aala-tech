@@ -34,3 +34,14 @@ def normalize_search(arch):
                 node.getparent().remove(node)
         for node in arch.xpath('//field[@name=$name]', name=field)[1:]:
             node.getparent().remove(node)
+
+
+def stock_column_defaults(arch):
+    """Apply only to the stock report after optional valuation modules extend it."""
+    if arch.tag != 'list' or 'dvz_stock_grid' not in arch.get('class', '').split():
+        return
+    for node in arch.findall('field'):
+        if node.get('name') in {'uom_id', 'total_value', 'value_svl', 'stock_value',
+                                 'total_stock_value', 'dvz_buffer_qty', 'dvz_history_link'} or (
+                node.get('string') == 'Total Value'):
+            node.set('optional', 'hide')

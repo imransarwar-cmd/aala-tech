@@ -13,8 +13,8 @@
                 <field name="qty_available" string="On Hand"/>
                 <field name="inventory_reserved_qty" string="Reserved Qty"/>
                 <field name="free_qty" string="Spare Qty" decoration-danger="free_qty &lt; 0"/>
-                <field name="uom_id"/>
-                <button type="object" name="action_dvz_history" string="Reservations" icon="fa-history"/>
+                <field name="uom_id" optional="hide"/>
+                <field name="dvz_history_link" string="Reservations" widget="dvz_history_link" optional="hide" readonly="1" groups="stock.group_stock_user"/>
             </list>
         </field>
     </record>

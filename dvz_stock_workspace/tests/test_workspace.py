@@ -21,6 +21,9 @@ class TestStockWorkspace(TransactionCase):
         self.assertEqual(tree.xpath("//field[@name='free_qty']/@string"),['Spare Qty'])
         self.assertEqual(len(tree.xpath("//header/button[@name='action_dvz_manual_reserve']")),1)
         self.assertFalse(tree.xpath("//header/button[starts-with(@name, 'action_dvz_by_')]"))
+        for name in ("dvz_history_link", "dvz_buffer_qty", "uom_id"):
+            self.assertTrue(tree.xpath("//field[@name=$n][@optional='hide']", n=name))
+        self.assertFalse(tree.xpath("//button[@name='action_dvz_history']"))
         search=view('stock.product_search_form_view_stock_report','search')
         for label in ('Brand','System','Department'):
             self.assertEqual(len(search.xpath("//filter[@string=$name][contains(@context,'group_by')]",name=label)),1)
