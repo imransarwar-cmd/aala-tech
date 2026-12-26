@@ -20,6 +20,7 @@ class TestStockWorkspace(TransactionCase):
             self.assertEqual(len(tree.xpath("//field[@name=$name][@optional='hide']",name=field)),1)
         self.assertEqual(tree.xpath("//field[@name='free_qty']/@string"),['Spare Qty'])
         self.assertEqual(len(tree.xpath("//header/button[@name='action_dvz_manual_reserve']")),1)
+        self.assertFalse(tree.xpath("//header/button[starts-with(@name, 'action_dvz_by_')]"))
         search=view('stock.product_search_form_view_stock_report','search')
         for label in ('Brand','System','Department'):
             self.assertEqual(len(search.xpath("//filter[@string=$name][contains(@context,'group_by')]",name=label)),1)
@@ -75,3 +76,18 @@ class TestStockWorkspace(TransactionCase):
         self.assertEqual(product.qty_available, 732)
         self.assertEqual(product.inventory_reserved_qty, 359)
         self.assertEqual(product.free_qty, 373)
+
+    def test_summary_beyond_page_and_history(self):
+        items = self.env['product.product'].create([
+            {'name': 'Snapshot %03d' % n, 'is_storable': True} for n in range(81)])
+        model = self.env['product.product']
+        data = model.dvz_stock_overview([('id', 'in', items.ids)])
+        self.assertEqual(set(data['products']), set(items.ids))
+        self.assertEqual(model.dvz_stock_overview([('id','=',items[-1].id)])['products'], items[-1].ids)
+        self.assertIn(('product_id','in',items.ids), items.action_dvz_history()['domain'])
+        self.assertEqual(items.action_dvz_snapshot('products')['domain'], [('id','in',items.ids)])
+        for key, field in [('project','dvz_project_id'),('customer','dvz_report_customer_id')]:
+            action = model.dvz_group_allocations([('id','=',items[-1].id)], key)
+            self.assertEqual(action['context']['group_by'][0], field)
+            self.assertIn(('product_id','in',items[-1].ids), action['domain'])
+            self.assertEqual(model.dvz_group_allocations([('id','=',0)], key)['domain'], [('id','=',0)])

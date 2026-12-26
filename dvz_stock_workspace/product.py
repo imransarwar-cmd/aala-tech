@@ -135,3 +135,69 @@ class Product(models.Model):
 
     def action_dvz_by_customer(self):
         return self._dvz_groups('dvz_report_customer_id')
+
+    @api.model
+    def dvz_stock_overview(self, domain):
+        """A snapshot of all accessible matches. Do not use the web pager's limit."""
+        self._dvz_check()
+        products = self.search(domain, order='id')
+        groups = dict(products=products.ids, reserved=[], spare=[], below=[], negative=[])
+        for start in range(0, len(products), 800):
+            batch = products[start:start+800]
+            for product in batch:
+                free = product.free_qty
+                if product.inventory_reserved_qty > 0:
+                    groups['reserved'].append(product.id)
+                if free > 0:
+                    groups['spare'].append(product.id)
+                if product.dvz_buffer_qty > 0 and free < product.dvz_buffer_qty:
+                    groups['below'].append(product.id)
+                if free < 0:
+                    groups['negative'].append(product.id)
+        return groups
+
+    def action_dvz_snapshot(self, category):
+        self._dvz_check()
+        labels = {'products': _('All matching products'), 'reserved': _('With reservations'),
+                  'spare': _('Positive spare'), 'below': _('Below buffer'),
+                  'negative': _('Negative spare')}
+        return {
+            'type': 'ir.actions.act_window', 'name': labels[category],
+            'res_model': 'product.product', 'view_mode': 'list,form',
+            'views': [(self.env.ref('dvz_stock_workspace.snapshot_list').id, 'list'), (False, 'form')],
+            'search_view_id': (self.env.ref('stock.product_search_form_view_stock_report').id, 'search'),
+            'domain': [('id', 'in', self.ids)],
+            'context': dict(self._dvz_stock_context(), create=False, edit=False, delete=False),
+        }
+
+    def _dvz_stock_context(self):
+        return {k: self.env.context[k] for k in ('warehouse_id', 'location', 'lot_id',
+                'owner_id', 'package_id', 'compute_child', 'allowed_company_ids') if k in self.env.context}
+
+    def action_dvz_history(self):
+        self._dvz_check()
+        domain = self._dvz_scope('location_id') + [
+            ('product_id', 'in', self.ids), ('location_id.usage', '=', 'internal'),
+            ('state', '!=', 'draft'), '|', ('dvz_reserve_id', '!=', False),
+            ('picking_type_id.code', 'in', ['outgoing', 'internal'])]
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Reservation history'),
+            'res_model': 'stock.move', 'view_mode': 'list',
+            'views': [(self.env.ref('dvz_stock_workspace.history_list').id, 'list')],
+            'search_view_id': (self.env.ref('dvz_stock_reserve.view_dvz_reserved_moves_search').id, 'search'),
+            'domain': domain, 'context': {'create': False, 'edit': False, 'delete': False},
+        }
+
+    @api.model
+    def dvz_group_allocations(self, domain, dimension):
+        self._dvz_check()
+        if dimension not in ('project', 'customer'):
+            raise UserError(_('Choose Project or Customer.'))
+        products = self.search(domain)
+        action = (products.action_dvz_by_project() if dimension == 'project'
+                  else products.action_dvz_by_customer())
+        if not products:
+            action['domain'] = [('id', '=', 0)]
+        action['name'] = (_('Reservations by project') if dimension == 'project'
+                          else _('Reservations by customer'))
+        return action

@@ -1,0 +1,48 @@
+<odoo>
+    <record id="snapshot_list" model="ir.ui.view">
+        <field name="name">dvz.stock.matching.products</field>
+        <field name="model">product.product</field>
+        <field name="priority">995</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="default_code,id">
+                <field name="default_code" string="Product Code"/>
+                <field name="display_name" string="Product"/>
+                <field name="dvz_product_department_id" optional="show"/>
+                <field name="dvz_product_system_id" optional="show"/>
+                <field name="dvz_product_brand_id" optional="show"/>
+                <field name="qty_available" string="On Hand"/>
+                <field name="inventory_reserved_qty" string="Reserved Qty"/>
+                <field name="free_qty" string="Spare Qty" decoration-danger="free_qty &lt; 0"/>
+                <field name="uom_id"/>
+                <button type="object" name="action_dvz_history" string="Reservations" icon="fa-history"/>
+            </list>
+        </field>
+    </record>
+    <record id="history_list" model="ir.ui.view">
+        <field name="name">dvz.stock.reservation.history</field>
+        <field name="model">stock.move</field>
+        <field name="priority">995</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="create_date desc,id desc" decoration-muted="state == 'cancel'">
+                <field name="create_date" string="Created"/>
+                <field name="origin" string="Source"/>
+                <field name="reference" optional="hide"/>
+                <field name="product_id"/>
+                <field name="dvz_project_id" string="Project"/>
+                <field name="dvz_report_customer_id" string="Customer"/>
+                <field name="product_uom_qty" string="Demand"/>
+                <field name="dvz_current_reserved_qty" string="Reserved Now"/>
+                <field name="dvz_released_qty" string="Partial Releases"/>
+                <field name="dvz_delivered_qty" string="Completed"/>
+                <field name="product_uom" string="Unit"/>
+                <field name="state" widget="badge" decoration-success="state in ('assigned','done')" decoration-warning="state in ('confirmed','partially_available')"/>
+                <field name="dvz_reservation_kind" optional="show"/>
+                <field name="dvz_reserve_id" optional="hide"/>
+                <field name="dvz_release_date" optional="hide"/>
+                <field name="dvz_release_reference" optional="hide"/>
+                <field name="location_id" optional="hide"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+</odoo>
