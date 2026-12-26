@@ -7,10 +7,15 @@ CANONICAL = {k + '_id': 'dvz_product_' + k + '_id'
 
 def normalize_search(arch):
     # Only act on the marked stock search view. Keep unrelated groupings.
-    if not arch.xpath("//filter[@name='classification_missing']"):
+    if not arch.xpath("//filter[@name='dvz_ws_department']"):
         return
+    if arch.xpath("//filter[@name='classification_missing']"):
+        for duplicate in arch.xpath("//filter[@name='dvz_ws_missing']"):
+            duplicate.getparent().remove(duplicate)
     for field in CANONICAL.values():
         canonical = arch.xpath("//filter[@name=$name]", name='classification_' + field.removeprefix('dvz_product_').removesuffix('_id'))
+        if not canonical:
+            canonical = arch.xpath("//filter[@name=$name]", name='dvz_ws_' + field[12:-3])
         if not canonical:
             continue
         for node in list(arch.xpath('//filter[@context]')):

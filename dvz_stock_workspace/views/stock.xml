@@ -38,11 +38,21 @@
     <record id="stock_search" model="ir.ui.view">
         <field name="name">product.product.dvz.workspace.search</field>
         <field name="model">product.product</field>
-        <field name="inherit_id" ref="dvz_product_classification.stock_report_classification_search"/>
+        <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
         <field name="priority">99</field>
         <field name="arch" type="xml">
-            <xpath expr="//filter[@name='classification_missing']" position="attributes">
-                <attribute name="help">Find products missing a DVZ department, system or brand.</attribute>
+            <xpath expr="//search" position="inside">
+                <field name="dvz_product_department_id" string="Department"/>
+                <field name="dvz_product_system_id" string="System"/>
+                <field name="dvz_product_brand_id" string="Brand"/>
+                <separator/>
+                <filter name="dvz_ws_missing" string="Missing Classification"
+                        domain="['|','|',('dvz_product_department_id','=',False),('dvz_product_system_id','=',False),('dvz_product_brand_id','=',False)]"/>
+                <group>
+                    <filter name="dvz_ws_department" string="Department" context="{'group_by':'dvz_product_department_id'}"/>
+                    <filter name="dvz_ws_system" string="System" context="{'group_by':'dvz_product_system_id'}"/>
+                    <filter name="dvz_ws_brand" string="Brand" context="{'group_by':'dvz_product_brand_id'}"/>
+                </group>
             </xpath>
         </field>
     </record>

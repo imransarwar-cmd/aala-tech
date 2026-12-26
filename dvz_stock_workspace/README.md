@@ -1,5 +1,8 @@
 # DVZ Stock Workspace · Odoo 19 Community
 
+## 19.0.1.0.1
+The search view now inherits stock.product_search_form_view_stock_report directly. The previous build expected a newer classification search extension than the one on staging. The register supplies its own search fields and removes duplicate groups when the newer extension is also present. No SQL changes or data migration are required for this XML correction.
+
 ## Installation on staging
 Use the current database clone and matching filestore. Confirm the active modules are dvz_product_classification, dvz_inventory_report and dvz_stock_reserve. The archive also contains alternative reservation modules. Do not enable a second reservation engine for the same inventory. If an alternative is installed instead, stop and adapt the form and move bindings first.
 
