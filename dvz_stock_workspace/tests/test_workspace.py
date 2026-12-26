@@ -17,7 +17,7 @@ class TestStockWorkspace(TransactionCase):
         for field in ['dvz_alloc_project_ids','dvz_alloc_customer_ids']:
             self.assertEqual(products._fields[field].type,'many2many')
             self.assertFalse(products._fields[field].store)
-            self.assertEqual(tree.xpath("//field[@name=$name]/@optional",name=field),['hide'])
+            self.assertEqual(len(tree.xpath("//field[@name=$name][not(@optional)]",name=field)),1)
         self.assertEqual(tree.xpath("//field[@name='free_qty']/@string"),['Spare Qty'])
         self.assertEqual(len(tree.xpath("//header/button[@name='action_dvz_manual_reserve']")),1)
         search=view('stock.product_search_form_view_stock_report','search')
@@ -34,3 +34,26 @@ class TestStockWorkspace(TransactionCase):
         self.assertEqual(before,self.env['dvz.reserve'].search_count([]))
         self.assertEqual(product.action_dvz_by_project()['context']['group_by'][0],'dvz_project_id')
         self.assertEqual(product.action_dvz_by_customer()['context']['group_by'][0],'dvz_report_customer_id')
+
+    def test_shortage_across_lines(self):
+        from odoo.exceptions import UserError
+        wh = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
+        product = self.env['product.product'].create({'name':'Workspace split demand','is_storable':True})
+        self.env['stock.quant']._update_available_quantity(product, wh.lot_stock_id, 5)
+        partner = self.env['res.partner'].create({'name':'Workspace customer'})
+        draft = self.env['dvz.reserve'].create({
+            'warehouse_id':wh.id, 'partner_id':partner.id,
+            'line_ids':[(0,0,{'product_id':product.id,'quantity':qty}) for qty in (3,4)],
+        })
+        self.assertTrue(draft.dvz_warning)
+        self.assertEqual(draft.line_ids.mapped('dvz_on_hand'), [5,5])
+        with self.assertRaises(UserError):
+            draft.action_dvz_confirm()
+        self.assertFalse(draft.move_ids)
+        result = draft.action_dvz_partial()
+        self.assertEqual(result['params']['type'], 'warning')
+        self.assertEqual(draft.reserved_qty, 5)
+        self.assertEqual(sum(draft.line_ids.mapped('remaining_qty')), 2)
+        self.assertEqual(product.qty_available, 5)
+        self.assertEqual(product.inventory_reserved_qty, 5)
+        self.assertIn(partner, product.dvz_alloc_customer_ids)

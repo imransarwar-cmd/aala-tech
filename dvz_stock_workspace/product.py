@@ -12,10 +12,10 @@ class Product(models.Model):
         help='Current sum of active reordering rule minimums. This is a planning threshold.')
     dvz_alloc_project_ids = fields.Many2many(
         'project.project', compute='_compute_dvz_parties', string='Project',
-        help='Distinct projects on accessible active reservations.')
+        help='Distinct projects on accessible active reservations and open manual requests.')
     dvz_alloc_customer_ids = fields.Many2many(
         'res.partner', compute='_compute_dvz_parties', string='Customer',
-        help='Distinct customers on accessible active reservations.')
+        help='Distinct customers on accessible active reservations and open manual requests.')
 
     @api.model
     def fields_get(self, allfields=None, attributes=None):
@@ -64,11 +64,15 @@ class Product(models.Model):
         for product in self:
             product.dvz_buffer_qty = totals[product.id]
 
-    def _dvz_move_domain(self):
-        domain = self._dvz_scope('location_id') + [
-            ('state', 'in', ['assigned','partially_available']),
-            ('dvz_current_reserved_qty', '>', 0),
-            ('location_id.usage', '=', 'internal')]
+    def _dvz_move_domain(self, include_pending=False):
+        domain = self._dvz_scope('location_id') + [('location_id.usage', '=', 'internal')]
+        active = ['&', ('state', 'in', ['assigned', 'partially_available']),
+                  ('dvz_current_reserved_qty', '>', 0)]
+        if include_pending:
+            domain += ['|', *active, '&', ('dvz_reserve_id', '!=', False),
+                       ('state', 'in', ['confirmed', 'waiting', 'partially_available', 'assigned'])]
+        else:
+            domain += active
         if self.ids:
             domain.append(('product_id', 'in', self.ids))
         return domain
@@ -77,7 +81,7 @@ class Product(models.Model):
     def _compute_dvz_parties(self):
         projects, customers = defaultdict(set), defaultdict(set)
         if self.ids and not self.env.context.get('to_date'):
-            moves = self.env['stock.move'].search(self._dvz_move_domain())
+            moves = self.env['stock.move'].search(self._dvz_move_domain(include_pending=True))
             for move in moves:
                 if move.dvz_project_id:
                     projects[move.product_id.id].add(move.dvz_project_id.id)
@@ -111,21 +115,17 @@ class Product(models.Model):
             raise UserError(_('Select stockable products in the current company.'))
         defaults = {'default_company_id': self.env.company.id,
                     'default_line_ids': [(0, 0, {'product_id': p.id, 'quantity': 1.0}) for p in self]}
-        warehouse = self.env.context.get('warehouse_id')
-        if isinstance(warehouse, int) and warehouse:
-            wh = self.env['stock.warehouse'].search([
-                ('id','=',warehouse), ('company_id','=',self.env.company.id)], limit=1)
-            if wh:
-                defaults['default_warehouse_id'] = wh.id
+        wh = self.env['dvz.reserve']._dvz_default_warehouse()
+        defaults.update(default_warehouse_id=wh.id, dialog_size='large')
         return {'name': _('Manual Reserve'), 'type': 'ir.actions.act_window',
                 'res_model': 'dvz.reserve', 'view_mode': 'form', 'target': 'new',
-                'views': [(self.env.ref('dvz_stock_reserve.view_dvz_reservation_form').id,'form')],
+                'views': [(self.env.ref('dvz_stock_workspace.manual_popup').id,'form')],
                 'context': defaults}
 
     def _dvz_groups(self, group):
         self._dvz_check()
         action = self.env['ir.actions.actions']._for_xml_id('dvz_stock_reserve.action_dvz_reserved_moves')
-        action['domain'] = self._dvz_move_domain()
+        action['domain'] = self._dvz_move_domain(include_pending=True)
         action['context'] = {'create':False, 'edit':False, 'delete':False,
                              'group_by':[group, 'product_id', 'product_uom']}
         return action
