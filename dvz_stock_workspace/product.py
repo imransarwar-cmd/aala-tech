@@ -166,10 +166,13 @@ class Product(models.Model):
         return {
             'type': 'ir.actions.act_window', 'name': labels[category],
             'res_model': 'product.product', 'view_mode': 'list,form',
-            'views': [(self.env.ref('dvz_stock_workspace.snapshot_list').id, 'list'), (False, 'form')],
+            # Reuse the actual Stock report view, not a second column definition.
+            # This also retains inherited extensions and saved list-column settings.
+            'views': [(self.env.ref('stock.product_product_stock_tree').id, 'list'), (False, 'form')],
             'search_view_id': (self.env.ref('stock.product_search_form_view_stock_report').id, 'search'),
             'domain': [('id', 'in', self.ids)],
-            'context': dict(self._dvz_stock_context(), create=False, edit=False, delete=False),
+            'context': dict(self._dvz_stock_context(), create=False, edit=False, delete=False,
+                            dvz_workspace_snapshot=True),
         }
 
     def _dvz_stock_context(self):

@@ -1,5 +1,8 @@
 # DVZ Stock Workspace · Odoo 19 Community
 
+## 19.0.1.2.3
+All five stock overview count cards (Products, With reservations, Positive spare, Below buffer and Negative spare) now open the same full Inventory → Reporting → Stock product list view, with its inherited columns, buttons and existing optional-column preferences. Each card retains its original matching product IDs and warehouse/location/company scope; the drill-down stays read-only and does not show a nested dashboard. Reservation history still opens the stock-move history list. No inventory calculation, reservation workflow, data or Excel export changes.
+
 ## 19.0.1.2.2
 Reservations, Buffer Qty, Total Value and Unit are hidden by default on the stock list. Use the column selector to restore them. Saved user preferences can override the defaults. Reserved Qty and Unit Cost retain their original settings. Reservation history remains available from the dashboard.
 

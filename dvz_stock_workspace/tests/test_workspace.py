@@ -80,6 +80,44 @@ class TestStockWorkspace(TransactionCase):
         self.assertEqual(product.inventory_reserved_qty, 359)
         self.assertEqual(product.free_qty, 373)
 
+    def test_dashboard_cards_open_full_stock_report(self):
+        products = self.env['product.product'].create([
+            {'name': 'Workspace dashboard %s' % n, 'is_storable': True}
+            for n in range(5)])
+        stock_view_id = self.env.ref('stock.product_product_stock_tree').id
+        search_view_id = self.env.ref('stock.product_search_form_view_stock_report').id
+        context = {'warehouse_id': self.env['stock.warehouse'].search([
+            ('company_id', '=', self.env.company.id)], limit=1).id,
+            'allowed_company_ids': self.env.companies.ids}
+        main_arch = ET.fromstring(products.get_view(view_id=stock_view_id, view_type='list')['arch'])
+        main_columns = main_arch.xpath('//list/field/@name')
+        for name in ('dvz_product_department_id', 'dvz_product_system_id',
+                     'dvz_product_brand_id', 'default_code', 'display_name',
+                     'qty_available', 'inventory_reserved_qty', 'free_qty',
+                     'incoming_qty', 'outgoing_qty', 'uom_id'):
+            self.assertIn(name, main_columns)
+        for index, key in enumerate(('products', 'reserved', 'spare', 'below', 'negative')):
+            selection = products[index].with_context(**context)
+            action = selection.action_dvz_snapshot(key)
+            self.assertEqual(action['res_model'], 'product.product')
+            self.assertEqual(action['views'][0], (stock_view_id, 'list'))
+            self.assertEqual(action['search_view_id'], (search_view_id, 'search'))
+            self.assertEqual(action['domain'], [('id', 'in', selection.ids)])
+            self.assertEqual(action['context']['warehouse_id'], context['warehouse_id'])
+            self.assertEqual(action['context']['allowed_company_ids'], context['allowed_company_ids'])
+            self.assertTrue(action['context']['dvz_workspace_snapshot'])
+            for operation in ('create', 'edit', 'delete'):
+                self.assertFalse(action['context'][operation])
+            action_arch = ET.fromstring(products.get_view(
+                view_id=action['views'][0][0], view_type='list')['arch'])
+            self.assertEqual(action_arch.xpath('//list/field/@name'), main_columns)
+            empty_action = products.browse([]).action_dvz_snapshot(key)
+            self.assertEqual(empty_action['domain'], [('id', 'in', [])])
+        history = products.action_dvz_history()
+        self.assertEqual(history['res_model'], 'stock.move')
+        self.assertEqual(history['views'][0], (
+            self.env.ref('dvz_stock_workspace.history_list').id, 'list'))
+
     def test_summary_beyond_page_and_history(self):
         items = self.env['product.product'].create([
             {'name': 'Snapshot %03d' % n, 'is_storable': True} for n in range(81)])

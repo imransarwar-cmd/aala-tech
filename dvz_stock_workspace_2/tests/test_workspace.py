@@ -1,0 +1,96 @@
+from lxml import etree as ET
+from odoo.tests import tagged
+from odoo.tests.common import TransactionCase
+
+
+@tagged('post_install', '-at_install')
+class TestStockWorkspace(TransactionCase):
+    def test_combined_stock_views(self):
+        products = self.env['product.product']
+        def view(xmlid, kind):
+            return ET.fromstring(products.get_view(
+                view_id=self.env.ref(xmlid).id, view_type=kind)['arch'])
+        tree = view('stock.product_product_stock_tree','list')
+        for field in ['dvz_product_department_id','dvz_product_system_id','dvz_product_brand_id']:
+            self.assertEqual(products._fields[field].type, 'many2one')
+            self.assertEqual(len(tree.xpath("//field[@name=$name]", name=field)),1)
+        for field in ['dvz_alloc_project_ids','dvz_alloc_customer_ids']:
+            self.assertEqual(products._fields[field].type,'many2many')
+            self.assertFalse(products._fields[field].store)
+            self.assertEqual(len(tree.xpath("//field[@name=$name][@optional='hide']",name=field)),1)
+        self.assertEqual(tree.xpath("//field[@name='free_qty']/@string"),['Spare Qty'])
+        self.assertEqual(len(tree.xpath("//header/button[@name='action_dvz_manual_reserve']")),1)
+        self.assertFalse(tree.xpath("//header/button[starts-with(@name, 'action_dvz_by_')]"))
+        for name in ("dvz_history_link", "dvz_buffer_qty", "uom_id"):
+            self.assertTrue(tree.xpath("//field[@name=$n][@optional='hide']", n=name))
+        self.assertFalse(tree.xpath("//button[@name='action_dvz_history']"))
+        search=view('stock.product_search_form_view_stock_report','search')
+        for label in ('Brand','System','Department'):
+            self.assertEqual(len(search.xpath("//filter[@string=$name][contains(@context,'group_by')]",name=label)),1)
+
+    def test_blank_and_selected_reserve(self):
+        product = self.env['product.product'].create({'name':'Workspace QA','is_storable':True})
+        before=self.env['dvz.reserve'].search_count([])
+        for selection in [self.env['product.product'],product]:
+            action=selection.action_dvz_manual_reserve()
+            self.assertEqual(action['res_model'],'dvz.reserve')
+            self.assertEqual([x[2]['product_id'] for x in action['context']['default_line_ids']],selection.ids)
+        self.assertEqual(before,self.env['dvz.reserve'].search_count([]))
+        self.assertEqual(product.action_dvz_by_project()['context']['group_by'][0],'dvz_project_id')
+        self.assertEqual(product.action_dvz_by_customer()['context']['group_by'][0],'dvz_report_customer_id')
+
+    def test_shortage_across_lines(self):
+        from odoo.exceptions import UserError
+        wh = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
+        product = self.env['product.product'].create({'name':'Workspace split demand','is_storable':True})
+        self.env['stock.quant']._update_available_quantity(product, wh.lot_stock_id, 5)
+        partner = self.env['res.partner'].create({'name':'Workspace customer'})
+        draft = self.env['dvz.reserve'].create({
+            'warehouse_id':wh.id, 'partner_id':partner.id,
+            'line_ids':[(0,0,{'product_id':product.id,'quantity':qty}) for qty in (3,4)],
+        })
+        self.assertTrue(draft.dvz_warning)
+        self.assertEqual(draft.line_ids.mapped('dvz_on_hand'), [5,5])
+        with self.assertRaises(UserError):
+            draft.action_dvz_confirm()
+        self.assertFalse(draft.move_ids)
+        result = draft.action_dvz_partial()
+        self.assertEqual(result['params']['type'], 'warning')
+        self.assertEqual(draft.reserved_qty, 5)
+        self.assertEqual(sum(draft.line_ids.mapped('remaining_qty')), 2)
+        self.assertEqual(product.qty_available, 5)
+        self.assertEqual(product.inventory_reserved_qty, 5)
+        self.assertIn(partner, product.dvz_alloc_customer_ids)
+
+    def test_manual_confirmation_message(self):
+        wh = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
+        product = self.env['product.product'].create({'name':'Workspace confirmation','is_storable':True})
+        self.env['stock.quant']._update_available_quantity(product, wh.lot_stock_id, 732)
+        partner = self.env['res.partner'].create({'name':'Workspace test partner'})
+        for qty in (309, 50):
+            draft = self.env['dvz.reserve'].create({
+                'warehouse_id':wh.id, 'partner_id':partner.id,
+                'line_ids':[(0,0,{'product_id':product.id,'quantity':qty})],
+            })
+            params = draft.action_dvz_confirm()['params']
+            self.assertEqual(params['type'], 'success')
+            self.assertIn(str(qty), params['message'])
+            self.assertEqual(draft.reserved_qty, qty)
+        self.assertEqual(product.qty_available, 732)
+        self.assertEqual(product.inventory_reserved_qty, 359)
+        self.assertEqual(product.free_qty, 373)
+
+    def test_summary_beyond_page_and_history(self):
+        items = self.env['product.product'].create([
+            {'name': 'Snapshot %03d' % n, 'is_storable': True} for n in range(81)])
+        model = self.env['product.product']
+        data = model.dvz_stock_overview([('id', 'in', items.ids)])
+        self.assertEqual(set(data['products']), set(items.ids))
+        self.assertEqual(model.dvz_stock_overview([('id','=',items[-1].id)])['products'], items[-1].ids)
+        self.assertIn(('product_id','in',items.ids), items.action_dvz_history()['domain'])
+        self.assertEqual(items.action_dvz_snapshot('products')['domain'], [('id','in',items.ids)])
+        for key, field in [('project','dvz_project_id'),('customer','dvz_report_customer_id')]:
+            action = model.dvz_group_allocations([('id','=',items[-1].id)], key)
+            self.assertEqual(action['context']['group_by'][0], field)
+            self.assertIn(('product_id','in',items[-1].ids), action['domain'])
+            self.assertEqual(model.dvz_group_allocations([('id','=',0)], key)['domain'], [('id','=',0)])

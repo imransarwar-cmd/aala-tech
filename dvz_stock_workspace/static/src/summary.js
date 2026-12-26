@@ -79,6 +79,7 @@ patch(ListController.prototype, {
     get dvzShowOverview() {
         return this.props.resModel === "product.product" && this.model.root &&
             !this.model.root.context?.to_date &&
+            !this.model.root.context?.dvz_workspace_snapshot &&
             this.archInfo?.columns?.some(c => c.name === "dvz_buffer_qty");
     },
 });

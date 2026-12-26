@@ -1,7 +1,7 @@
 {
     'name': 'DVZ Stock Workspace',
     'summary': 'Stock report, buffer levels and project or customer allocation controls',
-    'version': '19.0.1.2.2',
+    'version': '19.0.1.2.3',
     'category': 'Inventory/Inventory',
     'license': 'LGPL-3',
     'depends': ['dvz_inventory_report', 'dvz_product_classification', 'dvz_stock_reserve'],

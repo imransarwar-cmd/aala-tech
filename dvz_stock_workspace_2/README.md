@@ -1,0 +1,34 @@
+# DVZ Stock Workspace · Odoo 19 Community
+
+## 19.0.1.2.2
+Reservations, Buffer Qty, Total Value and Unit are hidden by default on the stock list. Use the column selector to restore them. Saved user preferences can override the defaults. Reserved Qty and Unit Cost retain their original settings. Reservation history remains available from the dashboard.
+
+## 19.0.1.2.0
+Upgrade the existing module, restart the Odoo workers and refresh browser assets. The search box shares the toolbar when space permits. Buffer Qty defaults to hidden. Existing personal column preferences may override the default.
+
+Use Reservation history in the overview to see all matching products or Reservations on one product row. The report displays a row per non-draft manual, outgoing or internal move from internal stock, including cancelled moves. Project and customer appear together. Use Group By to group by project and then customer. It uses saved move data, not an immutable log of edits. For individual partial release events use the existing Release History menu. To reserve the same product for different project/customer pairs, create one manual reservation per pair.
+
+## 19.0.1.1.1
+Fix confirmation messages, put search on its own row, and hide Project and Customer by default in the stock list. Check existing drafts before retrying failed confirmations.
+
+## 19.0.1.1.0
+Replace the previous workspace folder, restart Odoo, upgrade DVZ Stock Workspace and hard-refresh the browser. The summary spans the top of the stock report. When enabled, Customer and Project follow Product. The compact popup defaults to your active company. Select a warehouse in Details if multiple are available and the report does not specify one. Draft header totals show existing warehouse stock and reservations for the selected products. Repeated lines share the same available stock. The confirmation message reports actual quantities for this request only. Accepting a shortage leaves unallocated demand outstanding. Use Retry on the original reservation when stock arrives. The standalone reservation workflow is unchanged.
+
+## 19.0.1.0.1
+The search view now inherits stock.product_search_form_view_stock_report directly. The previous build expected a newer classification search extension than the one on staging. The register supplies its own search fields and removes duplicate groups when the newer extension is also present. No SQL changes or data migration are required for this XML correction.
+
+## Installation on staging
+Use the current database clone and matching filestore. Confirm the active modules are dvz_product_classification, dvz_inventory_report and dvz_stock_reserve. Do not enable a second reservation engine for the same inventory. If an alternative is installed instead, stop and adapt the form and move bindings first.
+
+Extract dvz_stock_workspace alongside the existing add-ons. Restart Odoo, update Apps and install DVZ Stock Workspace. Refresh assets and open Inventory → Reporting → Stock. For a disposable test database use the normal Odoo launcher with -d TEST_DB -i dvz_stock_workspace --test-enable --test-tags /dvz_stock_workspace --stop-after-init. No migration, auto-reservations, API calls, stock changes or added access grants run on install.
+
+## Controls and data
+- Manual Reserve opens a compact dvz.reserve form in a dialog. Without selected products it starts blank. With selected products it proposes one unit per item. Verify quantities, warehouse and project or customer. Confirm & Reserve uses the installed reservation module. Refresh the stock report after completion. Existing Export Inventory Excel remains unchanged, including its workbook layout and permission group.
+- On Hand, Reserved Qty and Spare Qty use qty_available, inventory_reserved_qty and free_qty. Spare equals Odoo Free to Use. Buffer is a planning threshold only. It never reduces spare again or reserves stock. Buffer is the sum of active orderpoint minimums in product stock units within the selected warehouse or location context. Check for overlapping rules. No accessible rules gives zero. Treat buffer and allocation details as current data, not historical quantities.
+- Department, System and Brand are existing Many2one fields on product.template and stored related Many2one fields on product.product. Edit on the template. The stock list and inventory export use dvz_product_department_id, dvz_product_system_id and dvz_product_brand_id. The older department_id, system_id and brand_id remain intact. The product variant field metadata marks the legacy fields non-groupable and adds a legacy label. The stock search removes matching redundant simple grouping filters. Custom favorites and other third-party views must be checked in staging. No master data is merged.
+- Project and Customer are hidden by default. Use the column selector to show them. Read-only computed Many2many tags show distinct accessible values from active internal-source reservations and pending manual requests. Existing stock.move.dvz_project_id and stock.move.dvz_report_customer_id are Many2one. No new party masters or stored product assignments are created.
+- Search → Group By → Project or Customer opens a grouped reservation list. Both options use the existing allocation register with native Group By and subgroup by product and unit. The current product search and warehouse scope apply. An empty match remains empty. Use the breadcrumb to return to Stock. Compare quantities only within a common unit. This avoids assigning an entire product balance to every associated project.
+- The dashboard counts every accessible product in the current search. Click a card to see the matching products. The colored bars show the fraction of the total in each overlapping category. Use Refresh counts after other users change stock. The summary is for current stock only. The Stock report's Odoo controller and existing buttons stay in place.
+
+## Acceptance tests
+Check one user per stock access level. Confirm one Department, System and Brand filter each and verify a product edit against a fresh Excel export. With 20 on hand, 6 reserved and a minimum of 5 expect 14 spare and 5 buffer. Allocate that product across two projects. Check both tags, grouped allocation amounts and release behavior. Cancel an unsaved draft and verify no movement. Verify no cross-company assignments and test warehouse filtering. The included Odoo tests require the installed server. Offline validation cannot verify the live database or OWL rendering.
