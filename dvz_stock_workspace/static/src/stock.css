@@ -59,3 +59,37 @@
 .dvz_manual_form .o_notebook {margin-top:8px;}
 .dvz_manual_form .o_list_table th[data-name="product_id"] {min-width:200px;}
 .dvz_manual_form .o_list_table td[name="quantity"] {background-color:rgba(32,144,134,.07);font-weight:600;}
+
+/* The stock action buttons need more space than the default breadcrumb column. */
+.o_control_panel_main:has(.dvz_stock_action) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center;
+    height: auto !important;
+    row-gap: 8px;
+}
+.o_control_panel_main:has(.dvz_stock_action) > :has(.dvz_stock_action) {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0;
+    max-width: 100% !important;
+}
+.o_control_panel_main:has(.dvz_stock_action) :is(.o_control_panel_breadcrumbs, .o_control_panel_main_buttons, .o_list_buttons, .o_cp_buttons, .o_control_panel_buttons, .d-flex):has(.dvz_stock_action) {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    min-width: 0;
+    height: auto !important;
+    row-gap: 4px;
+}
+.o_control_panel_main:has(.dvz_stock_action) > :is(.o_control_panel_actions, .o_searchview, :has(.o_searchview)):not(:has(.dvz_stock_action)) {
+    order: 99 !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0;
+}
+.o_control_panel_main:has(.dvz_stock_action) .o_searchview {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}

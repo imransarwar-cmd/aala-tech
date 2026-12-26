@@ -143,7 +143,7 @@ class Reserve(models.Model):
         if not (self.partner_id or self.project_id):
             raise UserError(_('Choose a customer, a project, or both.'))
         amounts = balances(self)
-        _, short = summary(self.line_ids, amounts)
+        _totals, short = summary(self.line_ids, amounts)
         if short and not allow_partial:
             raise UserError(_('Availability changed. Reopen the draft and confirm the shortage.'))
         # Invoke the existing stock reservation engine once. No direct quant writes.

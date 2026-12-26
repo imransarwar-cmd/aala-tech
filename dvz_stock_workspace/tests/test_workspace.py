@@ -17,7 +17,7 @@ class TestStockWorkspace(TransactionCase):
         for field in ['dvz_alloc_project_ids','dvz_alloc_customer_ids']:
             self.assertEqual(products._fields[field].type,'many2many')
             self.assertFalse(products._fields[field].store)
-            self.assertEqual(len(tree.xpath("//field[@name=$name][not(@optional)]",name=field)),1)
+            self.assertEqual(len(tree.xpath("//field[@name=$name][@optional='hide']",name=field)),1)
         self.assertEqual(tree.xpath("//field[@name='free_qty']/@string"),['Spare Qty'])
         self.assertEqual(len(tree.xpath("//header/button[@name='action_dvz_manual_reserve']")),1)
         search=view('stock.product_search_form_view_stock_report','search')
@@ -57,3 +57,21 @@ class TestStockWorkspace(TransactionCase):
         self.assertEqual(product.qty_available, 5)
         self.assertEqual(product.inventory_reserved_qty, 5)
         self.assertIn(partner, product.dvz_alloc_customer_ids)
+
+    def test_manual_confirmation_message(self):
+        wh = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
+        product = self.env['product.product'].create({'name':'Workspace confirmation','is_storable':True})
+        self.env['stock.quant']._update_available_quantity(product, wh.lot_stock_id, 732)
+        partner = self.env['res.partner'].create({'name':'Workspace test partner'})
+        for qty in (309, 50):
+            draft = self.env['dvz.reserve'].create({
+                'warehouse_id':wh.id, 'partner_id':partner.id,
+                'line_ids':[(0,0,{'product_id':product.id,'quantity':qty})],
+            })
+            params = draft.action_dvz_confirm()['params']
+            self.assertEqual(params['type'], 'success')
+            self.assertIn(str(qty), params['message'])
+            self.assertEqual(draft.reserved_qty, qty)
+        self.assertEqual(product.qty_available, 732)
+        self.assertEqual(product.inventory_reserved_qty, 359)
+        self.assertEqual(product.free_qty, 373)
