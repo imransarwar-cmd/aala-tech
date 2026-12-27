@@ -1,0 +1,15 @@
+<odoo>
+ <record id="history_company" model="ir.rule">
+  <field name="name">History by company</field><field name="model_id" ref="model_dvz_estimation_history"/>
+  <field name="domain_force">[('rfq_id.company_id','in',company_ids)]</field>
+ </record>
+ <record id="history_scope" model="ir.rule">
+  <field name="name">Assigned or supervised history</field><field name="model_id" ref="model_dvz_estimation_history"/>
+  <field name="groups" eval="[(4,ref('dvz_estimation_base.user'))]"/>
+  <field name="domain_force">['|',('rfq_id.owner_id','=',user.id),('rfq_id.team_id.viewer_ids','in',[user.id])]</field>
+ </record>
+ <record id="history_manage" model="ir.rule">
+  <field name="name">Company history</field><field name="model_id" ref="model_dvz_estimation_history"/>
+  <field name="groups" eval="[(4,ref('dvz_estimation_base.manager'))]"/><field name="domain_force">[(1,'=',1)]</field>
+ </record>
+</odoo>

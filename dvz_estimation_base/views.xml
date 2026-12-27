@@ -1,0 +1,76 @@
+<odoo>
+ <record id="team_list" model="ir.ui.view">
+  <field name="name">dvz.estimation.team.list</field><field name="model">dvz.estimation.team</field>
+  <field name="arch" type="xml"><list editable="bottom">
+   <field name="company_id" groups="base.group_multi_company" readonly="id != False"/>
+   <field name="department_id" options="{'no_create':True}" readonly="id != False"/>
+   <field name="member_ids" widget="many2many_tags" options="{'no_create':True}"/>
+   <field name="viewer_ids" widget="many2many_tags" options="{'no_create':True}"/>
+  </list></field>
+ </record>
+ <record id="teams" model="ir.actions.act_window">
+  <field name="name">Department Teams</field><field name="res_model">dvz.estimation.team</field><field name="view_mode">list</field>
+ </record>
+ <record id="rfq_list" model="ir.ui.view">
+  <field name="name">dvz.estimation.rfq.list</field><field name="model">dvz.estimation.rfq</field>
+  <field name="arch" type="xml"><list duplicate="0" decoration-muted="stage == '100'">
+   <header><button name="action_next_day" type="object" string="Expected next working day" display="always"/></header>
+   <field name="name"/><field name="partner_id"/><field name="project_name"/><field name="project_status"/>
+   <field name="system_id"/><field name="activity"/><field name="sales_id"/><field name="owner_id"/>
+   <field name="inquiry_date"/><field name="stage" widget="badge" decoration-success="stage == '100'" decoration-warning="stage == '90'"/>
+   <field name="due_date" decoration-danger="due_date &lt; today and stage != '100'"/><field name="forecast"/>
+   <field name="comments" optional="show"/><field name="department_id" optional="hide"/>
+   <field name="brand_ids" widget="many2many_tags" optional="hide"/><field name="source" optional="hide"/>
+  </list></field>
+ </record>
+ <record id="rfq_form" model="ir.ui.view">
+  <field name="name">dvz.estimation.rfq.form</field><field name="model">dvz.estimation.rfq</field>
+  <field name="arch" type="xml"><form duplicate="0">
+   <sheet>
+    <div class="oe_title"><h1><field name="name" placeholder="New RFQ"/></h1><field name="stage" widget="badge"/></div>
+    <group>
+     <group string="Inquiry">
+      <field name="partner_id" options="{'no_create':True}"/><field name="project_name"/><field name="project_status"/>
+      <field name="source"/><field name="activity"/><field name="sales_id" options="{'no_create':True}"/>
+     </group>
+     <group string="Assignment">
+      <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+      <field name="team_id" options="{'no_create':True,'no_open':True}"/><field name="department_id" invisible="1"/>
+      <field name="eligible_ids" invisible="1"/>
+      <field name="system_id" domain="[('department_id','=',department_id)]" options="{'no_create':True}"/>
+      <field name="brand_ids" widget="many2many_tags" options="{'no_create':True}"/>
+      <field name="owner_id" domain="[('id','in',eligible_ids)]" options="{'no_create':True}" placeholder="Awaiting assignment"/>
+     </group>
+    </group>
+    <group string="Dates" col="6"><field name="inquiry_date"/><field name="due_date"/><field name="forecast"/></group>
+    <notebook><page name="scope" string="Scope"><field name="comments" placeholder="Scope, missing information and instructions"/></page></notebook>
+   </sheet>
+  </form></field>
+ </record>
+ <record id="rfq_search" model="ir.ui.view">
+  <field name="name">dvz.estimation.rfq.search</field><field name="model">dvz.estimation.rfq</field>
+  <field name="arch" type="xml"><search>
+   <field name="name"/><field name="project_name"/><field name="partner_id"/><field name="owner_id"/><field name="sales_id"/>
+   <field name="department_id"/><field name="system_id"/><field name="brand_ids"/>
+   <filter name="opened" string="Open" domain="[('stage','!=','100')]"/>
+   <filter name="closed" string="Closed" domain="[('stage','=','100')]"/>
+   <separator/><filter name="mine" string="My RFQs" domain="[('owner_id','=',uid)]"/>
+   <filter name="vacant" string="Unassigned" domain="[('owner_id','=',False)]"/>
+   <separator/><filter name="review" string="Pending review" domain="[('stage','=','90')]"/>
+   <group>
+    <filter name="dept" string="Department" context="{'group_by':'department_id'}"/>
+    <filter name="sys" string="System" context="{'group_by':'system_id'}"/>
+    <filter name="engineer" string="Presales person" context="{'group_by':'owner_id'}"/>
+    <filter name="sales" string="Salesperson" context="{'group_by':'sales_id'}"/>
+    <filter name="progress" string="Stage" context="{'group_by':'stage'}"/>
+   </group>
+  </search></field>
+ </record>
+ <record id="register" model="ir.actions.act_window">
+  <field name="name">RFQ Register</field><field name="res_model">dvz.estimation.rfq</field>
+  <field name="view_mode">list,form</field><field name="context">{'search_default_opened':1}</field>
+ </record>
+ <menuitem id="root" name="Estimation Portal" groups="dvz_estimation_base.user" sequence="35"/>
+ <menuitem id="rfqs" name="RFQ Register" parent="root" action="register" sequence="20"/>
+ <menuitem id="settings" name="Department Teams" parent="root" action="teams" groups="dvz_estimation_base.manager" sequence="90"/>
+</odoo>

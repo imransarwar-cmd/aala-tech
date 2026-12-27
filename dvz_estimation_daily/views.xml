@@ -1,0 +1,52 @@
+<odoo>
+ <record id="wizard" model="ir.ui.view">
+  <field name="name">dvz.estimation.update.form</field><field name="model">dvz.estimation.update</field>
+  <field name="arch" type="xml"><form>
+   <group><field name="rfq_id" options="{'no_open':True}"/><field name="seen" invisible="1"/>
+    <field name="stage"/><field name="forecast"/><field name="remaining" invisible="stage == '100'"/>
+    <field name="confirmed" invisible="stage != '100'" required="stage == '100'"/>
+    <field name="note" placeholder="What changed? Enter No change if unchanged. For closure, give the handover reference."/>
+   </group>
+   <footer><button name="action_save" type="object" string="Save Update" class="btn-primary"/><button special="cancel" string="Cancel"/></footer>
+  </form></field>
+ </record>
+ <record id="history_list" model="ir.ui.view">
+  <field name="name">dvz.estimation.history.list</field><field name="model">dvz.estimation.history</field>
+  <field name="arch" type="xml"><list create="0" edit="0" delete="0">
+   <field name="day"/><field name="rfq_id"/><field name="author_id"/><field name="stage"/><field name="forecast"/>
+   <field name="remaining"/><field name="note"/><field name="confirmed"/><field name="create_date"/>
+  </list></field>
+ </record>
+ <record id="daily_form" model="ir.ui.view">
+  <field name="name">dvz.estimation.rfq.daily.form</field><field name="model">dvz.estimation.rfq</field>
+  <field name="inherit_id" ref="dvz_estimation_base.rfq_form"/>
+  <field name="arch" type="xml">
+   <xpath expr="//sheet" position="before"><header>
+    <button name="action_update" type="object" string="Daily Update / Review" class="btn-primary" invisible="not id or stage == '100' or (owner_id != uid and stage != '90')"/>
+   </header></xpath>
+   <field name="forecast" position="after"><field name="remaining"/><field name="last_day"/></field>
+   <xpath expr="//page[@name='scope']" position="before"><page string="Daily History">
+    <field name="history_ids" readonly="1"><list>
+     <field name="day"/><field name="author_id"/><field name="stage"/><field name="forecast"/>
+     <field name="remaining"/><field name="note"/><field name="confirmed"/>
+    </list></field>
+   </page></xpath>
+  </field>
+ </record>
+ <record id="daily_list" model="ir.ui.view">
+  <field name="name">dvz.estimation.rfq.daily.list</field><field name="model">dvz.estimation.rfq</field>
+  <field name="inherit_id" ref="dvz_estimation_base.rfq_list"/>
+  <field name="arch" type="xml">
+   <field name="forecast" position="attributes"><attribute name="decoration-info">next_day</attribute></field>
+   <field name="forecast" position="after"><field name="next_day" column_invisible="True"/><field name="last_day"/><field name="remaining" optional="hide"/></field>
+  </field>
+ </record>
+ <record id="history" model="ir.actions.act_window">
+  <field name="name">Daily History</field><field name="res_model">dvz.estimation.history</field><field name="view_mode">list</field>
+ </record>
+ <record id="overview" model="ir.actions.client">
+  <field name="name">Open RFQs</field><field name="tag">dvz_estimation_daily.overview</field>
+ </record>
+ <menuitem id="overview_menu" name="Overview" parent="dvz_estimation_base.root" action="overview" sequence="5"/>
+ <menuitem id="history_menu" name="Daily History" parent="dvz_estimation_base.root" action="history" sequence="40"/>
+</odoo>

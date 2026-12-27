@@ -1,0 +1,33 @@
+<templates xml:space="preserve">
+ <t t-name="dvz_estimation_daily.Overview">
+  <div class="o_action overflow-auto bg-light p-3">
+   <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Estimation · Open RFQs</h2><button class="btn btn-secondary" t-on-click="reload">Refresh</button>
+   </div>
+   <div class="d-flex flex-wrap gap-2 mb-3">
+    <button t-foreach="data.cards" t-as="card" t-key="card.label" class="btn bg-white shadow-sm text-start flex-grow-1 px-3 py-2" t-on-click="() => this.open(card)">
+     <span class="text-muted" t-esc="card.label"/><strong t-att-class="'d-block fs-2 '+(['text-primary','text-danger','text-warning','text-info'][card_index] || 'text-dark')" t-esc="card.count"/>
+    </button>
+   </div>
+   <section class="bg-white rounded p-3 mb-3">
+    <h4>Department workload</h4>
+    <div t-if="!data.teams.length" class="text-muted">No open RFQs in your scope.</div>
+    <button t-foreach="data.teams" t-as="team" t-key="team_index" class="btn w-100 d-flex align-items-center gap-3 text-start" t-on-click="() => this.open(team)">
+     <span style="width:25%" t-esc="team.label"/><div class="progress flex-grow-1" style="height:10px"><div class="progress-bar bg-primary" t-att-style="'width:'+100*team.count/data.cards[0].count+'%'"/></div><strong t-esc="team.count"/>
+    </button>
+   </section>
+   <section class="bg-white rounded p-3">
+    <div class="d-flex justify-content-between"><h4>Earliest customer deadlines · first 15</h4>
+     <button class="btn btn-link" t-on-click="() => this.open(data.cards[0])">View all open RFQs</button></div>
+    <div class="table-responsive"><table class="table table-hover align-middle">
+     <thead><tr><th>RFQ</th><th>Customer</th><th>Project</th><th>Estimator</th><th>Progress</th><th>Due</th><th>Forecast</th><th>Last update</th></tr></thead>
+     <tbody><tr t-foreach="data.rows" t-as="row" t-key="row.id">
+      <td><button class="btn btn-link p-0" t-on-click="() => this.detail(row)" t-esc="row.name"/></td>
+      <td t-esc="row.partner_id[1]"/><td t-esc="row.project_name"/><td t-esc="row.owner_id ? row.owner_id[1] : 'Unassigned'"/>
+      <td><span class="badge text-bg-secondary"><t t-esc="row.stage"/>%</span></td><td t-esc="row.due_date"/><td t-esc="row.forecast"/><td t-esc="row.last_day || '—'"/>
+     </tr></tbody>
+    </table></div>
+   </section>
+  </div>
+ </t>
+</templates>

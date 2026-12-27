@@ -1,0 +1,34 @@
+<odoo>
+ <record id="category" model="ir.module.category"><field name="name">Estimation</field></record>
+ <record id="privilege" model="res.groups.privilege"><field name="category_id" ref="category"/><field name="name">Estimation Portal</field></record>
+ <record id="user" model="res.groups">
+  <field name="name">Estimator / Department Viewer</field><field name="privilege_id" ref="privilege"/>
+  <field name="implied_ids" eval="[(4,ref('base.group_user'))]"/>
+ </record>
+ <record id="manager" model="res.groups">
+  <field name="name">Estimation Manager</field><field name="privilege_id" ref="privilege"/>
+  <field name="implied_ids" eval="[(4,ref('user'))]"/>
+ </record>
+ <record id="team_company" model="ir.rule">
+  <field name="name">Estimation teams by company</field><field name="model_id" ref="model_dvz_estimation_team"/>
+  <field name="domain_force">[('company_id','in',company_ids)]</field>
+ </record>
+ <record id="rfq_company" model="ir.rule">
+  <field name="name">Estimation RFQ company</field><field name="model_id" ref="model_dvz_estimation_rfq"/>
+  <field name="domain_force">[('company_id','in',company_ids)]</field>
+ </record>
+ <record id="own" model="ir.rule">
+  <field name="name">Assigned or supervised RFQs</field><field name="model_id" ref="model_dvz_estimation_rfq"/>
+  <field name="groups" eval="[(4,ref('user'))]"/>
+  <field name="domain_force">['|',('owner_id','=',user.id),('team_id.viewer_ids','in',[user.id])]</field>
+ </record>
+ <record id="all" model="ir.rule">
+  <field name="name">Manage company RFQs</field><field name="model_id" ref="model_dvz_estimation_rfq"/>
+  <field name="groups" eval="[(4,ref('manager'))]"/><field name="domain_force">[(1,'=',1)]</field>
+ </record>
+ <data noupdate="1"><record id="sequence" model="ir.sequence">
+  <field name="name">Estimation pilot</field><field name="code">dvz.estimation.pilot</field>
+  <field name="prefix">EST-</field><field name="padding">4</field><field name="suffix">-01</field>
+  <field name="company_id" eval="False"/>
+ </record></data>
+</odoo>

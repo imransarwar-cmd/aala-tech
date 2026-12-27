@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+history_read,Read daily history,model_dvz_estimation_history,dvz_estimation_base.user,1,0,0,0
+update_use,Daily update wizard,model_dvz_estimation_update,dvz_estimation_base.user,1,1,1,1
