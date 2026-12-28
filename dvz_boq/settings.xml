@@ -18,7 +18,7 @@
  </record>
  <record id="settings_action" model="ir.actions.act_window">
   <field name="name">BOQ Settings</field><field name="res_model">res.config.settings</field>
-  <field name="view_mode">form</field><field name="target">inline</field><field name="context">{'module':'dvz_boq'}</field>
+  <field name="view_mode">form</field><field name="target">current</field><field name="context">{'module':'dvz_boq'}</field>
  </record>
  <menuitem id="settings_menu" parent="root" name="Configuration" action="settings_action" groups="base.group_system" sequence="90"/>
 </odoo>
