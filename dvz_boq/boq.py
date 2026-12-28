@@ -29,7 +29,9 @@ class Boq(models.Model):
 
     department_ids=fields.Many2many('division.master','dvz_boq_department_rel','boq_id','department_id',string='Department',tracking=True)
     system_ids=fields.Many2many('system.master','dvz_boq_system_rel','boq_id','system_id',string='System',tracking=True)
-    brand_id=fields.Many2one('product.brand',string='Brand',ondelete='restrict',tracking=True)
+    brand_ids=fields.Many2many('dvz.brand','dvz_boq_brand_rel','boq_id','brand_id',string='Brand',tracking=True)
+    # Historical header kept for review only. Never treat product.brand IDs as dvz.brand IDs.
+    brand_id=fields.Many2one('product.brand',string='Legacy product brand',readonly=True,copy=False,ondelete='restrict')
     sale_count=fields.Integer(compute='_count_sales')
     purchase_count=fields.Integer(compute='_count_purchases',groups='dvz_boq.manager')
 
@@ -95,8 +97,8 @@ class Boq(models.Model):
         if self.department_ids or self.system_ids or {'department_ids','system_ids'}.intersection(changed):
             values.update(dvz_department_ids=[Command.set(self.department_ids.ids)],
                           dvz_system_ids=[Command.set(self.system_ids.ids)])
-        if self.brand_id or 'brand_id' in changed:
-            values['dvz_brand_id']=self.brand_id.id
+        if 'brand_ids' in changed or (self.brand_ids and not changed):
+            values['brand_ids']=[Command.set(self.brand_ids.ids)]
         return values
 
     @api.model_create_multi
@@ -134,7 +136,7 @@ class Boq(models.Model):
             raise UserError('Customer and document links are fixed after registration.')
         if {'auto_email','cc_ids'} & vals.keys():
             self._manager()
-        changed={'department_ids','system_ids','brand_id','area','sales_engineer_id'} & vals.keys()
+        changed={'department_ids','system_ids','brand_ids','area','sales_engineer_id'} & vals.keys()
         if changed or {'project','area','analytic_id','line_ids','cc_ids','auto_email'} & vals.keys():
             self._edit()
         if 'analytic_id' in vals:
@@ -162,12 +164,16 @@ class Boq(models.Model):
         self._lock()
         if self.company_id!=self.env.company or not self.analytic_id:
             raise UserError('Select the BOQ company and project analytic account.')
-        if self.company_id.boq_require_class and not (self.department_ids and self.system_ids and self.brand_id):
+        if self.company_id.boq_require_class and not (self.department_ids and self.system_ids and self.brand_ids):
             raise UserError('Complete Department, System and Brand first.')
         if not self.sale_id or self.sale_id.partner_id!=self.partner_id:
             raise UserError('Check the current quotation and customer.')
         if self.sale_id.state=='cancel':
             raise UserError('Review the cancelled sales order before continuing.')
+
+    def action_reopen(self):
+        # Compatibility for a cached 1.0/1.1 form. Never restore the old delete/reset path.
+        raise UserError('This BOQ form is outdated. Upgrade dvz_boq and refresh the page. Add new rows directly. No lines were removed.')
 
     def action_prepare(self):
         self._prepare_check()
@@ -283,6 +289,11 @@ class Line(models.Model):
     sequence=fields.Integer(default=10)
     display_type=fields.Selection([('line_section','Section'),('line_note','Note')])
     product_id=fields.Many2one('product.product',check_company=True,ondelete='restrict',string='Part number')
+    # Old stored BOQ forms still reference these product fields during registry upgrades.
+    # Keep them read-only and non-stored. Sales classifications remain on the header.
+    department_id=fields.Many2one(related='product_id.dvz_product_department_id',readonly=True,store=False)
+    system_id=fields.Many2one(related='product_id.dvz_product_system_id',readonly=True,store=False)
+    brand_id=fields.Many2one(related='product_id.dvz_product_brand_id',readonly=True,store=False)
     description=fields.Text(required=True)
     qty=fields.Float(digits='Product Unit')
     unit_id=fields.Many2one(related='product_id.uom_id')

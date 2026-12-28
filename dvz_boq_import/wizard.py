@@ -8,7 +8,7 @@ import xlsxwriter
 def header(b):
     return [b.name,b.sale_id.name,b.analytic_id.code or b.analytic_id.name or '',b.partner_id.name,
             ', '.join(sorted(b.department_ids.mapped('name'))),
-            ', '.join(sorted(b.system_ids.mapped('name'))),b.brand_id.name or '',b.area or '']
+            ', '.join(sorted(b.system_ids.mapped('name'))),', '.join(sorted(b.brand_ids.mapped('name'))),b.area or '']
 
 class Upload(models.TransientModel):
     _name='dvz.boq.import'

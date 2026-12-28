@@ -5,7 +5,7 @@
    <field name="name"/><field name="sale_id"/><field name="analytic_id"/><field name="partner_id"/><field name="project"/><field name="area"/>
    <field name="department_ids" widget="many2many_tags" optional="show"/>
    <field name="system_ids" widget="many2many_tags" optional="show"/>
-   <field name="brand_id" optional="show"/><field name="sales_engineer_id" optional="show"/>
+   <field name="brand_ids" widget="many2many_tags" optional="show"/><field name="sales_engineer_id" optional="show"/>
    <field name="reference" optional="show"/><field name="warehouse_id" optional="hide"/>
    <field name="write_date" optional="hide"/><field name="write_uid" optional="hide"/>
    <field name="create_uid"/><field name="state" widget="badge" decoration-success="state=='locked'" decoration-info="state=='ready'"/>
@@ -43,7 +43,7 @@
     <group string="Classification" col="6">
      <field name="department_ids" widget="many2many_tags" options="{'no_create':True}"/>
      <field name="system_ids" widget="many2many_tags" domain="[('division','in',department_ids)]" options="{'no_create':True}"/>
-     <field name="brand_id" options="{'no_create':True}"/>
+     <field name="brand_ids" widget="many2many_tags" options="{'no_create':True}"/>
     </group>
     <notebook>
      <page name="items" string="BOQ Items">
@@ -78,6 +78,7 @@
      <page string="Tracking">
       <group><group><field name="create_uid"/><field name="create_date"/></group>
       <group><field name="write_uid"/><field name="write_date"/></group></group>
+      <group invisible="not brand_id"><field name="brand_id" readonly="1"/></group>
       <field name="previous_sale_ids" widget="many2many_tags" readonly="1"/>
       <field name="notes" placeholder="Internal notes and follow-up actions"/>
      </page>
@@ -96,13 +97,13 @@
  </record>
  <record id="boq_search" model="ir.ui.view"><field name="name">dvz.boq.search</field><field name="model">dvz.boq</field>
   <field name="arch" type="xml"><search><field name="name"/><field name="project"/><field name="partner_id"/><field name="sale_id"/><field name="analytic_id"/>
-   <field name="department_ids"/><field name="system_ids"/><field name="brand_id"/><field name="reference"/><field name="sales_engineer_id"/>
+   <field name="department_ids"/><field name="system_ids"/><field name="brand_ids"/><field name="reference"/><field name="sales_engineer_id"/>
    <filter name="editing" string="New items" domain="[('state','=','draft')]"/>
    <filter name="sales" string="SO prepared" domain="[('state','=','sales')]"/>
    <filter name="ready" string="Prepared" domain="[('state','=','ready')]"/>
    <group><filter name="department" string="Department" context="{'group_by':'department_ids'}"/>
    <filter name="system" string="System" context="{'group_by':'system_ids'}"/>
-   <filter name="brand" string="Brand" context="{'group_by':'brand_id'}"/>
+   <filter name="brand" string="Brand" context="{'group_by':'brand_ids'}"/>
    <filter name="customer" string="Customer" context="{'group_by':'partner_id'}"/><filter name="stage" string="Status" context="{'group_by':'state'}"/></group>
   </search></field>
  </record>
