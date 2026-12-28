@@ -1,0 +1,24 @@
+<odoo>
+ <record id="boq_settings" model="ir.ui.view">
+  <field name="name">dvz.boq.settings</field><field name="model">res.config.settings</field>
+  <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+  <field name="arch" type="xml">
+   <xpath expr="//form" position="inside">
+    <app name="dvz_boq" string="Project BOQ" groups="base.group_system">
+     <block title="Orders and stock">
+      <setting company_dependent="1" help="Check all three header selections before preparing orders."><field name="boq_require_class"/></setting>
+      <setting company_dependent="1" help="Add new items to the same supplier’s unsent draft for this BOQ and warehouse. Otherwise prepare a separate RFQ."><field name="boq_reuse_rfqs"/></setting>
+      <setting company_dependent="1" help="Reduce purchasing only for quantities backed by a stock reference. No inventory movement is posted."><field name="boq_allow_cover"/></setting>
+      <setting company_dependent="1" help="Create a separate quotation for additions after the current quotation is sent or confirmed."><field name="boq_supplement"/></setting>
+      <setting company_dependent="1" help="Check linked item prices before confirmation and pro forma printing."><field name="boq_positive_price"/></setting>
+     </block>
+    </app>
+   </xpath>
+  </field>
+ </record>
+ <record id="settings_action" model="ir.actions.act_window">
+  <field name="name">BOQ Settings</field><field name="res_model">res.config.settings</field>
+  <field name="view_mode">form</field><field name="target">inline</field><field name="context">{'module':'dvz_boq'}</field>
+ </record>
+ <menuitem id="settings_menu" parent="root" name="Configuration" action="settings_action" groups="base.group_system" sequence="90"/>
+</odoo>

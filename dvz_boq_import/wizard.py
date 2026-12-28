@@ -7,7 +7,8 @@ import xlsxwriter
 
 def header(b):
     return [b.name,b.sale_id.name,b.analytic_id.code or b.analytic_id.name or '',b.partner_id.name,
-            '', '', '',b.area or '']
+            ', '.join(sorted(b.department_ids.mapped('name'))),
+            ', '.join(sorted(b.system_ids.mapped('name'))),b.brand_id.name or '',b.area or '']
 
 class Upload(models.TransientModel):
     _name='dvz.boq.import'
@@ -15,20 +16,20 @@ class Upload(models.TransientModel):
     boq_id=fields.Many2one('dvz.boq',required=True)
     file=fields.Binary(string='Excel workbook',required=True,attachment=False)
     filename=fields.Char()
-    replace=fields.Boolean(string='Replace existing draft lines')
+    replace=fields.Boolean(string='Replace unlinked product rows only')
 
     def action_load(self):
         self.ensure_one()
         self.check_access('read')
         b=self.boq_id
         b._edit()
-        if b.line_ids and not self.replace:
-            raise UserError('Existing lines detected. Review and select replacement explicitly.')
         try:
             items=rows(base64.b64decode(self.file))
         except Exception as exc:
             raise UserError('Cannot load workbook. '+str(exc)) from exc
-        cmds=[Command.delete(line.id) for line in b.line_ids]
+        pending=b.line_ids.filtered(lambda l:not l.display_type and not l.is_linked)
+        cmds=[Command.delete(line.id) for line in pending] if self.replace else []
+        start=max(b.line_ids.mapped('sequence') or [0])
         products={}
         partners={}
         for n,v,qty in items:
@@ -42,12 +43,11 @@ class Upload(models.TransientModel):
             if len(product)!=1 or len(vendor)!=1:
                 raise UserError(f'Row {n}: part {v[8]} and supplier {v[11]} must each match one active record exactly.')
             expected=header(b)
-            expected[4:7]=[x.name or '' for x in (product.dvz_product_department_id,product.dvz_product_system_id,product.dvz_product_brand_id)]
             for i,val in enumerate(expected):
                 if v[i] and v[i].casefold()!=text(val).casefold():
                     raise UserError(f'Row {n}: {HEADERS[i]} differs from Odoo. Check the record or leave this cell blank.')
             desc=v[9] if v[9].strip('- ') else product.name
-            cmds.append(Command.create(dict(sequence=n,product_id=product.id,vendor_id=vendor.id,qty=qty,description=desc)))
+            cmds.append(Command.create(dict(sequence=start+n,product_id=product.id,vendor_id=vendor.id,qty=qty,description=desc)))
         b.write({'line_ids':cmds})
         b.message_post(body=f'Presales uploaded {len(items)} BOQ items.')
         return {'type':'ir.actions.act_window_close'}
@@ -75,10 +75,12 @@ class Boq(models.Model):
                 sheet.set_column(i,i,width,blue if i in (9,10,12) else None)
             sheet.data_validation('L3:L2002',{'validate':'decimal','criteria':'>','value':0})
             sheet.write_row(2,1,header(self))
-            for index,l in enumerate(self.line_ids,2):
+            for index,l in enumerate(self.line_ids.filtered(lambda l:not l.display_type and not l.is_linked),2):
                 vals=header(self)
-                vals[4:7]=[x.name or '' for x in (l.department_id,l.system_id,l.brand_id)]
+                if index>2:
+                    vals[4:7]=['','','']
                 sheet.write_row(index,1,vals+[l.product_id.default_code or '',l.description,l.qty,l.vendor_id.name or '',l.remarks])
+            sheet.write_comment('F2','F to H show the BOQ header once. Update these selections in Odoo before downloading.')
             sheet.write_comment('J2','Enter the exact Odoo internal reference. Keep leading zeroes.')
             sheet.write_comment('M2','One existing supplier name per row. Use the exact Odoo spelling.')
             sheet.write_comment('N2','Odoo controls this status. Imported remarks are ignored.')

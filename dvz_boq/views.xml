@@ -3,6 +3,11 @@
   <field name="name">dvz.boq.list</field><field name="model">dvz.boq</field>
   <field name="arch" type="xml"><list duplicate="0">
    <field name="name"/><field name="sale_id"/><field name="analytic_id"/><field name="partner_id"/><field name="project"/><field name="area"/>
+   <field name="department_ids" widget="many2many_tags" optional="show"/>
+   <field name="system_ids" widget="many2many_tags" optional="show"/>
+   <field name="brand_id" optional="show"/><field name="sales_engineer_id" optional="show"/>
+   <field name="reference" optional="show"/><field name="warehouse_id" optional="hide"/>
+   <field name="write_date" optional="hide"/><field name="write_uid" optional="hide"/>
    <field name="create_uid"/><field name="state" widget="badge" decoration-success="state=='locked'" decoration-info="state=='ready'"/>
   </list></field>
  </record>
@@ -10,34 +15,76 @@
   <field name="name">dvz.boq.form</field><field name="model">dvz.boq</field>
   <field name="arch" type="xml"><form duplicate="0">
    <header>
-    <button name="action_prepare" type="object" string="Prepare SO &amp; Supplier Drafts" class="btn-primary" groups="dvz_boq.manager" invisible="not id or state!='draft'" confirm="Populate the linked quotation and create one draft purchase order per supplier?"/>
-    <button name="action_reopen" type="object" string="Edit BOQ" groups="dvz_boq.manager" invisible="state!='ready'" confirm="This cancels the unsent supplier drafts and clears generated sales lines. Rebuilding resets manual prices and discounts. Continue?"/>
-    <button name="action_queue" type="object" string="Email Pending POs" groups="dvz_boq.manager" invisible="state!='locked'" confirm="Queue all confirmed, unsent BOQ orders for external delivery? Check for any separate manual emails first."/>
+    <button name="action_prepare" type="object" string="Prepare SO" class="btn-primary" groups="dvz_boq.manager" invisible="not id" confirm="Append only new rows? Sent or confirmed orders are preserved. If enabled, a supplementary quotation will be created for new scope."/>
+    <button name="action_prepare_purchase" type="object" string="Prepare POs" groups="dvz_boq.manager" invisible="not id" confirm="Have you checked reserved and free stock for this warehouse? Confirm each stock reference. Only the To buy quantities will be added to supplier drafts. Stock is not reserved by this action."/>
+    <button name="action_proforma" type="object" string="Pro Forma PDF" icon="fa-file-pdf-o" invisible="not id" help="Print the complete current quotation, including manual items."/>
+    <button name="action_queue" type="object" string="Email Pending POs" groups="dvz_boq.manager" invisible="not id" confirm="Queue confirmed unsent POs for supplier delivery? Check any manual emails first."/>
     <field name="state" widget="statusbar"/>
    </header>
    <sheet>
+    <div class="oe_button_box" name="button_box" invisible="not id">
+     <button name="action_open_sale" type="object" class="oe_stat_button" icon="fa-file-text-o">
+      <field name="sale_count" widget="statinfo" string="Sales Order"/>
+     </button>
+     <button name="action_open_purchases" type="object" class="oe_stat_button" icon="fa-shopping-cart" groups="dvz_boq.manager">
+      <field name="purchase_count" widget="statinfo" string="Purchase Orders"/>
+     </button>
+    </div>
     <div class="oe_title"><h1><field name="name"/></h1></div>
     <div class="alert alert-info" role="alert" invisible="id">Save to create an empty draft Sales quotation. Add items here or import them after saving.</div>
     <group><group string="Customer &amp; project">
      <field name="partner_id" readonly="id != False" options="{'no_create':True}"/>
-     <field name="project" readonly="state!='draft'"/><field name="area" readonly="state!='draft'"/>
+     <field name="project"/><field name="area"/>
+     <field name="sales_engineer_id" options="{'no_create':True}"/><field name="reference"/>
     </group><group string="Order details">
-     <field name="sale_id" string="Sales order"/><field name="analytic_id" readonly="state!='draft'" options="{'no_create':True}"/>
-     <field name="company_id" groups="base.group_multi_company"/>
+     <field name="sale_id" string="Sales order"/><field name="analytic_id" options="{'no_create':True}"/>
+     <field name="warehouse_id"/><field name="company_id" groups="base.group_multi_company"/>
     </group></group>
+    <group string="Classification" col="6">
+     <field name="department_ids" widget="many2many_tags" options="{'no_create':True}"/>
+     <field name="system_ids" widget="many2many_tags" domain="[('division','in',department_ids)]" options="{'no_create':True}"/>
+     <field name="brand_id" options="{'no_create':True}"/>
+    </group>
     <notebook>
      <page name="items" string="BOQ Items">
-      <field name="line_ids" readonly="state!='draft'"><list editable="bottom">
-       <field name="sequence" widget="handle"/><field name="product_id" options="{'no_create':True}"/>
-       <field name="description"/><field name="qty"/><field name="unit_id"/><field name="vendor_id" options="{'no_create':True}"/>
-       <field name="department_id"/><field name="system_id"/><field name="brand_id"/><field name="po_name" string="PO"/>
-       <field name="remarks" widget="badge" decoration-warning="remarks=='Pending'" decoration-success="remarks!='Pending'"/>
+      <div class="text-muted mb-2">Stock is shown for the current warehouse stock location. Reserved includes other jobs. Enter only documented stock cover for this job. New items can be added at any time.</div>
+      <field name="line_ids"><list editable="bottom" decoration-bf="display_type=='line_section'" decoration-muted="display_type=='line_note'">
+       <control>
+        <create string="Add a product"/>
+        <create string="Add a section" context="{'default_display_type':'line_section'}"/>
+        <create string="Add a note" context="{'default_display_type':'line_note'}"/>
+       </control>
+       <field name="is_linked" column_invisible="True"/><field name="po_fixed" column_invisible="True"/>
+       <field name="display_type" column_invisible="True"/>
+       <field name="sequence" optional="hide" readonly="is_linked"/>
+       <field name="product_id" invisible="display_type" required="not display_type" readonly="is_linked" options="{'no_create':True}"/>
+       <field name="description" readonly="is_linked" width="250px"/>
+       <field name="qty" invisible="display_type" readonly="is_linked"/>
+       <field name="unit_id" invisible="display_type" optional="hide"/>
+       <field name="vendor_id" invisible="display_type" readonly="po_fixed" options="{'no_create':True}"/>
+       <field name="on_hand" invisible="display_type" optional="show"/>
+       <field name="reserved" invisible="display_type" optional="show" decoration-warning="reserved &gt; 0"/>
+       <field name="spare" invisible="display_type" optional="show" decoration-danger="spare &lt; 0"/>
+       <field name="cover_qty" invisible="display_type" readonly="po_fixed" optional="show"/>
+       <field name="cover_source" invisible="display_type" readonly="po_fixed" required="cover_qty &gt; 0" optional="show"/>
+       <field name="cover_ref" invisible="display_type" readonly="po_fixed" required="cover_qty &gt; 0" optional="show"/>
+       <field name="buy_qty" invisible="display_type" decoration-bf="buy_qty &gt; 0"/>
+       <field name="status" widget="badge" decoration-info="status=='SO linked'" decoration-success="po_fixed" decoration-danger="status=='Cancelled · review'"/>
+       <field name="so_name" string="SO" optional="show"/>
+       <field name="po_name" string="PO" groups="dvz_boq.manager" optional="show"/>
+       <field name="remarks" optional="hide"/>
       </list></field>
+     </page>
+     <page string="Tracking">
+      <group><group><field name="create_uid"/><field name="create_date"/></group>
+      <group><field name="write_uid"/><field name="write_date"/></group></group>
+      <field name="previous_sale_ids" widget="many2many_tags" readonly="1"/>
+      <field name="notes" placeholder="Internal notes and follow-up actions"/>
      </page>
      <page string="Supplier orders" groups="dvz_boq.manager">
       <div class="alert alert-warning" role="alert">Check prices and recipients before confirmation. Each supplier receives its own order PDF. Internal CC addresses are visible to the supplier.</div>
-      <group><field name="auto_email" readonly="not id or state!='draft'"/>
-       <field name="cc_ids" widget="many2many_tags" readonly="not id or state!='draft'" options="{'no_create':True}"/></group>
+      <group><field name="auto_email" readonly="not id"/>
+       <field name="cc_ids" widget="many2many_tags" readonly="not id" options="{'no_create':True}"/></group>
       <field name="purchase_ids" readonly="1"><list decoration-muted="state=='cancel'">
        <field name="name"/><field name="partner_id"/><field name="currency_id" column_invisible="1"/><field name="amount_total"/>
        <field name="state" widget="badge"/><field name="dvz_delivery"/>
@@ -49,12 +96,41 @@
  </record>
  <record id="boq_search" model="ir.ui.view"><field name="name">dvz.boq.search</field><field name="model">dvz.boq</field>
   <field name="arch" type="xml"><search><field name="name"/><field name="project"/><field name="partner_id"/><field name="sale_id"/><field name="analytic_id"/>
-   <filter name="editing" string="Editing" domain="[('state','=','draft')]"/>
+   <field name="department_ids"/><field name="system_ids"/><field name="brand_id"/><field name="reference"/><field name="sales_engineer_id"/>
+   <filter name="editing" string="New items" domain="[('state','=','draft')]"/>
+   <filter name="sales" string="SO prepared" domain="[('state','=','sales')]"/>
    <filter name="ready" string="Prepared" domain="[('state','=','ready')]"/>
-   <group><filter name="customer" string="Customer" context="{'group_by':'partner_id'}"/><filter name="stage" string="Status" context="{'group_by':'state'}"/></group>
+   <group><filter name="department" string="Department" context="{'group_by':'department_ids'}"/>
+   <filter name="system" string="System" context="{'group_by':'system_ids'}"/>
+   <filter name="brand" string="Brand" context="{'group_by':'brand_id'}"/>
+   <filter name="customer" string="Customer" context="{'group_by':'partner_id'}"/><filter name="stage" string="Status" context="{'group_by':'state'}"/></group>
   </search></field>
  </record>
  <record id="register" model="ir.actions.act_window"><field name="name">Project BOQs</field><field name="res_model">dvz.boq</field><field name="view_mode">list,form</field></record>
  <menuitem id="root" name="Project BOQ" groups="dvz_boq.editor" sequence="38"/>
  <menuitem id="menu" name="BOQ Register" action="register" parent="root"/>
+ <record id="sale_inventory" model="ir.ui.view">
+  <field name="name">sale.order.boq.inventory</field>
+  <field name="model">sale.order</field>
+  <field name="inherit_id" ref="sale.view_order_form"/>
+  <field name="arch" type="xml">
+   <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="before">
+    <field name="dvz_boq_hand" optional="show" invisible="display_type" groups="dvz_boq.editor" help="Current warehouse stock in the product's inventory unit."/>
+    <field name="dvz_boq_reserved" optional="show" invisible="display_type" groups="dvz_boq.editor" help="All reservations in the warehouse stock location, in inventory units."/>
+    <field name="dvz_boq_free" optional="show" invisible="display_type" groups="dvz_boq.editor" help="Free quantity in inventory units."/>
+   </xpath>
+  </field>
+ </record>
+ <record id="purchase_inventory" model="ir.ui.view">
+  <field name="name">purchase.order.boq.inventory</field>
+  <field name="model">purchase.order</field>
+  <field name="inherit_id" ref="purchase.purchase_order_form"/>
+  <field name="arch" type="xml">
+   <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="before">
+    <field name="dvz_boq_hand" optional="show" invisible="display_type" groups="dvz_boq.editor" help="Current warehouse stock in the product's inventory unit."/>
+    <field name="dvz_boq_reserved" optional="show" invisible="display_type" groups="dvz_boq.editor" help="All reservations in the warehouse stock location, in inventory units."/>
+    <field name="dvz_boq_free" optional="show" invisible="display_type" groups="dvz_boq.editor" help="Free quantity in inventory units."/>
+   </xpath>
+  </field>
+ </record>
 </odoo>

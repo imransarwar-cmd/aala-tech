@@ -1,3 +1,4 @@
+from .boq import _BUILD
 from odoo import api, fields, models, Command, tools
 from odoo.exceptions import UserError
 from markupsafe import Markup
@@ -9,14 +10,22 @@ _logger=logging.getLogger(__name__)
 class Sale(models.Model):
     _inherit='sale.order'
 
+    @api.ondelete(at_uninstall=False)
+    def _protect_generated_sales(self):
+        if self.sudo().order_line.filtered('dvz_boq_line_id'):
+            raise UserError('Keep the order for BOQ history. Linked items cannot be deleted.')
+
     def write(self,vals):
         if vals.get('state')=='sale' and self:
-            for b in self.env['dvz.boq'].sudo().search([('sale_id','in',self.filtered(lambda s:s.state!='sale').ids)]):
-                if 'order_line' in vals or 'partner_id' in vals:
-                    raise UserError('Save sales changes separately before confirmation.')
-                if any(l.price_unit<=0 for l in b.sale_id.order_line if not l.display_type):
-                    raise UserError('Check sales prices before confirming the BOQ quotation.')
-                b._confirm()
+            for so in self.filtered(lambda s:s.state!='sale'):
+                for b in self.env['dvz.boq'].sudo().search(['|',('sale_id','=',so.id),('previous_sale_ids','in',[so.id])]):
+                    if 'order_line' in vals or 'partner_id' in vals:
+                        raise UserError('Save line and customer changes separately from confirmation.')
+                    if so.partner_id.id!=b.partner_id.id or not so.order_line.filtered(lambda l:l.dvz_boq_line_id and not l.display_type):
+                        raise UserError('Check the BOQ customer and prepare sales items first.')
+                    if b.company_id.boq_positive_price and any(l.price_unit<=0 for l in so.order_line if l.dvz_boq_line_id and not l.display_type):
+                        raise UserError('Check BOQ sales prices before confirming.')
+                    b._confirm()
         return super().write(vals)
 
 class SaleLine(models.Model):
@@ -47,7 +56,9 @@ class Purchase(models.Model):
             if v.get('dvz_boq_id') or self.env.context.get('default_dvz_boq_id'):
                 b=self.env['dvz.boq'].browse(v.get('dvz_boq_id') or self.env.context.get('default_dvz_boq_id'))
                 b._manager()
-                b._edit()
+                b._lock()
+                if self.env.context.get('dvz_boq_build') is not _BUILD:
+                    raise UserError('Prepare the linked sales quotation before creating supplier orders.')
                 if v.get('state','draft')!='draft':
                     raise UserError('Start with a draft purchase order.')
         orders=super().create(vals_list)
@@ -55,6 +66,11 @@ class Purchase(models.Model):
             if p.company_id!=p.dvz_boq_id.company_id or p.state!='draft':
                 raise UserError('Check BOQ company and state.')
         return orders
+
+    @api.ondelete(at_uninstall=False)
+    def _protect_generated_purchases(self):
+        if self.sudo().filtered('dvz_boq_id'):
+            raise UserError('Keep the supplier order for BOQ history.')
 
     def write(self,vals):
         if {'dvz_mail_id','dvz_boq_id'} & vals.keys():
@@ -65,8 +81,9 @@ class Purchase(models.Model):
             for p in entering:
                 if 'order_line' in vals or 'partner_id' in vals:
                     raise UserError('Save purchase changes separately before confirmation.')
-                if any(l.price_unit<=0 for l in p.order_line if not l.display_type):
+                if p.company_id.boq_positive_price and any(l.price_unit<=0 for l in p.order_line if l.dvz_boq_line_id and not l.display_type):
                     raise UserError('Check supplier prices before confirming the BOQ order.')
+                p._check_boq_vendor()
                 p.sudo().dvz_boq_id._confirm()
         result=super().write(vals)
         for p in entering:
@@ -79,6 +96,13 @@ class Purchase(models.Model):
                     p.message_post(body='BOQ supplier email pending. Check supplier and CC addresses, PDF and outgoing email settings.')
         return result
 
+    def _check_boq_vendor(self):
+        self.ensure_one()
+        linked=self.sudo().order_line.filtered('dvz_boq_line_id')
+        if not linked or any(l.dvz_boq_line_id.vendor_id.id!=self.partner_id.id or
+                             l.dvz_boq_line_id.boq_id.id!=self.dvz_boq_id.id for l in linked):
+            raise UserError('Check supplier and linked BOQ lines.')
+
     def _queue_boq(self):
         self.ensure_one()
         self.check_access('write')
@@ -89,7 +113,9 @@ class Purchase(models.Model):
             raise UserError('Confirm the linked purchase order first.')
         if p.dvz_mail_id and p.dvz_mail_id.state not in ('exception','cancel'):
             raise UserError('Already queued or shared. Check the mail queue.')
-        p.dvz_boq_id._verify()
+        p._check_boq_vendor()
+        if p.order_line.filtered(lambda l:not l.display_type and not l.dvz_boq_line_id):
+            raise UserError('This PO also has manual lines. Review and send it manually.')
         def address(raw):
             value=tools.email_normalize(raw or '')
             if not value:
@@ -136,11 +162,12 @@ class Boq(models.Model):
 
 def _guard_items(lines, values=None):
     protected={'order_id','product_id','product_uom_id','product_qty','product_uom_qty','name','dvz_boq_line_id','analytic_distribution'}
+    protected.add('display_type')
+    if values and 'dvz_boq_line_id' in values:
+        raise UserError('BOQ links are permanent.')
     if values is not None and not protected.intersection(values):
         return
     for line in lines.sudo().filtered('dvz_boq_line_id'):
-        if line.order_id.state=='cancel':
-            continue
         if values is not None:
             def same(key):
                 if key not in line._fields:
@@ -149,11 +176,18 @@ def _guard_items(lines, values=None):
                 return (old.id if line._fields[key].type=='many2one' else old)==values[key]
             if all(same(k) for k in protected.intersection(values)):
                 continue
-        raise UserError('Change this item through Project BOQ → Edit BOQ. Confirmed items are locked.')
+        raise UserError('This BOQ item is linked. Add a new line for additional scope.')
 
 class GuardSale(models.Model):
     _inherit='sale.order.line'
 
+    @api.model_create_multi
+    def create(self,vals_list):
+        if self.env.context.get('dvz_boq_build') is not _BUILD and any(
+                v.get('dvz_boq_line_id') or self.env.context.get('default_dvz_boq_line_id') for v in vals_list):
+            raise UserError('Use the BOQ preparation buttons to link lines.')
+        return super().create(vals_list)
+
     def write(self,vals):
         _guard_items(self,vals)
         return super().write(vals)
@@ -162,12 +196,17 @@ class GuardSale(models.Model):
         _guard_items(self)
         return super().unlink()
 
-    def _remove_boq_draft(self):
-        return super().unlink()
 
 class GuardPurchase(models.Model):
     _inherit='purchase.order.line'
 
+    @api.model_create_multi
+    def create(self,vals_list):
+        if self.env.context.get('dvz_boq_build') is not _BUILD and any(
+                v.get('dvz_boq_line_id') or self.env.context.get('default_dvz_boq_line_id') for v in vals_list):
+            raise UserError('Use the BOQ preparation buttons to link lines.')
+        return super().create(vals_list)
+
     def write(self,vals):
         _guard_items(self,vals)
         return super().write(vals)
@@ -175,3 +214,35 @@ class GuardPurchase(models.Model):
     def unlink(self):
         _guard_items(self)
         return super().unlink()
+
+def _read_stock(rows):
+    for row in rows:
+        wh=(row.order_id.warehouse_id if row._name=='sale.order.line'
+            else row.order_id.picking_type_id.warehouse_id)
+        product=row.product_id
+        if wh and product and not row.display_type:
+            p=product.with_company(wh.company_id).with_context(
+                allowed_company_ids=[wh.company_id.id],location=wh.lot_stock_id.id)
+            row.dvz_boq_hand=p.qty_available
+            row.dvz_boq_free=p.free_qty
+        else:
+            row.dvz_boq_hand=row.dvz_boq_free=0.
+        row.dvz_boq_reserved=row.dvz_boq_hand-row.dvz_boq_free
+
+class SaleStock(models.Model):
+    _inherit='sale.order.line'
+    dvz_boq_hand=fields.Float(string='On hand',compute='_dvz_inventory',digits='Product Unit')
+    dvz_boq_free=fields.Float(string='Free stock',compute='_dvz_inventory',digits='Product Unit')
+    dvz_boq_reserved=fields.Float(string='Reserved',compute='_dvz_inventory',digits='Product Unit')
+    @api.depends('product_id','order_id.warehouse_id','display_type')
+    def _dvz_inventory(self):
+        _read_stock(self)
+
+class PurchaseStock(models.Model):
+    _inherit='purchase.order.line'
+    dvz_boq_hand=fields.Float(string='On hand',compute='_dvz_inventory',digits='Product Unit')
+    dvz_boq_free=fields.Float(string='Free stock',compute='_dvz_inventory',digits='Product Unit')
+    dvz_boq_reserved=fields.Float(string='Reserved',compute='_dvz_inventory',digits='Product Unit')
+    @api.depends('product_id','order_id.picking_type_id.warehouse_id','display_type')
+    def _dvz_inventory(self):
+        _read_stock(self)
