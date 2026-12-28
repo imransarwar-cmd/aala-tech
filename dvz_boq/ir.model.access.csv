@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_boq,BOQ,model_dvz_boq,editor,1,1,1,0
+access_boq_line,Items,model_dvz_boq_line,editor,1,1,1,1

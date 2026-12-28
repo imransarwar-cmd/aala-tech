@@ -1,0 +1,60 @@
+<odoo>
+ <record id="boq_list" model="ir.ui.view">
+  <field name="name">dvz.boq.list</field><field name="model">dvz.boq</field>
+  <field name="arch" type="xml"><list duplicate="0">
+   <field name="name"/><field name="sale_id"/><field name="analytic_id"/><field name="partner_id"/><field name="project"/><field name="area"/>
+   <field name="create_uid"/><field name="state" widget="badge" decoration-success="state=='locked'" decoration-info="state=='ready'"/>
+  </list></field>
+ </record>
+ <record id="boq_form" model="ir.ui.view">
+  <field name="name">dvz.boq.form</field><field name="model">dvz.boq</field>
+  <field name="arch" type="xml"><form duplicate="0">
+   <header>
+    <button name="action_prepare" type="object" string="Prepare SO &amp; Supplier Drafts" class="btn-primary" groups="dvz_boq.manager" invisible="not id or state!='draft'" confirm="Populate the linked quotation and create one draft purchase order per supplier?"/>
+    <button name="action_reopen" type="object" string="Edit BOQ" groups="dvz_boq.manager" invisible="state!='ready'" confirm="This cancels the unsent supplier drafts and clears generated sales lines. Rebuilding resets manual prices and discounts. Continue?"/>
+    <button name="action_queue" type="object" string="Email Pending POs" groups="dvz_boq.manager" invisible="state!='locked'" confirm="Queue all confirmed, unsent BOQ orders for external delivery? Check for any separate manual emails first."/>
+    <field name="state" widget="statusbar"/>
+   </header>
+   <sheet>
+    <div class="oe_title"><h1><field name="name"/></h1></div>
+    <div class="alert alert-info" role="alert" invisible="id">Save to create an empty draft Sales quotation. Add items here or import them after saving.</div>
+    <group><group string="Customer &amp; project">
+     <field name="partner_id" readonly="id != False" options="{'no_create':True}"/>
+     <field name="project" readonly="state!='draft'"/><field name="area" readonly="state!='draft'"/>
+    </group><group string="Order details">
+     <field name="sale_id" string="Sales order"/><field name="analytic_id" readonly="state!='draft'" options="{'no_create':True}"/>
+     <field name="company_id" groups="base.group_multi_company"/>
+    </group></group>
+    <notebook>
+     <page name="items" string="BOQ Items">
+      <field name="line_ids" readonly="state!='draft'"><list editable="bottom">
+       <field name="sequence" widget="handle"/><field name="product_id" options="{'no_create':True}"/>
+       <field name="description"/><field name="qty"/><field name="unit_id"/><field name="vendor_id" options="{'no_create':True}"/>
+       <field name="department_id"/><field name="system_id"/><field name="brand_id"/><field name="po_name" string="PO"/>
+       <field name="remarks" widget="badge" decoration-warning="remarks=='Pending'" decoration-success="remarks!='Pending'"/>
+      </list></field>
+     </page>
+     <page string="Supplier orders" groups="dvz_boq.manager">
+      <div class="alert alert-warning" role="alert">Check prices and recipients before confirmation. Each supplier receives its own order PDF. Internal CC addresses are visible to the supplier.</div>
+      <group><field name="auto_email" readonly="not id or state!='draft'"/>
+       <field name="cc_ids" widget="many2many_tags" readonly="not id or state!='draft'" options="{'no_create':True}"/></group>
+      <field name="purchase_ids" readonly="1"><list decoration-muted="state=='cancel'">
+       <field name="name"/><field name="partner_id"/><field name="currency_id" column_invisible="1"/><field name="amount_total"/>
+       <field name="state" widget="badge"/><field name="dvz_delivery"/>
+      </list></field>
+     </page>
+    </notebook>
+   </sheet><chatter/>
+  </form></field>
+ </record>
+ <record id="boq_search" model="ir.ui.view"><field name="name">dvz.boq.search</field><field name="model">dvz.boq</field>
+  <field name="arch" type="xml"><search><field name="name"/><field name="project"/><field name="partner_id"/><field name="sale_id"/><field name="analytic_id"/>
+   <filter name="editing" string="Editing" domain="[('state','=','draft')]"/>
+   <filter name="ready" string="Prepared" domain="[('state','=','ready')]"/>
+   <group><filter name="customer" string="Customer" context="{'group_by':'partner_id'}"/><filter name="stage" string="Status" context="{'group_by':'state'}"/></group>
+  </search></field>
+ </record>
+ <record id="register" model="ir.actions.act_window"><field name="name">Project BOQs</field><field name="res_model">dvz.boq</field><field name="view_mode">list,form</field></record>
+ <menuitem id="root" name="Project BOQ" groups="dvz_boq.editor" sequence="38"/>
+ <menuitem id="menu" name="BOQ Register" action="register" parent="root"/>
+</odoo>
