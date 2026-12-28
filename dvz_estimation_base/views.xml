@@ -35,11 +35,13 @@
      </group>
      <group string="Assignment">
       <field name="company_id" readonly="1" groups="base.group_multi_company"/>
-      <field name="team_id" options="{'no_create':True,'no_open':True}"/><field name="department_id" invisible="1"/>
+      <field name="entry_team_ids" invisible="1"/>
+      <field name="team_id" domain="[('id','in',entry_team_ids)]" options="{'no_create':True,'no_open':True}"/><field name="department_id" invisible="1"/>
       <field name="eligible_ids" invisible="1"/>
       <field name="system_id" domain="[('department_id','=',department_id)]" options="{'no_create':True}"/>
       <field name="brand_ids" widget="many2many_tags" options="{'no_create':True}"/>
-      <field name="owner_id" domain="[('id','in',eligible_ids)]" options="{'no_create':True}" placeholder="Awaiting assignment"/>
+      <field name="owner_id" groups="!dvz_estimation_base.manager" readonly="1" options="{'no_open':True}"/>
+      <field name="owner_id" groups="dvz_estimation_base.manager" domain="[('id','in',eligible_ids)]" options="{'no_create':True}" placeholder="Awaiting assignment"/>
      </group>
     </group>
     <group string="Dates" col="6"><field name="inquiry_date"/><field name="due_date"/><field name="forecast"/></group>
@@ -70,7 +72,17 @@
   <field name="name">RFQ Register</field><field name="res_model">dvz.estimation.rfq</field>
   <field name="view_mode">list,form</field><field name="context">{'search_default_opened':1}</field>
  </record>
+ <record id="new_rfq" model="ir.actions.act_window">
+  <field name="name">New RFQ</field><field name="res_model">dvz.estimation.rfq</field>
+  <field name="view_mode">form</field><field name="view_id" ref="rfq_form"/>
+ </record>
+ <record id="mine_action" model="ir.actions.act_window">
+  <field name="name">My Open RFQs</field><field name="res_model">dvz.estimation.rfq</field>
+  <field name="view_mode">list,form</field><field name="domain">[('owner_id','=',uid),('stage','!=','100')]</field>
+ </record>
  <menuitem id="root" name="Estimation Portal" groups="dvz_estimation_base.user" sequence="35"/>
+ <menuitem id="new_menu" name="New RFQ" parent="root" action="new_rfq" groups="dvz_estimation_base.manager,dvz_estimation_base.entry" sequence="10"/>
+ <menuitem id="mine_menu" name="My Open RFQs" parent="root" action="mine_action" sequence="15"/>
  <menuitem id="rfqs" name="RFQ Register" parent="root" action="register" sequence="20"/>
  <menuitem id="settings" name="Department Teams" parent="root" action="teams" groups="dvz_estimation_base.manager" sequence="90"/>
 </odoo>

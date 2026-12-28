@@ -67,7 +67,9 @@ class RFQ(models.Model):
                  for label,domain in filters]
         teams = [dict(label=dept.display_name,count=count,domain=opened+[('department_id','=',dept.id)])
                  for dept,count in self._read_group(opened,['department_id'],['__count'])]
-        return dict(cards=cards,teams=sorted(teams,key=lambda t:-t['count']))
+        return dict(manager=self._manager(), can_register=self._can_register(),
+                    ready=bool(self.env['dvz.estimation.team'].search_count(self._team_domain())),
+                    company=self.env.company.display_name, cards=cards,teams=sorted(teams,key=lambda t:-t['count']))
 
 def working_day(record):
     day = riyadh(record) + timedelta(days=1)

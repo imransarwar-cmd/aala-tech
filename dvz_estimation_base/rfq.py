@@ -39,7 +39,7 @@ class RFQ(models.Model):
     _order = 'due_date, id desc'
     _rec_names_search = ['name','project_name']
 
-    name = fields.Char(string='RFQ', required=True, readonly=True, copy=False, index=True)
+    name = fields.Char(string='RFQ', default='New', required=True, readonly=True, copy=False, index=True)
     company_id = fields.Many2one('res.company', required=True, default=lambda self:self.env.company)
     team_id = fields.Many2one('dvz.estimation.team', required=True, ondelete='restrict', string='Department team')
     department_id = fields.Many2one(related='team_id.department_id', store=True, string='Department')
@@ -65,18 +65,54 @@ class RFQ(models.Model):
     def _manager(self):
         return self.env.su or self.env.user.has_group('dvz_estimation_base.manager')
 
+    @api.model
+    def _can_register(self):
+        return self._manager() or self.env.user.has_group('dvz_estimation_base.entry')
+
+    @api.model
+    def default_get(self, field_list):
+        vals = super().default_get(field_list)
+        if not self._manager() and 'owner_id' in field_list:
+            vals['owner_id'] = self.env.uid
+        if 'team_id' in field_list and not vals.get('team_id'):
+            teams = self.env['dvz.estimation.team'].search(self._team_domain(), limit=2)
+            if len(teams) == 1:
+                vals['team_id'] = teams.id
+        return vals
+
+    def _team_domain(self):
+        domain = [('company_id','=',self.env.company.id)]
+        if not self._manager():
+            domain.append(('member_ids','in',[self.env.uid]))
+        return domain
+
+    entry_team_ids = fields.Many2many('dvz.estimation.team', compute='_entry_teams')
+    @api.depends_context('uid','company')
+    def _entry_teams(self):
+        teams = self.env['dvz.estimation.team'].search(self._team_domain())
+        for r in self:
+            r.entry_team_ids = teams
+
     @api.onchange('team_id')
     def _reset_team(self):
-        if self.owner_id not in self.eligible_ids:
+        if not self._manager():
+            self.owner_id = self.env.user
+        elif self.owner_id not in self.eligible_ids:
             self.owner_id = False
         if self.system_id.department_id != self.department_id:
             self.system_id = False
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not self._manager():
-            raise AccessError('Only the Estimation Manager can register RFQs in this pilot.')
+        if not self._can_register():
+            raise AccessError('Registration requires Presales Entry or Estimation Manager.')
         for vals in vals_list:
+            if not self._manager():
+                if vals.get('owner_id') and vals['owner_id'] != self.env.uid:
+                    raise AccessError('Only a manager can assign work to another user.')
+                vals['owner_id'] = self.env.uid
+            if 'eligible_ids' in vals or 'department_id' in vals:
+                raise AccessError('Select a department team instead of modifying its fields.')
             vals.update(stage='0',company_id=self.env.company.id,
                         name=self.env['ir.sequence'].next_by_code('dvz.estimation.pilot'))
         records = super().create(vals_list)
@@ -85,6 +121,8 @@ class RFQ(models.Model):
 
     def _validate_assignment(self):
         for r in self:
+            if not self._manager() and (r.owner_id != self.env.user or self.env.user not in r.team_id.member_ids):
+                raise AccessError('Register only against your own department team.')
             if r.team_id.company_id != r.company_id or r.team_id.department_id != r.system_id.department_id:
                 raise ValidationError('Select a system belonging to the selected department and company.')
             r._check_company(['partner_id'])

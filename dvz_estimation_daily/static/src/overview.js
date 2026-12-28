@@ -20,6 +20,15 @@ class Overview extends Component {
             {limit:15, order:"due_date ASC, id ASC"});
         Object.assign(this.data, result, {rows});
     }
+    navigate(action) {
+        return this.actions.doAction(action);
+    }
+    newRFQ() {
+        return this.actions.doAction({
+            type: "ir.actions.act_window", name: "New RFQ", res_model: model,
+            views: [[false, "form"]], target: "new",
+        }, {onClose: () => this.reload()});
+    }
     open(item) {
         return this.actions.doAction({type:"ir.actions.act_window",name:item.label,
             res_model:model,domain:item.domain,views:[[false,"list"],[false,"form"]]});

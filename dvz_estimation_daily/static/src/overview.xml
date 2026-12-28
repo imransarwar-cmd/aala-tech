@@ -1,9 +1,24 @@
 <templates xml:space="preserve">
  <t t-name="dvz_estimation_daily.Overview">
   <div class="o_action overflow-auto bg-light p-3">
-   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="mb-0">Estimation · Open RFQs</h2><button class="btn btn-secondary" t-on-click="reload">Refresh</button>
+   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><h2 class="mb-0">Estimation · Open RFQs</h2><small class="text-muted">Active company · <t t-esc="data.company"/> · <t t-esc="data.manager ? 'Estimation Manager' : (data.can_register ? 'Presales Entry' : 'Estimator / Department Viewer')"/></small></div>
+    <div class="d-flex flex-wrap gap-2">
+     <button t-if="data.can_register" class="btn btn-primary" t-on-click="newRFQ" t-att-disabled="!data.ready">+ New RFQ</button>
+     <button class="btn btn-secondary" t-on-click="() => this.navigate('dvz_estimation_base.register')">RFQ Register</button>
+     <button class="btn btn-secondary" t-on-click="() => this.navigate('dvz_estimation_base.mine_action')">My Open RFQs</button>
+     <button t-if="data.manager" class="btn btn-secondary" t-on-click="() => this.navigate('dvz_estimation_base.teams')">Department Teams</button>
+     <button class="btn btn-secondary" t-on-click="() => this.navigate('dvz_estimation_daily.history')">Daily History</button>
+     <button class="btn btn-secondary" t-on-click="reload">Refresh</button>
+    </div>
    </div>
+   <div t-if="data.manager &amp;&amp; !data.ready" class="alert alert-warning">
+    <strong>Set up your first department.</strong> Open Department Teams, add a department and its estimators, then save and return here.
+    <button class="btn btn-link" t-on-click="() => this.navigate('dvz_estimation_base.teams')">Set up team</button>
+   </div>
+   <div t-elif="data.can_register &amp;&amp; !data.ready" class="alert alert-warning">Ask the Estimation Manager to add you under Estimators for this company in Department Teams.</div>
+   <div t-elif="!data.can_register" class="alert alert-info">You can update assigned RFQs. For new entries ask your administrator for Presales Entry and team membership. Department viewing alone does not grant entry rights.</div>
+   <div t-elif="!data.cards[0].count" class="alert alert-info">No open RFQs are visible. Select <strong>+ New RFQ</strong> to enter an email or WhatsApp inquiry. Existing CRM leads are separate.</div>
    <div class="d-flex flex-wrap gap-2 mb-3">
     <button t-foreach="data.cards" t-as="card" t-key="card.label" class="btn bg-white shadow-sm text-start flex-grow-1 px-3 py-2" t-on-click="() => this.open(card)">
      <span class="text-muted" t-esc="card.label"/><strong t-att-class="'d-block fs-2 '+(['text-primary','text-danger','text-warning','text-info'][card_index] || 'text-dark')" t-esc="card.count"/>

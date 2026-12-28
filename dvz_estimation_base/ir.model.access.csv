@@ -3,3 +3,4 @@ team_read,Read teams,model_dvz_estimation_team,user,1,0,0,0
 team_manage,Manage teams,model_dvz_estimation_team,manager,1,1,1,0
 rfq_read,Read RFQs,model_dvz_estimation_rfq,user,1,0,0,0
 rfq_manage,Manage RFQs,model_dvz_estimation_rfq,manager,1,1,1,0
+rfq_entry,Register own RFQs,model_dvz_estimation_rfq,entry,1,0,1,0
