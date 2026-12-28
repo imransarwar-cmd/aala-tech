@@ -403,11 +403,12 @@ class Line(models.Model):
 
 class Company(models.Model):
     _inherit='res.company'
-    boq_require_class=fields.Boolean(string='Require Department, System and Brand')
-    boq_reuse_rfqs=fields.Boolean(string='Append to matching draft RFQs',default=True)
-    boq_allow_cover=fields.Boolean(string='Allow documented stock coverage',default=True)
-    boq_supplement=fields.Boolean(string='Allow supplementary quotations',default=False)
-    boq_positive_price=fields.Boolean(string='Require positive BOQ prices',default=True)
+    # Dependency checks read partner_id before the upgrade creates BOQ columns.
+    boq_require_class=fields.Boolean(prefetch=False,string='Require Department, System and Brand')
+    boq_reuse_rfqs=fields.Boolean(prefetch=False,string='Append to matching draft RFQs',default=True)
+    boq_allow_cover=fields.Boolean(prefetch=False,string='Allow documented stock coverage',default=True)
+    boq_supplement=fields.Boolean(prefetch=False,string='Allow supplementary quotations',default=False)
+    boq_positive_price=fields.Boolean(prefetch=False,string='Require positive BOQ prices',default=True)
 
 class Settings(models.TransientModel):
     _inherit='res.config.settings'
