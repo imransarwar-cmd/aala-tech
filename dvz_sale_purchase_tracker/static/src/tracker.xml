@@ -1,0 +1,84 @@
+<templates xml:space="preserve">
+ <t t-name="dvz_sale_purchase_tracker.Tracker">
+  <div class="dvzt h-100 overflow-auto">
+   <t t-set="report" t-value="this.report"/>
+   <div class="dvztbar">
+    <div><small t-esc="s.company"/><h2>Sales orders &amp; purchase status</h2></div>
+    <i t-if="s.busy" class="fa fa-spinner fa-spin"/>
+    <button class="btn btn-secondary" t-on-click="load" t-att-disabled="s.busy">Refresh</button>
+    <button class="btn btn-primary" t-on-click="()=>this.download(true)" t-att-disabled="s.busy || !report.missing.length"><i class="fa fa-download me-1"/> Missing Products Excel (<t t-esc="report.missing.length"/>)</button>
+    <button class="btn btn-secondary" t-on-click="()=>this.download(false)" t-att-disabled="s.busy || !report.rows.length"><i class="fa fa-download me-1"/> Full Excel (<t t-esc="report.rows.length"/>)</button>
+   </div>
+   <div class="dvztcards">
+    <button t-foreach="report.cards" t-as="c" t-key="c.key" t-att-class="c.key+(s.tab===c.key?' selected':'')" t-on-click="()=>this.selectCard(c.key)">
+     <b t-esc="c.label"/><strong t-esc="c.count"/><small t-esc="c.hint"/>
+    </button>
+   </div>
+   <div class="dvztfilters" t-on-change="reset">
+    <input class="form-control" placeholder="Product, SO, PO, customer or project" t-model="s.search" t-on-input="reset"/>
+    <select t-foreach="keys" t-as="k" t-key="k" class="form-select" t-att-value="s.filter[k] || ''" t-on-change="(ev)=>this.s.filter[k]=ev.target.value" t-att-title="filters[k]">
+     <option value="" t-esc="filters[k]"/><option t-foreach="this.options(k)" t-as="v" t-key="v" t-att-value="v" t-esc="v"/>
+    </select>
+    <label>SO from <input type="date" t-model="s.from"/></label><label>To <input type="date" t-model="s.to"/></label>
+    <input class="form-control" type="number" min="0" placeholder="Min age (days)" t-model="s.age" t-on-input="reset"/>
+    <select class="form-select" t-model="s.group"><option value="">Group by</option>
+     <option t-foreach="keys" t-as="k" t-key="k" t-att-value="k" t-esc="filters[k]"/>
+    </select>
+    <button class="btn btn-link" t-on-click="clear">Clear filters</button>
+   </div>
+   <div class="dvztbar my-2">
+    <span class="me-auto">Inventory units · Select a product to see purchase history · Age from SO confirmation</span>
+    <span><t t-esc="report.rows.length ? report.page*size+1 : 0"/>–<t t-esc="Math.min(report.rows.length,(report.page+1)*size)"/> of <t t-esc="report.rows.length"/></span>
+    <button class="btn btn-light" t-att-disabled="!report.page" t-on-click="()=>this.s.page=report.page-1">‹</button>
+    <button class="btn btn-light" t-att-disabled="(report.page+1)*size>=report.rows.length" t-on-click="()=>this.s.page=report.page+1">›</button>
+   </div>
+   <div class="dvztgrid">
+    <table><thead><tr>
+     <th>Product / part</th><th>SO / line ID</th><th>Project / customer</th><th>Status</th><th>Unit</th><th>SO qty</th><th>Stock cover</th><th>RFQ</th><th>PO qty</th><th>Open</th><th>RFQ / PO</th><th>Supplier</th><th>Age</th><th>Received</th><th>Delivered</th><th>Reserved</th><th>Department</th><th>System</th><th>Brand</th><th>Salesperson</th><th>SO date</th>
+    </tr></thead><tbody>
+     <tr t-if="!report.rows.length"><td colspan="21">No visible sales lines match. Check your filters, active company and order access.</td></tr>
+     <t t-foreach="report.shown" t-as="g" t-key="g.name">
+      <tr t-if="s.group"><td colspan="21" class="dvztgroup"><button t-on-click="()=>this.s.collapsed[g.name]=!this.s.collapsed[g.name]"><t t-esc="s.collapsed[g.name]?'▸':'▾'"/> <t t-esc="g.name"/> (<t t-esc="g.total"/>)</button></td></tr>
+      <t t-if="!s.collapsed[g.name]">
+       <tr t-foreach="g.list" t-as="r" t-key="r.id">
+        <td><button t-on-click="()=>this.history(r.id)" t-esc="r.part"/><small t-esc="r.desc"/></td>
+        <td><button t-on-click="()=>this.open('sale.order',r.order_id)" t-esc="r.so"/><small>#<t t-esc="r.line"/></small></td>
+        <td><t t-esc="r.project || '—'"/><small t-esc="r.customer"/></td>
+        <td><button t-att-class="'dvztpill '+r.code" t-on-click="()=>this.history(r.id)" t-esc="r.status"/><small t-if="r.possible"><t t-esc="r.possible"/> to review</small></td>
+        <td t-esc="r.unit"/><td class="num" t-foreach="['qty','stock','rfq','po']" t-as="field" t-key="field" t-esc="this.fmt(r[field])"/>
+        <td t-att-class="r.open?'num due':'num ok'" t-esc="this.fmt(r.open)"/>
+        <td><button t-on-click="()=>this.history(r.id)" t-esc="r.refs.join(', ') || 'History'"/></td>
+        <td t-esc="r.suppliers.join(', ') || '—'"/><td><t t-esc="r.age"/> d</td>
+        <td class="num" t-foreach="['received','delivered','reserved']" t-as="f" t-key="f" t-esc="this.fmt(r[f])"/>
+        <td t-foreach="['departments','systems','brands']" t-as="f" t-key="f" t-esc="r[f].join(', ')"/>
+        <td t-esc="r.salesperson"/><td t-esc="r.date"/>
+       </tr>
+      </t>
+     </t>
+    </tbody></table>
+   </div>
+   <p class="dvztnote">Open is a planning balance. Review unlinked purchases, existing deliveries and reservations before buying. Only the current company and accessible records are included.</p>
+   <div t-if="s.detail" class="dvztback">
+    <div class="dvztmodal" role="dialog" aria-modal="true" aria-label="Product purchase history">
+     <t t-set="r" t-value="s.detail.row"/>
+     <div class="dvztbar"><h3 class="me-auto"><t t-esc="r.part"/> · <t t-esc="r.desc"/></h3><button class="btn btn-secondary" t-on-click="()=>this.s.detail=null">Close</button></div>
+     <p><b t-esc="r.so"/> · Line <t t-esc="r.id"/> · <t t-esc="r.customer"/> · <t t-esc="r.project"/></p>
+     <p class="dvztnote">SO <b t-esc="this.fmt(r.qty)"/> · Confirmed PO <b t-esc="this.fmt(r.po)"/> · Open <b t-esc="this.fmt(r.open)"/> <t t-esc="r.unit"/> · <t t-esc="r.next"/></p>
+     <div class="dvztgrid"><table><thead><tr><th>RFQ / PO</th><th>Supplier</th><th>Order date</th><th>State</th><th>Qty</th><th>Received</th><th>Counted here</th><th>Linked SO / line</th><th>Evidence / source</th><th>Verification</th></tr></thead>
+     <tbody><tr t-if="!s.detail.items.length"><td colspan="10">No visible purchases of this product.</td></tr>
+      <tr t-foreach="s.detail.items" t-as="p" t-key="p.id">
+       <td><button t-on-click="()=>this.open('purchase.order',p.po_id)" t-esc="p.ref"/><small>Line <t t-esc="p.id"/></small></td>
+       <td t-esc="p.vendor"/><td t-esc="p.date"/><td t-esc="p.state"/>
+       <td class="num" t-esc="this.fmt(p.qty)"/><td class="num" t-esc="this.fmt(p.received)"/><td class="num ok" t-esc="this.fmt(p.counted)"/>
+       <td t-esc="p.linked_so || '—'"/><td><t t-esc="p.why"/><small t-esc="p.origin"/></td>
+       <td><small t-if="p.manual"><t t-esc="p.by"/> · <t t-esc="p.reason"/></small>
+        <button t-if="s.reviewer and (p.manual or p.can_link)" t-att-disabled="s.busy" t-on-click="()=>this.review(p)" t-esc="p.manual?'Remove link':'Verify full line'"/>
+       </td>
+      </tr>
+     </tbody></table></div>
+     <p class="mt-3">A matching product alone does not prove allocation. Verification assigns a whole purchase line in this tracker only. Never assign a shared line.</p>
+    </div>
+   </div>
+  </div>
+ </t>
+</templates>
