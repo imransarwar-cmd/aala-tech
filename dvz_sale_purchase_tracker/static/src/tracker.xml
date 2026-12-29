@@ -34,23 +34,25 @@
    </div>
    <div class="dvztgrid">
     <table><thead><tr>
-     <th>Product / part</th><th>SO / line ID</th><th>Project / customer</th><th>Status</th><th>Unit</th><th>SO qty</th><th>Stock cover</th><th>RFQ</th><th>PO qty</th><th>Open</th><th>RFQ / PO</th><th>Supplier</th><th>Age</th><th>Received</th><th>Delivered</th><th>Reserved</th><th>Department</th><th>System</th><th>Brand</th><th>Salesperson</th><th>SO date</th>
+     <th>Department</th><th>System</th><th>Brand</th><th>Product Name</th><th>Part Number</th><th class="num">SO Qty</th><th class="num">PO Qty</th><th class="num" title="Current physical quantity across internal locations in the active company, including reserved stock. Repeats per product. Do not sum across orders.">On Hand ⓘ</th><th class="num" title="Total reserved across internal locations in the active company. Already included in On Hand. Do not sum across sales lines.">Reserved ⓘ</th><th class="num">Open</th><th>SO / line ID</th><th>Project / customer</th><th>Status</th><th>Unit</th><th class="num" title="Quantity assigned from existing stock to this sales line in the supply report. Zero if no valid allocation is recorded. On-hand and reserved quantities are separate.">Stock cover ⓘ</th><th class="num">RFQ</th><th>RFQ / PO</th><th>Supplier</th><th class="num">Age</th><th class="num">Received</th><th class="num">Delivered</th><th class="num" title="Reserved for delivery on this sales line only.">SO Reserved</th><th>Salesperson</th><th>SO date</th>
     </tr></thead><tbody>
-     <tr t-if="!report.rows.length"><td colspan="21">No visible sales lines match. Check your filters, active company and order access.</td></tr>
+     <tr t-if="!report.rows.length"><td colspan="24">No visible sales lines match. Check your filters, active company and order access.</td></tr>
      <t t-foreach="report.shown" t-as="g" t-key="g.name">
-      <tr t-if="s.group"><td colspan="21" class="dvztgroup"><button t-on-click="()=>this.s.collapsed[g.name]=!this.s.collapsed[g.name]"><t t-esc="s.collapsed[g.name]?'▸':'▾'"/> <t t-esc="g.name"/> (<t t-esc="g.total"/>)</button></td></tr>
+      <tr t-if="s.group"><td colspan="24" class="dvztgroup"><button t-on-click="()=>this.s.collapsed[g.name]=!this.s.collapsed[g.name]"><t t-esc="s.collapsed[g.name]?'▸':'▾'"/> <t t-esc="g.name"/> (<t t-esc="g.total"/>)</button></td></tr>
       <t t-if="!s.collapsed[g.name]">
        <tr t-foreach="g.list" t-as="r" t-key="r.id">
-        <td><button t-on-click="()=>this.history(r.id)" t-esc="r.part"/><small t-esc="r.desc"/></td>
+        <td t-foreach="['departments','systems','brands']" t-as="f" t-key="f" t-att-title="r[f].join(', ')" t-esc="r[f].join(', ')"/>
+        <td class="dvztname"><button t-on-click="()=>this.history(r.id)" t-esc="r.desc"/></td>
+        <td><button t-att-title="r.part" t-on-click="()=>this.history(r.id)" t-esc="r.part"/></td>
+        <td class="num" t-foreach="['qty','po','on_hand','held']" t-as="metric" t-key="metric" t-esc="this.fmt(r[metric])"/>
+        <td t-att-class="r.open?'num due':'num ok'" t-esc="this.fmt(r.open)"/>
         <td><button t-on-click="()=>this.open('sale.order',r.order_id)" t-esc="r.so"/><small>#<t t-esc="r.line"/></small></td>
         <td><t t-esc="r.project || '—'"/><small t-esc="r.customer"/></td>
         <td><button t-att-class="'dvztpill '+r.code" t-on-click="()=>this.history(r.id)" t-esc="r.status"/><small t-if="r.possible"><t t-esc="r.possible"/> to review</small></td>
-        <td t-esc="r.unit"/><td class="num" t-foreach="['qty','stock','rfq','po']" t-as="field" t-key="field" t-esc="this.fmt(r[field])"/>
-        <td t-att-class="r.open?'num due':'num ok'" t-esc="this.fmt(r.open)"/>
+        <td t-esc="r.unit"/><td class="num" t-foreach="['stock','rfq']" t-as="field" t-key="field" t-esc="this.fmt(r[field])"/>
         <td><button t-on-click="()=>this.history(r.id)" t-esc="r.refs.join(', ') || 'History'"/></td>
-        <td t-esc="r.suppliers.join(', ') || '—'"/><td><t t-esc="r.age"/> d</td>
+        <td t-esc="r.suppliers.join(', ') || '—'"/><td class="num"><t t-esc="r.age"/> d</td>
         <td class="num" t-foreach="['received','delivered','reserved']" t-as="f" t-key="f" t-esc="this.fmt(r[f])"/>
-        <td t-foreach="['departments','systems','brands']" t-as="f" t-key="f" t-esc="r[f].join(', ')"/>
         <td t-esc="r.salesperson"/><td t-esc="r.date"/>
        </tr>
       </t>
@@ -63,8 +65,8 @@
      <t t-set="r" t-value="s.detail.row"/>
      <div class="dvztbar"><h3 class="me-auto"><t t-esc="r.part"/> · <t t-esc="r.desc"/></h3><button class="btn btn-secondary" t-on-click="()=>this.s.detail=null">Close</button></div>
      <p><b t-esc="r.so"/> · Line <t t-esc="r.id"/> · <t t-esc="r.customer"/> · <t t-esc="r.project"/></p>
-     <p class="dvztnote">SO <b t-esc="this.fmt(r.qty)"/> · Confirmed PO <b t-esc="this.fmt(r.po)"/> · Open <b t-esc="this.fmt(r.open)"/> <t t-esc="r.unit"/> · <t t-esc="r.next"/></p>
-     <div class="dvztgrid"><table><thead><tr><th>RFQ / PO</th><th>Supplier</th><th>Order date</th><th>State</th><th>Qty</th><th>Received</th><th>Counted here</th><th>Linked SO / line</th><th>Evidence / source</th><th>Verification</th></tr></thead>
+     <p class="dvztnote">SO <b t-esc="this.fmt(r.qty)"/> · Confirmed PO <b t-esc="this.fmt(r.po)"/> · On Hand <b t-esc="this.fmt(r.on_hand)"/> · Reserved <b t-esc="this.fmt(r.held)"/> · Open <b t-esc="this.fmt(r.open)"/> <t t-esc="r.unit"/> · <t t-esc="r.next"/></p>
+     <div class="dvztgrid"><table><thead><tr><th>RFQ / PO</th><th>Supplier</th><th>Order date</th><th>State</th><th class="num">Qty</th><th class="num">Received</th><th class="num">Counted here</th><th>Linked SO / line</th><th>Evidence / source</th><th>Verification</th></tr></thead>
      <tbody><tr t-if="!s.detail.items.length"><td colspan="10">No visible purchases of this product.</td></tr>
       <tr t-foreach="s.detail.items" t-as="p" t-key="p.id">
        <td><button t-on-click="()=>this.open('purchase.order',p.po_id)" t-esc="p.ref"/><small>Line <t t-esc="p.id"/></small></td>

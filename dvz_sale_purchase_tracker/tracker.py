@@ -156,9 +156,16 @@ class Tracker(models.AbstractModel):
         purchases=self._supply(sales)
         if details and sum(len(purchases[l.product_id.id]) for l in sales)>100000:
             raise UserError('Over 100,000 purchase history rows. Filter by order, project or date before exporting.')
+        # One snapshot per variant. Never allocate shared balances to sales lines.
+        balances=self.env['stock.quant']._read_group(
+            [('company_id','=',self.env.company.id),('location_id.usage','=','internal'),
+             ('product_id','in',sales.product_id.ids)],
+            ['product_id'], ['quantity:sum','reserved_quantity:sum']) if sales else []
+        inventory={product.id:(total,held) for product,total,held in balances}
         rows=[]; history=[]
         for l in sales:
             s=self._demand(l)
+            s["on_hand"],s["held"]=inventory.get(s["product"],(0.0,0.0))
             row,detail=summary(s,purchases[s['product']],details)
             rows.append(row)
             if details:

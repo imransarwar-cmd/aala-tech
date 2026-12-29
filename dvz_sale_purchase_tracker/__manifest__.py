@@ -1,7 +1,7 @@
 {
     'name': 'DVZ PO Tracker',
     'summary': 'Sales order line coverage, supplier history and filtered Excel reports',
-    'version': '19.0.1.0.1',
+    'version': '19.0.1.0.4',
     'author': 'DigitalVizta',
     'website': 'https://digitalvizta.net',
     'category': 'Purchases',
