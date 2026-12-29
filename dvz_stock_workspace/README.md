@@ -1,5 +1,9 @@
 # DVZ Stock Workspace · Odoo 19 Community
 
+## 19.0.1.4.1
+
+Upgrade on staging and reopen Inventory → Reporting → Stock. Check the Non-zero On Hand filter with positive, negative and zero balances. Remove the filter to include zero balances. The cards follow the list filters. A personal default favorite may override action defaults. Avg. Cost displays two decimals on products and the report. Update Product Cost still calculates from source lines at configured Product Price precision.
+
 ## 19.0.1.4.0
 
 Upgrade DVZ Stock Workspace on staging after replacing the module and restarting Odoo. Back up first. The stock grid shows Product Code, Descriptions and Avg. Cost. Personal column choices may override defaults. The original Odoo valuation unit cost is optional. Linked Project is hidden on both forms. Existing or uniquely matched project links still feed reservations.

@@ -9,7 +9,7 @@ class WorkspaceProductCost(models.Model):
 
     dvz_description = fields.Char(string='Descriptions', compute='_dvz_product_description')
     dvz_po_average = fields.Float(
-        string='Avg. Cost', digits='Product Price', compute='_dvz_average',
+        string='Avg. Cost', digits=(16, 2), compute='_dvz_average',
         groups='purchase.group_purchase_user,stock.group_stock_user',
         help='Current company, all time. Quantity-weighted, tax-exclusive cost of fully received PO lines per stock unit. Check the cost basis before updating.')
     dvz_po_basis = fields.Char(string='Cost Basis', compute='_dvz_average',
@@ -78,7 +78,7 @@ class WorkspaceProductCost(models.Model):
 class WorkspaceTemplateCost(models.Model):
     _inherit = 'product.template'
 
-    dvz_po_average = fields.Float(string='Avg. Cost', digits='Product Price',
+    dvz_po_average = fields.Float(string='Avg. Cost', digits=(16, 2),
                                   compute='_dvz_template_average', groups='purchase.group_purchase_user,stock.group_stock_user')
     dvz_po_basis = fields.Char(string='Cost Basis', compute='_dvz_template_average',
                                groups='purchase.group_purchase_user,stock.group_stock_user')

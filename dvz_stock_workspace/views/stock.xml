@@ -55,6 +55,9 @@
                 <field name="dvz_product_system_id" string="System"/>
                 <field name="dvz_product_brand_id" string="Brand"/>
                 <separator/>
+                <filter name="dvz_ws_nonzero" string="Non-zero On Hand"
+                        domain="['|', ('qty_available', '&gt;', 0), ('qty_available', '&lt;', 0)]"/>
+                <separator/>
                 <filter name="dvz_ws_missing" string="Missing Classification"
                         domain="['|','|',('dvz_product_department_id','=',False),('dvz_product_system_id','=',False),('dvz_product_brand_id','=',False)]"/>
                 <group>
