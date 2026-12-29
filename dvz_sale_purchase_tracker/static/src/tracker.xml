@@ -3,69 +3,66 @@
   <div class="dvzt h-100 overflow-auto">
    <t t-set="viewData" t-value="this.report"/>
    <div class="dvztbar">
-    <div><small t-esc="s.company"/><h2>Sales orders &amp; purchase status</h2></div>
+    <div><small t-esc="s.company"/><h2>Sales orders needing purchases</h2></div>
     <i t-if="s.busy" class="fa fa-spinner fa-spin"/>
     <button class="btn btn-secondary" t-on-click="load" t-att-disabled="s.busy">Refresh</button>
     <button class="btn btn-primary" t-on-click="()=>this.download(true)" t-att-disabled="s.busy || !viewData.missing.length"><i class="fa fa-download me-1"/> Missing Products Excel (<t t-esc="viewData.missing.length"/>)</button>
     <button class="btn btn-secondary" t-on-click="()=>this.download(false)" t-att-disabled="s.busy || !viewData.rows.length"><i class="fa fa-download me-1"/> Full Excel (<t t-esc="viewData.rows.length"/>)</button>
    </div>
-   <div class="dvztcards">
-    <button t-foreach="viewData.cards" t-as="c" t-key="c.key" t-att-class="c.key+(s.tab===c.key?' selected':'')" t-on-click="()=>this.selectCard(c.key)">
-     <b t-esc="c.label"/><strong t-esc="c.count"/><small t-esc="c.hint"/>
-    </button>
-   </div>
-   <div class="dvztfilters" t-on-change="reset">
-    <input class="form-control" placeholder="Product, SO, PO, customer or project" t-model="s.search" t-on-input="reset"/>
-    <select t-foreach="keys" t-as="k" t-key="k" class="form-select" t-att-value="s.filter[k] || ''" t-on-change="(ev)=>this.s.filter[k]=ev.target.value" t-att-title="filters[k]">
-     <option value="" t-esc="filters[k]"/><option t-foreach="this.options(k)" t-as="v" t-key="v" t-att-value="v" t-esc="v"/>
-    </select>
-    <label>SO from <input type="date" t-model="s.from"/></label><label>To <input type="date" t-model="s.to"/></label>
-    <input class="form-control" type="number" min="0" placeholder="Min age (days)" t-model="s.age" t-on-input="reset"/>
-    <select class="form-select" t-model="s.group"><option value="">Group by</option>
-     <option t-foreach="keys" t-as="k" t-key="k" t-att-value="k" t-esc="filters[k]"/>
-    </select>
-    <button class="btn btn-link" t-on-click="clear">Clear filters</button>
+   <div class="dvztfilters my-2">
+    <div class="dvztlookup" t-on-focusout="hideOptions" t-on-keydown="closeOnEscape">
+     <input class="form-control" placeholder="Search SO number" aria-label="Search SO number" autocomplete="off"
+            t-att-value="s.search" t-on-input="searchSO" t-on-focus="()=>this.s.suggest=true"
+            t-on-keydown="(ev)=>this.keySO(ev,viewData.suggestions)"/>
+     <div class="dvztoptions" t-if="s.suggest and viewData.suggestions.length">
+      <button type="button" t-foreach="viewData.suggestions" t-as="opt" t-key="opt.id"
+              t-on-mousedown.prevent="()=>{}" t-on-click="()=>this.chooseSO(opt)" t-esc="opt.head.so"/>
+     </div>
+    </div>
+    <button t-if="s.search" class="btn btn-link" t-on-click="clear">Clear</button>
    </div>
    <div class="dvztbar my-2">
-    <span class="me-auto">Inventory units · Select a product to see purchase history · Age from SO confirmation</span>
-    <span><t t-esc="viewData.rows.length ? viewData.page*size+1 : 0"/>–<t t-esc="Math.min(viewData.rows.length,(viewData.page+1)*size)"/> of <t t-esc="viewData.rows.length"/></span>
+    <span class="me-auto">Click an SO to see products still needed.</span>
+    <span><t t-esc="viewData.total ? viewData.page*size+1 : 0"/>–<t t-esc="Math.min(viewData.total,(viewData.page+1)*size)"/> of <t t-esc="viewData.total"/> orders</span>
     <button class="btn btn-light" t-att-disabled="!viewData.page" t-on-click="()=>this.s.page=viewData.page-1">‹</button>
-    <button class="btn btn-light" t-att-disabled="(viewData.page+1)*size>=viewData.rows.length" t-on-click="()=>this.s.page=viewData.page+1">›</button>
+    <button class="btn btn-light" t-att-disabled="(viewData.page+1)*size>=viewData.total" t-on-click="()=>this.s.page=viewData.page+1">›</button>
    </div>
    <div class="dvztgrid">
-    <table><thead><tr>
-     <th>Department</th><th>System</th><th>Brand</th><th>Product Name</th><th>Part Number</th><th class="num">SO Qty</th><th class="num">PO Qty</th><th class="num" title="Current physical quantity across internal locations in the active company, including reserved stock. Repeats per product. Do not sum across orders.">On Hand ⓘ</th><th class="num" title="Total reserved across internal locations in the active company. Already included in On Hand. Do not sum across sales lines.">Reserved ⓘ</th><th class="num">Open</th><th>SO / line ID</th><th>Project / customer</th><th>Status</th><th>Unit</th><th class="num" title="Quantity assigned from existing stock to this sales line in the supply report. Zero if no valid allocation is recorded. On-hand and reserved quantities are separate.">Stock cover ⓘ</th><th class="num">RFQ</th><th>RFQ / PO</th><th>Supplier</th><th class="num">Age</th><th class="num">Received</th><th class="num">Delivered</th><th class="num" title="Reserved for delivery on this sales line only.">SO Reserved</th><th>Salesperson</th><th>SO date</th>
+    <table class="dvztorders"><thead><tr>
+     <th>Sales Order</th><th>Customer</th><th>Project</th>
+     <th class="num">Open Lines</th>
     </tr></thead><tbody>
-     <tr t-if="!viewData.rows.length"><td colspan="24">No visible sales lines match. Check your filters, active company and order access.</td></tr>
-     <t t-foreach="viewData.shown" t-as="g" t-key="g.name">
-      <tr t-if="s.group"><td colspan="24" class="dvztgroup"><button t-on-click="()=>this.s.collapsed[g.name]=!this.s.collapsed[g.name]"><t t-esc="s.collapsed[g.name]?'▸':'▾'"/> <t t-esc="g.name"/> (<t t-esc="g.total"/>)</button></td></tr>
-      <t t-if="!s.collapsed[g.name]">
-       <tr t-foreach="g.list" t-as="r" t-key="r.id">
-        <td t-foreach="['departments','systems','brands']" t-as="f" t-key="f" t-att-title="r[f].join(', ')" t-esc="r[f].join(', ')"/>
+     <tr t-if="!viewData.total"><td colspan="4">No sales orders with outstanding lines match this search.</td></tr>
+       <t t-foreach="viewData.shown" t-as="order" t-key="order.id">
+        <tr class="dvztorder" t-on-click="()=>this.toggleOrder(order.id)">
+         <td><button type="button" t-att-aria-expanded="s.expanded[order.id]?'true':'false'"><i t-att-class="s.expanded[order.id]?'fa fa-chevron-down me-2':'fa fa-chevron-right me-2'"/><t t-esc="order.head.so"/></button></td>
+         <td t-att-title="order.head.customer" t-esc="order.head.customer"/>
+         <td t-att-title="order.head.project" t-esc="order.head.project || '—'"/>
+         <td class="num"><b class="dvztpill due" t-esc="order.lines.length"/></td>
+        </tr>
+        <tr t-if="s.expanded[order.id]"><td colspan="4" class="dvztpanel">
+         <div class="dvztlines"><table><thead><tr>
+     <th>Product Name</th><th>Part Number</th><th class="num">SO Qty</th><th class="num">PO Qty</th><th class="num">Missing Qty</th><th>Unit</th>
+         </tr></thead><tbody>
+       <tr t-foreach="order.lines" t-as="r" t-key="r.id">
         <td class="dvztname"><button t-on-click="()=>this.history(r.id)" t-esc="r.desc"/></td>
         <td><button t-att-title="r.part" t-on-click="()=>this.history(r.id)" t-esc="r.part"/></td>
-        <td class="num" t-foreach="['qty','po','on_hand','held']" t-as="metric" t-key="metric" t-esc="this.fmt(r[metric])"/>
+        <td class="num" t-foreach="['qty','po']" t-as="metric" t-key="metric" t-esc="this.fmt(r[metric])"/>
         <td t-att-class="r.open?'num due':'num ok'" t-esc="this.fmt(r.open)"/>
-        <td><button t-on-click="()=>this.open('sale.order',r.order_id)" t-esc="r.so"/><small>#<t t-esc="r.line"/></small></td>
-        <td><t t-esc="r.project || '—'"/><small t-esc="r.customer"/></td>
-        <td><button t-att-class="'dvztpill '+r.code" t-on-click="()=>this.history(r.id)" t-esc="r.status"/><small t-if="r.possible"><t t-esc="r.possible"/> to review</small></td>
-        <td t-esc="r.unit"/><td class="num" t-foreach="['stock','rfq']" t-as="field" t-key="field" t-esc="this.fmt(r[field])"/>
-        <td><button t-on-click="()=>this.history(r.id)" t-esc="r.refs.join(', ') || 'History'"/></td>
-        <td t-esc="r.suppliers.join(', ') || '—'"/><td class="num"><t t-esc="r.age"/> d</td>
-        <td class="num" t-foreach="['received','delivered','reserved']" t-as="f" t-key="f" t-esc="this.fmt(r[f])"/>
-        <td t-esc="r.salesperson"/><td t-esc="r.date"/>
+        <td t-esc="r.unit"/>
        </tr>
-      </t>
-     </t>
+         </tbody></table></div>
+        </td></tr>
+       </t>
     </tbody></table>
    </div>
-   <p class="dvztnote">Open is a planning balance. Review unlinked purchases, existing deliveries and reservations before buying. Only the current company and accessible records are included.</p>
+   <p class="dvztnote">Missing Qty includes pending RFQs. Check purchase history before ordering.</p>
    <div t-if="s.detail" class="dvztback">
     <div class="dvztmodal" role="dialog" aria-modal="true" aria-label="Product purchase history">
      <t t-set="r" t-value="s.detail.row"/>
      <div class="dvztbar"><h3 class="me-auto"><t t-esc="r.part"/> · <t t-esc="r.desc"/></h3><button class="btn btn-secondary" t-on-click="()=>this.s.detail=null">Close</button></div>
      <p><b t-esc="r.so"/> · Line <t t-esc="r.id"/> · <t t-esc="r.customer"/> · <t t-esc="r.project"/></p>
-     <p class="dvztnote">SO <b t-esc="this.fmt(r.qty)"/> · Confirmed PO <b t-esc="this.fmt(r.po)"/> · On Hand <b t-esc="this.fmt(r.on_hand)"/> · Reserved <b t-esc="this.fmt(r.held)"/> · Open <b t-esc="this.fmt(r.open)"/> <t t-esc="r.unit"/> · <t t-esc="r.next"/></p>
+     <p class="dvztnote">SO <b t-esc="this.fmt(r.qty)"/> · Confirmed PO <b t-esc="this.fmt(r.po)"/> · On Hand <b t-esc="this.fmt(r.on_hand)"/> · Reserved <b t-esc="this.fmt(r.held)"/> · Missing Qty <b t-esc="this.fmt(r.open)"/> <t t-esc="r.unit"/> · <t t-esc="r.next"/></p>
      <div class="dvztgrid"><table><thead><tr><th>RFQ / PO</th><th>Supplier</th><th>Order date</th><th>State</th><th class="num">Qty</th><th class="num">Received</th><th class="num">Counted here</th><th>Linked SO / line</th><th>Evidence / source</th><th>Verification</th></tr></thead>
      <tbody><tr t-if="!s.detail.items.length"><td colspan="10">No visible purchases of this product.</td></tr>
       <tr t-foreach="s.detail.items" t-as="p" t-key="p.id">

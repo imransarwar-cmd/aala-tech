@@ -3,14 +3,6 @@ import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 
-const filters = {placement:"PO placement",departments:"Department",systems:"System",brands:"Brand",customer:"Customer",
-    project:"Project",suppliers:"Supplier",salesperson:"Salesperson",status:"Status",so:"Sales Order",refs:"PO / RFQ"};
-const cards = [
-    ["all","Sales lines","All confirmed orders"],["open","Open lines","Still uncovered"],
-    ["missing","No PO","Missing or cancelled"],["review","Needs review","RFQ or possible match"],
-    ["partial","Partial PO","Balance outstanding"],["placed","PO placed","Fully ordered"],
-    ["covered","Other coverage","Stock or delivered"],
-];
 class PurchaseTracker extends Component {
     static template = "dvz_sale_purchase_tracker.Tracker";
     static props = ["*"];
@@ -18,11 +10,10 @@ class PurchaseTracker extends Component {
         this.orm=useService("orm");
         this.action=useService("action");
         
-        this.keys=Object.keys(filters);
-        this.filters=filters;
+
         this.size=60;
-        this.s=useState({rows:[],company:"",reviewer:false,search:"",from:"",to:"",age:"",
-            filter:{},group:"",tab:"all",page:0,detail:null,busy:false,collapsed:{}});
+        this.s=useState({rows:[],company:"",reviewer:false,search:"",selectedId:null,suggest:false,
+            page:0,detail:null,busy:false,expanded:{}});
         onWillStart(()=>this.load());
     }
     call(method,args=[]){return this.orm.call("dvz.po.tracker",method,args);}
@@ -31,39 +22,49 @@ class PurchaseTracker extends Component {
         try {Object.assign(this.s,await this.call("dashboard"));this.reset();}
         finally{this.s.busy=false;}
     }
-    selectCard(key){this.s.tab=key;this.reset();}
-    reset(){this.s.page=0;this.s.collapsed={};}
-    clear(){Object.assign(this.s,{filter:{},group:"",search:"",from:"",to:"",age:"",tab:"all"});this.reset();}
-    vals(r,k){const v=r[k];return Array.isArray(v)?v:[v];}
-    options(k){return [...new Set(this.s.rows.flatMap(r=>this.vals(r,k)).filter(Boolean))].sort();}
-    matches(r,k){
-        return k==="all" || (k==="open" && r.open>0) ||
-            (k==="missing" && ["missing","cancel"].includes(r.code)) ||
-            (k==="review" && ["check","rfq"].includes(r.code)) ||
-            (k==="covered" && ["stock","delivered"].includes(r.code)) || r.code===k;
+    reset(){this.s.page=0;this.s.expanded={};}
+    toggleOrder(id){this.s.expanded[id]=!this.s.expanded[id];}
+    searchSO(ev){
+        this.s.search=ev.target.value;
+        this.s.selectedId=null;
+        this.s.suggest=true;
+        this.reset();
+    }
+    chooseSO(order){
+        this.s.search=order.head.so;
+        this.s.selectedId=order.id;
+        this.s.suggest=false;
+        this.reset();
+    }
+    clear(){this.s.search="";this.s.selectedId=null;this.s.suggest=false;this.reset();}
+    closeOnEscape(ev){if(ev.key==="Escape")this.s.suggest=false;}
+    keySO(ev,options){
+        if(ev.key==="Enter" && options.length){
+            ev.preventDefault();
+            this.chooseSO(options.find(o=>o.head.so.toLowerCase()===this.s.search.trim().toLowerCase())||options[0]);
+        }
+        if(ev.key==="ArrowDown" && options.length){
+            ev.preventDefault();
+            ev.currentTarget.parentElement.querySelector("button")?.focus();
+        }
+    }
+    hideOptions(ev){
+        if(!ev.currentTarget.contains(ev.relatedTarget))this.s.suggest=false;
     }
     get report(){
-        const s=this.s,query=s.search.trim().toLowerCase();
-        const base=s.rows.filter(r=>(!query || [r.part,r.desc,r.so,r.project,r.customer,...r.refs,...r.suppliers].join(" ").toLowerCase().includes(query))
-            && (!s.from||r.date>=s.from) && (!s.to||r.date<=s.to) && r.age>=Number(s.age||0)
-            && this.keys.every(k=>!s.filter[k]||this.vals(r,k).includes(s.filter[k])));
-        const rows=base.filter(r=>this.matches(r,s.tab));
-        const groups=new Map();
-        for (const r of rows){
-            const name=s.group?(this.vals(r,s.group).join(", ")||"Unassigned"):"All";
-            if(!groups.has(name))groups.set(name,[]);
-            groups.get(name).push(r);
+        const query=this.s.search.trim().toLowerCase();
+        const orders=new Map();
+        for(const r of this.s.rows){
+            if(!(r.open>0))continue;
+            if(!orders.has(r.order_id))orders.set(r.order_id,{id:r.order_id,head:r,lines:[]});
+            orders.get(r.order_id).lines.push(r);
         }
-        const page=Math.min(s.page,Math.max(0,Math.ceil(rows.length/this.size)-1));
-        let offset=0;
-        const shown=[];
-        for(const [name,list] of groups){
-            const start=Math.max(0,page*this.size-offset);
-            const end=Math.min(list.length,(page+1)*this.size-offset);
-            if(end>start)shown.push({name,total:list.length,list:list.slice(start,end)});
-            offset+=list.length;
-        }
-        return {rows,shown,page,missing:rows.filter(r=>r.open>0),cards:cards.map(([key,label,hint])=>({key,label,hint,count:base.filter(r=>this.matches(r,key)).length}))};
+        const matches=[...orders.values()].filter(o=>o.head.so.toLowerCase().includes(query));
+        const visible=this.s.selectedId==null?matches:matches.filter(o=>o.id===this.s.selectedId);
+        const total=visible.length;
+        const page=Math.min(this.s.page,Math.max(0,Math.ceil(total/this.size)-1));
+        const rows=visible.flatMap(o=>o.lines);
+        return {suggestions:matches.slice(0,20),rows,missing:rows,total,page,shown:visible.slice(page*this.size,(page+1)*this.size)};
     }
     fmt(value){return Number(value).toLocaleString(undefined,{maximumFractionDigits:6});}
     open(model,id){
