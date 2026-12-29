@@ -47,7 +47,7 @@
     .dvz_stock_strip > * {padding:5px 8px;}
 }
 .dvz_stock_grid td.o_data_cell {font-variant-numeric:tabular-nums;vertical-align:middle;}
-.dvz_stock_grid th[data-name="display_name"] {min-width:205px;}
+.dvz_stock_grid th[data-name="dvz_description"] {min-width:205px;}
 .dvz_stock_grid th[data-name="default_code"] {min-width:140px;}
 .dvz_stock_grid th[data-name="dvz_product_system_id"] {min-width:145px;}
 .dvz_stock_grid td[name="free_qty"] {background-color:rgba(36,157,123,.045);}

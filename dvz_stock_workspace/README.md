@@ -1,10 +1,18 @@
 # DVZ Stock Workspace · Odoo 19 Community
 
+## 19.0.1.4.0
+
+Upgrade DVZ Stock Workspace on staging after replacing the module and restarting Odoo. Back up first. The stock grid shows Product Code, Descriptions and Avg. Cost. Personal column choices may override defaults. The original Odoo valuation unit cost is optional. Linked Project is hidden on both forms. Existing or uniquely matched project links still feed reservations.
+
+Avg. Cost uses fully received confirmed PO lines accessible in the active company, across all dates and warehouses, per variant. Net received quantity must meet ordered quantity. Partially received and partially returned lines below that threshold are excluded. Net PO subtotals include discounts and exclude tax. Order currency rates and stock unit conversions are used. This excludes landed costs and invoice differences. This is a purchasing metric, separate from Odoo AVCO. Cost Basis on the product form explains zero values. Check individual variants for multi-variant products.
+
+The report never writes product costs on opening or upgrade. In Inventory → Reporting → Stock, select products, review Avg. Cost, then click Update Product Cost and confirm. Use a manager with both Purchase and Inventory manager rights, product write access and full PO visibility. A restricted view of PO lines may give an incomplete average. Test one product first and check its valuation history. The update writes standard_price in the current company through the ORM. Odoo can revalue stock. FIFO, individually valued lots, non-stockable items, unchanged prices, zero and missing averages are skipped. Subsequent receipts can change Odoo Cost. No scheduled overwrite is installed.
+
 ## 19.0.1.3.0
 
 Upgrade dvz_stock_workspace on staging before opening reservations. New stored links require a module upgrade. Back up first. Keep dvz_stock_reserve installed. This version expects its view_dvz_reservation_form XML ID. Existing access to Sales, Projects and Analytic Accounts is required for lookup. There are no new security groups.
 
-Inventory → Reporting → Stock → Manual Reserve. Select a confirmed SO to fill Customer and the reference. The account comes from the SO header, a single project or a single unambiguous distribution. Type an exact Analytic Code and press Tab, or search by name or code in Project / Analytic Account. The short code input clears after lookup. A single linked project fills automatically. Select a project manually when several match. If none exists, the account remains on the reservation and the stock move has no project. The existing requirement for a customer or real project still applies. SO and customer must agree. A known order account must match. Clear the SO to return to manual entry.
+Inventory → Reporting → Stock → Manual Reserve. Select a confirmed SO to fill Customer and the reference. The account comes from the SO header, a single project or a single unambiguous distribution. Type an exact Analytic Code and press Tab, or search by name or code in Project / Analytic Account. The short code input clears after lookup. A single linked project fills automatically. When several projects match, use a customer and confirm the account. No project is guessed. If none exists, the account remains on the reservation and the stock move has no project. The existing requirement for a customer or real project still applies. SO and customer must agree. A known order account must match. Clear the SO to return to manual entry.
 
 Check switching between two orders, clearing the selection, exact and unknown codes, shared accounts and confirmation on staging. Selecting an SO never imports products, changes ordered quantities or posts a delivery. Existing free-text references are not converted.
 

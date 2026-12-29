@@ -41,6 +41,9 @@ def stock_column_defaults(arch):
     if arch.tag != 'list' or 'dvz_stock_grid' not in arch.get('class', '').split():
         return
     for node in arch.findall('field'):
+        if node.get('name') == 'avg_cost':
+            node.set('string', 'Valuation Unit Cost')
+            node.set('optional', 'hide')
         if node.get('name') in {'uom_id', 'total_value', 'value_svl', 'stock_value',
                                  'total_stock_value', 'dvz_buffer_qty', 'dvz_history_link'} or (
                 node.get('string') == 'Total Value'):

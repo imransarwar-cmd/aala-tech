@@ -82,7 +82,7 @@ class ReserveLookup(models.Model):
         self.project_id = projects if len(projects) == 1 else False
         if len(projects) > 1:
             return {'warning': {'title': _('Select project'),
-                                'message': _('Several projects share this account. Choose the linked project.')}}
+                                'message': _('Several projects share this account. Only the analytic account will be saved. A customer is required.')}}
 
     @api.onchange('project_id')
     def _dvz_project_account(self):
