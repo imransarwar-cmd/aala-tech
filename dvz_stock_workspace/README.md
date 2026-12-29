@@ -1,5 +1,13 @@
 # DVZ Stock Workspace · Odoo 19 Community
 
+## 19.0.1.3.0
+
+Upgrade dvz_stock_workspace on staging before opening reservations. New stored links require a module upgrade. Back up first. Keep dvz_stock_reserve installed. This version expects its view_dvz_reservation_form XML ID. Existing access to Sales, Projects and Analytic Accounts is required for lookup. There are no new security groups.
+
+Inventory → Reporting → Stock → Manual Reserve. Select a confirmed SO to fill Customer and the reference. The account comes from the SO header, a single project or a single unambiguous distribution. Type an exact Analytic Code and press Tab, or search by name or code in Project / Analytic Account. The short code input clears after lookup. A single linked project fills automatically. Select a project manually when several match. If none exists, the account remains on the reservation and the stock move has no project. The existing requirement for a customer or real project still applies. SO and customer must agree. A known order account must match. Clear the SO to return to manual entry.
+
+Check switching between two orders, clearing the selection, exact and unknown codes, shared accounts and confirmation on staging. Selecting an SO never imports products, changes ordered quantities or posts a delivery. Existing free-text references are not converted.
+
 ## 19.0.1.2.3
 All five stock overview count cards (Products, With reservations, Positive spare, Below buffer and Negative spare) now open the same full Inventory → Reporting → Stock product list view, with its inherited columns, buttons and existing optional-column preferences. Each card retains its original matching product IDs and warehouse/location/company scope; the drill-down stays read-only and does not show a nested dashboard. Reservation history still opens the stock-move history list. No inventory calculation, reservation workflow, data or Excel export changes.
 

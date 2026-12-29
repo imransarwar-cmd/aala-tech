@@ -9,9 +9,16 @@
                 <field name="state" invisible="1"/>
                 <group col="2" class="dvz_reserve_header">
                     <group>
-                        <field name="partner_id" string="Customer" placeholder="Select customer"
+                        <field name="dvz_workspace_so_id" placeholder="Search SO number"
+                               domain="[('company_id','=',company_id),('state','=','sale')]"
                                options="{'no_create':True}" readonly="state != 'draft'"/>
-                        <field name="project_id" string="Project" placeholder="Select project"
+                        <field name="partner_id" string="Customer" placeholder="Select customer"
+                               options="{'no_create':True}" readonly="state != 'draft' or dvz_workspace_so_id" force_save="1"/>
+                        <field name="dvz_lookup_code" placeholder="Enter exact code and press Tab" invisible="state != 'draft'"/>
+                        <field name="dvz_workspace_account_id" placeholder="Search by analytic code or name"
+                               domain="[('company_id','in',[False,company_id])]" options="{'no_create':True}" readonly="state != 'draft'"/>
+                        <field name="project_id" string="Linked Project" placeholder="Select linked project"
+                               domain="[('company_id','in',[False,company_id])] + ([('account_id','=',dvz_workspace_account_id)] if dvz_workspace_account_id else [])"
                                options="{'no_create':True}" readonly="state != 'draft'"/>
                     </group>
                     <group class="dvz_qty_summary">
@@ -46,7 +53,7 @@
                                 <field name="company_id" readonly="1" force_save="1"/>
                                 <field name="warehouse_id" required="1" readonly="state != 'draft'"
                                        domain="[('company_id','=',company_id)]" options="{'no_create':True}"/>
-                                <field name="sale_reference" string="SO / Reference"/>
+                                <field name="sale_reference" string="SO / Reference" force_save="1" readonly="state != 'draft' or dvz_workspace_so_id"/>
                             </group>
                             <group>
                                 <field name="requested_qty" readonly="1"/>
@@ -93,6 +100,32 @@
             <xpath expr="//field[@name='line_ids']/list/field[@name='quantity']" position="before">
                 <field name="dvz_on_hand" readonly="1" optional="show"/>
                 <field name="dvz_spare" readonly="1" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="workspace_order_lookup_form" model="ir.ui.view">
+        <field name="name">dvz.reserve.order.lookup</field>
+        <field name="model">dvz.reserve</field>
+        <field name="inherit_id" ref="dvz_stock_reserve.view_dvz_reservation_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='project_id']" position="replace"/>
+            <xpath expr="//field[@name='partner_id']" position="replace">
+                <field name="company_id" invisible="1"/>
+                <field name="dvz_workspace_so_id" placeholder="Search SO number"
+                       domain="[('company_id','=',company_id),('state','=','sale')]"
+                       options="{'no_create':True}" readonly="state != 'draft'"/>
+                <field name="partner_id" string="Customer" placeholder="Select customer"
+                       options="{'no_create':True}" readonly="state != 'draft' or dvz_workspace_so_id" force_save="1"/>
+                <field name="dvz_lookup_code" placeholder="Enter exact code and press Tab" invisible="state != 'draft'"/>
+                <field name="dvz_workspace_account_id" placeholder="Search by analytic code or name"
+                       domain="[('company_id','in',[False,company_id])]" options="{'no_create':True}" readonly="state != 'draft'"/>
+                <field name="project_id" string="Linked Project" placeholder="Select linked project"
+                       domain="[('company_id','in',[False,company_id])] + ([('account_id','=',dvz_workspace_account_id)] if dvz_workspace_account_id else [])"
+                       options="{'no_create':True}" readonly="state != 'draft'"/>
+            </xpath>
+            <xpath expr="//field[@name='sale_reference']" position="attributes">
+                <attribute name="force_save">1</attribute>
+                <attribute name="readonly">state != 'draft' or dvz_workspace_so_id</attribute>
             </xpath>
         </field>
     </record>

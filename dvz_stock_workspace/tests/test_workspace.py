@@ -132,3 +132,37 @@ class TestStockWorkspace(TransactionCase):
             self.assertEqual(action['context']['group_by'][0], field)
             self.assertIn(('product_id','in',items[-1].ids), action['domain'])
             self.assertEqual(model.dvz_group_allocations([('id','=',0)], key)['domain'], [('id','=',0)])
+
+    def test_lookup_views(self):
+        for ref in ('dvz_stock_workspace.manual_popup',
+                    'dvz_stock_reserve.view_dvz_reservation_form'):
+            arch = ET.fromstring(self.env['dvz.reserve'].get_view(
+                view_id=self.env.ref(ref).id, view_type='form')['arch'])
+            for name in ('dvz_workspace_so_id', 'partner_id', 'dvz_lookup_code',
+                         'dvz_workspace_account_id', 'project_id'):
+                self.assertEqual(len(arch.xpath("//field[@name=$n]", n=name)), 1)
+
+    def test_lookup_code_and_customer(self):
+        company = self.env.company
+        plan = self.env['account.analytic.plan'].create({'name': 'Stock lookup test'})
+        account = self.env['account.analytic.account'].create({
+            'name': 'Lookup project', 'code': 'DVZ-TEST-00983',
+            'plan_id': plan.id, 'company_id': company.id})
+        partner = self.env['res.partner'].create({'name': 'SO lookup test'})
+        order = self.env['sale.order'].new({'name': 'S-LOOKUP', 'company_id': company.id,
+                                           'partner_id': partner.id, 'state': 'sale'})
+        record = self.env['dvz.reserve'].new({'company_id': company.id})
+        record.dvz_workspace_so_id = order
+        record._dvz_lookup_order()
+        self.assertEqual(record.partner_id, partner)
+        self.assertEqual(record.sale_reference, order.name)
+        record.dvz_lookup_code = '  DVZ-TEST-00983 '
+        record._dvz_lookup_by_code()
+        self.assertEqual(record.dvz_workspace_account_id, account)
+        record.dvz_lookup_code = 'DVZ-MISSING-00983'
+        self.assertIn('warning', record._dvz_lookup_by_code())
+        self.assertFalse(record.dvz_workspace_account_id)
+        self.assertFalse(record.project_id)
+        record.dvz_workspace_so_id = False
+        record._dvz_lookup_order()
+        self.assertFalse(record.partner_id)
