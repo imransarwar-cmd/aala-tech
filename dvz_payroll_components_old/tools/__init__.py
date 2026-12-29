@@ -1,1 +1,0 @@
-"""Payroll installation helpers."""

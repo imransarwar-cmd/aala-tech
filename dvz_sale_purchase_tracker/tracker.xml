@@ -1,18 +1,8 @@
 <odoo>
- <record id="category" model="ir.module.category"><field name="name">PO Tracker</field></record>
- <record id="privilege" model="res.groups.privilege"><field name="name">PO Tracker</field><field name="category_id" ref="category"/></record>
- <record id="viewer" model="res.groups">
-  <field name="name">Viewer</field><field name="privilege_id" ref="privilege"/>
-  <field name="implied_ids" eval="[(4,ref('base.group_user'))]"/>
- </record>
- <record id="reviewer" model="res.groups">
-  <field name="name">Reviewer</field><field name="privilege_id" ref="privilege"/>
-  <field name="implied_ids" eval="[(4,ref('viewer'))]"/>
- </record>
  <record id="dashboard" model="ir.actions.client">
   <field name="name">Sales orders &amp; purchase status</field>
   <field name="tag">dvz_sale_purchase_tracker.dashboard</field>
  </record>
- <menuitem id="app" name="PO Tracker" web_icon="dvz_sale_purchase_tracker,static/description/icon.png" sequence="32" groups="dvz_sale_purchase_tracker.viewer"/>
+ <menuitem id="app" name="PO Tracker" web_icon="dvz_sale_purchase_tracker,static/description/icon.png" sequence="32" groups="base.group_user"/>
  <menuitem id="overview" name="Sales Order Coverage" parent="app" action="dashboard" sequence="1"/>
 </odoo>

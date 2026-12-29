@@ -5,7 +5,6 @@ from odoo.exceptions import AccessError, UserError
 from .engine import summary, classify, CONFIRMED, RFQ
 from .excel import workbook, missing_products
 
-PREFIX='dvz_sale_purchase_tracker.'
 
 def labels(record, name):
     return record[name].mapped('display_name') if name in record._fields else []
@@ -49,10 +48,17 @@ class Tracker(models.AbstractModel):
     _description='Sales order procurement coverage'
 
     @api.model
-    def _guard(self,role='viewer'):
-        if not self.env.user.has_group(PREFIX+role):
-            raise AccessError('PO Tracker permission required.')
-        for model in ('sale.order','sale.order.line','purchase.order','purchase.order.line','stock.move'):
+    def _can_review(self):
+        return self.env.user.has_group('purchase.group_purchase_manager')
+
+    @api.model
+    def _guard(self,review=False):
+        if not self.env.user.has_group('base.group_user'):
+            raise AccessError('Sign in as an internal user to open PO Tracker.')
+        if review and not self._can_review():
+            raise AccessError('Only Purchase managers can change tracker links.')
+        for model in ('sale.order','sale.order.line','purchase.order','purchase.order.line',
+                      'product.product','stock.move','stock.quant'):
             self.env[model].check_access('read')
 
     @api.model
@@ -180,7 +186,7 @@ class Tracker(models.AbstractModel):
     @api.model
     def dashboard(self):
         return {'company':self.env.company.display_name,'rows':self._build()[0],
-                'reviewer':self.env.user.has_group(PREFIX+'reviewer')}
+                'reviewer':self._can_review()}
 
     @api.model
     def history(self,line_id):
@@ -191,7 +197,7 @@ class Tracker(models.AbstractModel):
 
     @api.model
     def review(self,line_id,po_line_id,reason,remove=False):
-        self._guard('reviewer')
+        self._guard(review=True)
         sales=self._sales([line_id])
         if not sales or type(po_line_id)!=int or not isinstance(reason,str) or not reason.strip():
             raise UserError('Choose a visible sales line and supply a reference.')

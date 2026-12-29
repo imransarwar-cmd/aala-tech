@@ -1,16 +1,16 @@
 <templates xml:space="preserve">
  <t t-name="dvz_sale_purchase_tracker.Tracker">
   <div class="dvzt h-100 overflow-auto">
-   <t t-set="report" t-value="this.report"/>
+   <t t-set="viewData" t-value="this.report"/>
    <div class="dvztbar">
     <div><small t-esc="s.company"/><h2>Sales orders &amp; purchase status</h2></div>
     <i t-if="s.busy" class="fa fa-spinner fa-spin"/>
     <button class="btn btn-secondary" t-on-click="load" t-att-disabled="s.busy">Refresh</button>
-    <button class="btn btn-primary" t-on-click="()=>this.download(true)" t-att-disabled="s.busy || !report.missing.length"><i class="fa fa-download me-1"/> Missing Products Excel (<t t-esc="report.missing.length"/>)</button>
-    <button class="btn btn-secondary" t-on-click="()=>this.download(false)" t-att-disabled="s.busy || !report.rows.length"><i class="fa fa-download me-1"/> Full Excel (<t t-esc="report.rows.length"/>)</button>
+    <button class="btn btn-primary" t-on-click="()=>this.download(true)" t-att-disabled="s.busy || !viewData.missing.length"><i class="fa fa-download me-1"/> Missing Products Excel (<t t-esc="viewData.missing.length"/>)</button>
+    <button class="btn btn-secondary" t-on-click="()=>this.download(false)" t-att-disabled="s.busy || !viewData.rows.length"><i class="fa fa-download me-1"/> Full Excel (<t t-esc="viewData.rows.length"/>)</button>
    </div>
    <div class="dvztcards">
-    <button t-foreach="report.cards" t-as="c" t-key="c.key" t-att-class="c.key+(s.tab===c.key?' selected':'')" t-on-click="()=>this.selectCard(c.key)">
+    <button t-foreach="viewData.cards" t-as="c" t-key="c.key" t-att-class="c.key+(s.tab===c.key?' selected':'')" t-on-click="()=>this.selectCard(c.key)">
      <b t-esc="c.label"/><strong t-esc="c.count"/><small t-esc="c.hint"/>
     </button>
    </div>
@@ -28,16 +28,16 @@
    </div>
    <div class="dvztbar my-2">
     <span class="me-auto">Inventory units · Select a product to see purchase history · Age from SO confirmation</span>
-    <span><t t-esc="report.rows.length ? report.page*size+1 : 0"/>–<t t-esc="Math.min(report.rows.length,(report.page+1)*size)"/> of <t t-esc="report.rows.length"/></span>
-    <button class="btn btn-light" t-att-disabled="!report.page" t-on-click="()=>this.s.page=report.page-1">‹</button>
-    <button class="btn btn-light" t-att-disabled="(report.page+1)*size>=report.rows.length" t-on-click="()=>this.s.page=report.page+1">›</button>
+    <span><t t-esc="viewData.rows.length ? viewData.page*size+1 : 0"/>–<t t-esc="Math.min(viewData.rows.length,(viewData.page+1)*size)"/> of <t t-esc="viewData.rows.length"/></span>
+    <button class="btn btn-light" t-att-disabled="!viewData.page" t-on-click="()=>this.s.page=viewData.page-1">‹</button>
+    <button class="btn btn-light" t-att-disabled="(viewData.page+1)*size>=viewData.rows.length" t-on-click="()=>this.s.page=viewData.page+1">›</button>
    </div>
    <div class="dvztgrid">
     <table><thead><tr>
      <th>Department</th><th>System</th><th>Brand</th><th>Product Name</th><th>Part Number</th><th class="num">SO Qty</th><th class="num">PO Qty</th><th class="num" title="Current physical quantity across internal locations in the active company, including reserved stock. Repeats per product. Do not sum across orders.">On Hand ⓘ</th><th class="num" title="Total reserved across internal locations in the active company. Already included in On Hand. Do not sum across sales lines.">Reserved ⓘ</th><th class="num">Open</th><th>SO / line ID</th><th>Project / customer</th><th>Status</th><th>Unit</th><th class="num" title="Quantity assigned from existing stock to this sales line in the supply report. Zero if no valid allocation is recorded. On-hand and reserved quantities are separate.">Stock cover ⓘ</th><th class="num">RFQ</th><th>RFQ / PO</th><th>Supplier</th><th class="num">Age</th><th class="num">Received</th><th class="num">Delivered</th><th class="num" title="Reserved for delivery on this sales line only.">SO Reserved</th><th>Salesperson</th><th>SO date</th>
     </tr></thead><tbody>
-     <tr t-if="!report.rows.length"><td colspan="24">No visible sales lines match. Check your filters, active company and order access.</td></tr>
-     <t t-foreach="report.shown" t-as="g" t-key="g.name">
+     <tr t-if="!viewData.rows.length"><td colspan="24">No visible sales lines match. Check your filters, active company and order access.</td></tr>
+     <t t-foreach="viewData.shown" t-as="g" t-key="g.name">
       <tr t-if="s.group"><td colspan="24" class="dvztgroup"><button t-on-click="()=>this.s.collapsed[g.name]=!this.s.collapsed[g.name]"><t t-esc="s.collapsed[g.name]?'▸':'▾'"/> <t t-esc="g.name"/> (<t t-esc="g.total"/>)</button></td></tr>
       <t t-if="!s.collapsed[g.name]">
        <tr t-foreach="g.list" t-as="r" t-key="r.id">
