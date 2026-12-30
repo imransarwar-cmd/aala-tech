@@ -7,7 +7,8 @@ from datetime import timedelta
 from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from .tax_math import money, progressive_tax, monthly_withholding, medical_divisor_tax_base
+from .tax_math import (money, progressive_tax, monthly_withholding, medical_divisor_tax_base,
+                       salary_after_unpaid_leave, fbr_withholding_override)
 from .payroll import dvz_employee_version_wage
 
 
@@ -209,6 +210,25 @@ class DvzPayslipExtension(models.Model):
                 self.env['dvz.payslip.workday'].create({'payslip_id':slip.id,'kind':'rest','days':float(difference),
                     'remarks':'Unclassified days initially treated as unpaid rest. Verify absences and schedule.'})
 
+    def _dvz_fbr_paid_basic(self, wage, period):
+        """Tax base only: use synchronized native ABSENT rows, not legacy days."""
+        self.ensure_one()
+        if not self.dvz_days_synced:
+            raise UserError(_('Synchronize attendance and leave before calculating FBR tax.'))
+        # ABSENT is the explicit unpaid-leave code emitted by attendance_sync.
+        # Do not reduce salary for weekends, paid annual leave, holidays or
+        # unclassified dates. The existing salary rules own the actual deduction.
+        absences = [Decimal(str(row.number_of_days or 0))
+                    for row in self.worked_days_line_ids if row.code == 'ABSENT']
+        if any(not days.is_finite() or days < 0 for days in absences):
+            raise UserError(_('Unpaid absence days must be finite and non-negative.'))
+        absent = sum(absences, Decimal('0'))
+        try:
+            basic = salary_after_unpaid_leave(wage, period, absent)
+        except ValueError as exc:
+            raise UserError(_(str(exc))) from exc
+        return basic, Decimal(str(period)) - absent
+
     def _dvz_calculate_employee_fbr(self):
         for slip in self:
             if slip.state != 'draft':
@@ -216,15 +236,6 @@ class DvzPayslipExtension(models.Model):
             if not slip.date_from or not slip.date_to:
                 raise UserError(_('Select payslip dates first.'))
             period=(slip.date_to-slip.date_from).days+1
-            lines=slip.dvz_day_line_ids
-            # if not lines:
-                # raise UserError(_('Refresh and review attendance lines before calculation.'))
-            # days=sum(lines.mapped('days'))
-            # if abs(days-period) > 0.02:
-            #     raise UserError(_('Attendance, annual leave and unpaid days must total %s calendar days (actual %s).')%(period,days))
-            payable=sum(l.days for l in lines if l.payable)
-            if payable > period:
-                raise UserError(_('Payable days exceed period days.'))
             # Salary from native payslip contract where possible; fallback to employee configuration.
             version = slip.version_id if 'version_id' in slip._fields else False
             if not version and 'contract_id' in slip._fields:
@@ -232,16 +243,14 @@ class DvzPayslipExtension(models.Model):
             wage = dvz_employee_version_wage(slip.employee_id, slip.date_to, version=version)
             if wage<=0:
                 raise UserError(_('Set the wage on the employee Employment Version/Contract in the standard Payroll tab.'))
-            # Only basic salary is prorated automatically.
-            full_basic=money(Decimal(str(wage)))
-            basic=money(full_basic * Decimal(str(payable)) / Decimal(str(period)))
+            # Taxable salary reflects the existing unpaid-leave deduction once.
+            # Do not change the native BASIC or ABSENT salary rules.
+            full_basic=money(wage)
+            basic, payable = slip._dvz_fbr_paid_basic(full_basic, period)
             taxable=basic; gross=basic; allowances=Decimal('0'); deductions=Decimal('0')
             one_time_taxable=Decimal('0')
             pf_applied=Decimal('0')
             pf_for_divisor=Decimal('0')
-            for row in lines:
-                if row.days<0:
-                    raise UserError(_('Worked days cannot be negative.'))
             # Non-gross-based items first, then gross-percentage items to avoid
             # circular calculations and make the applied base predictable.
             component_lines = slip.dvz_monthly_component_ids.sorted(
@@ -317,9 +326,11 @@ class DvzPayslipExtension(models.Model):
                 annual = money(prior_taxable + medical_taxable + recurring_taxable * (slip.dvz_remaining_periods - 1))
                 annual_periods = slip.dvz_remaining_periods
             tax = progressive_tax(annual, year._get_brackets())
-            withheld = monthly_withholding(tax, prior_withheld, annual_periods)
+            fixed_amount = employee._dvz_fixed_fbr_amount()
+            withheld = fbr_withholding_override(
+                monthly_withholding(tax, prior_withheld, annual_periods), fixed_amount)
             net=money(gross-deductions-withheld)
-            slip.write({'dvz_tax_year_id':year.id,'dvz_payable_days':payable,'dvz_period_days':period,
+            slip.write({'dvz_tax_year_id':year.id,'dvz_payable_days':float(payable),'dvz_period_days':period,
                'dvz_full_basic':float(full_basic),'dvz_prorated_basic':float(basic),
                'dvz_gross':float(gross),'dvz_allowances':float(allowances),
                'dvz_deductions':float(deductions),'dvz_taxable':float(taxable),
@@ -328,7 +339,9 @@ class DvzPayslipExtension(models.Model):
                'dvz_annual_salary':float(money(gross * 12)),
                'dvz_annualized_taxable_12':float(money(medical_taxable * 12)),
                'dvz_annual_tax':float(tax),'dvz_tax_amount':float(withheld),'dvz_net':float(net),
-               'dvz_review_note':'Payslip tax calculated from reviewed attendance and approved tax slabs.'})
+               'dvz_review_note': ('Fixed monthly FBR withholding override; annual liability remains slab-based.'
+                                  if fixed_amount is not None else
+                                  'FBR tax uses salary after explicit unpaid absence and approved tax slabs.')})
             slip._dvz_put_input('DVZ_FBR', withheld, 'Pakistan FBR Income Tax (PKR)')
 
     def action_dvz_configure_salary_structure(self):

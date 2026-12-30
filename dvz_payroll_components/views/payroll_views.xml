@@ -180,6 +180,10 @@
                         </list>
                     </field></page><page name="dvz_payroll_fbr_page" string="FBR Tax" groups="hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager" invisible="dvz_nationality_code != 'PK'">
                         <field name="dvz_nationality_code" invisible="1" />
+                        <group string="FBR Tax Deduction">
+                            <field name="dvz_fbr_tax_method" />
+                            <field name="dvz_fbr_fixed_monthly_tax" invisible="dvz_fbr_tax_method != 'fixed'" required="dvz_fbr_tax_method == 'fixed'" />
+                        </group>
                         <group string="Monthly Tax Calculation (Preview)">
                             <group>
                                 <field name="dvz_fbr_monthly_gross_preview" readonly="1" />

@@ -6,7 +6,7 @@ No additional payslip page, payroll batch, or independent salary calculation mod
 from decimal import Decimal
 from odoo import api, models, _
 from odoo.exceptions import UserError
-from .tax_math import money, progressive_tax, monthly_withholding
+from .tax_math import money, progressive_tax, monthly_withholding, fbr_withholding_override
 from .payroll import dvz_employee_version_wage
 
 # Control entries are balances/parameters, not salary earnings.
@@ -154,7 +154,10 @@ class PayslipNativeInputs(models.Model):
                     return amounts[code]
                 return Decimal(str(getattr(slip, OPENING[code], 0) or 0))
 
-            gross = taxable = basic
+            # Keep full BASIC as the existing reference for percentage inputs;
+            # only the current taxable/gross salary preview is reduced for absence.
+            paid_basic, tax_payable_days = slip._dvz_fbr_paid_basic(basic, period)
+            gross = taxable = paid_basic
             allowances = deductions = Decimal('0')
             configured = self.env['dvz.payroll.component'].search([('active', '=', True)])
             by_code = {c.code: c for c in configured}
@@ -204,15 +207,20 @@ class PayslipNativeInputs(models.Model):
             annual = money(previous_salary - exempt + opening('DVZ_YTD_TAXABLE') + taxable * remaining)
             annual_tax = progressive_tax(annual, year._get_brackets())
             prior_withheld = opening('DVZ_OPEN_WITHHELD') + opening('DVZ_YTD_WITHHELD')
-            withheld = monthly_withholding(annual_tax, prior_withheld, remaining)
+            fixed_amount = slip.employee_id._dvz_fixed_fbr_amount()
+            withheld = fbr_withholding_override(
+                monthly_withholding(annual_tax, prior_withheld, remaining), fixed_amount)
             # Opening tax LIABILITY remains informational and is not subtracted twice.
             slip.write({
                 'dvz_tax_year_id': year.id, 'dvz_period_days': period,
-                'dvz_payable_days': float(paid), 'dvz_gross': float(money(gross)),
+                'dvz_payable_days': float(tax_payable_days), 'dvz_gross': float(money(gross)),
+                'dvz_full_basic': float(basic), 'dvz_prorated_basic': float(paid_basic),
                 'dvz_allowances': float(money(allowances)), 'dvz_deductions': float(money(deductions)),
                 'dvz_taxable': float(taxable), 'dvz_annual_tax': float(annual_tax),
                 'dvz_tax_amount': float(withheld), 'dvz_net': float(money(gross - deductions - withheld)),
-                'dvz_review_note': 'Tax preview assumes native contract wage. Check actual BASIC and configured component proration before approval.',
+                'dvz_review_note': ('Fixed monthly FBR withholding override; annual liability remains slab-based.'
+                                    if fixed_amount is not None else
+                                    'Tax uses native contract wage after explicit unpaid absence. Check configured component proration.'),
             })
             slip._dvz_put_input('DVZ_FBR', withheld, 'Pakistan FBR Income Tax (PKR)')
 

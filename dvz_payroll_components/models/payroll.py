@@ -5,7 +5,7 @@ from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
-from .tax_math import money, progressive_tax, monthly_withholding, medical_divisor_tax_base
+from .tax_math import money, progressive_tax, monthly_withholding, medical_divisor_tax_base, fbr_withholding_override
 
 
 def dvz_employee_version_wage(employee, payroll_date=None, version=None):
@@ -357,6 +357,41 @@ class DvzPayrollEmployee(models.Model):
         string='Medical Divisor', default=1.10, digits=(16, 4),
         help='Default 1.10. Enable the separate checkbox to use this spreadsheet calculation.')
 
+    dvz_fbr_tax_method = fields.Selection([
+        ('automatic', 'Automatic (FBR Slabs)'),
+        ('fixed', 'Fixed Monthly Tax'),
+    ], string='FBR Tax Method', required=True, default='automatic',
+        groups='hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager',
+        help='Automatic uses the approved FBR slabs. Fixed replaces the calculated monthly withholding with the amount below.')
+    dvz_fbr_fixed_monthly_tax = fields.Float(
+        string='Fixed Monthly Tax (PKR)', digits=(16, 2), default=0.0,
+        groups='hr.group_hr_manager,base.group_system,dvz_payroll_components.group_dvz_payroll_tax_manager',
+        help='Authorized monthly withholding override, not an extra deduction. It is not prorated for unpaid leave; review statutory liability and reconciliation separately.')
+
+    @api.constrains('dvz_fbr_tax_method', 'dvz_fbr_fixed_monthly_tax')
+    def _dvz_check_fixed_fbr_tax(self):
+        for employee in self.sudo():
+            amount = Decimal(str(employee.dvz_fbr_fixed_monthly_tax or 0))
+            if not amount.is_finite() or amount < 0:
+                raise ValidationError(_('Fixed monthly FBR tax must be a finite, non-negative amount.'))
+            if employee.dvz_fbr_tax_method == 'fixed':
+                try:
+                    fbr_withholding_override(0, amount)
+                except ValueError as exc:
+                    raise ValidationError(_(str(exc))) from exc
+
+    def _dvz_fixed_fbr_amount(self):
+        """Read the manager-only setting for payroll computation, PK only."""
+        self.ensure_one()
+        # Payroll officers may compute a payslip without access to edit tax settings.
+        employee = self.sudo()
+        if employee.country_id.code == 'PK' and employee.dvz_fbr_tax_method == 'fixed':
+            try:
+                return fbr_withholding_override(0, employee.dvz_fbr_fixed_monthly_tax)
+            except ValueError as exc:
+                raise UserError(_(str(exc))) from exc
+        return None
+
     dvz_fbr_monthly_gross_preview = fields.Float(
         string='Monthly Gross Salary (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True)
     dvz_fbr_monthly_pf_preview = fields.Float(
@@ -365,7 +400,7 @@ class DvzPayrollEmployee(models.Model):
         string='Monthly Adjusted Taxable Salary (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True)
     dvz_fbr_monthly_tax_preview = fields.Float(
         string='Estimated Monthly FBR Tax (PKR)', compute='_compute_dvz_fbr_annual_preview', readonly=True,
-        help='Annual tax divided by 12 for comparison only. Actual payslip withholding uses approved slabs, previous withholding and remaining payroll periods.')
+        help='Automatic: annual estimate divided by 12. Fixed: configured monthly withholding. Actual automatic payslips use approved slabs, previous withholding and remaining payroll periods.')
 
     dvz_fbr_annual_gross_preview = fields.Float(
         string='Annual Salary (12-Month Estimate, PKR)',
@@ -381,7 +416,8 @@ class DvzPayrollEmployee(models.Model):
         compute='_compute_dvz_fbr_annual_preview', readonly=True,
         help='Illustrative annual tax on the adjusted taxable preview using approved FBR tax-year slabs; 0 if no approved slabs apply. Actual payslip withholding is calculated separately.')
 
-    @api.depends('dvz_pf_enabled', 'dvz_pf_percent', 'dvz_medical_divisor_enabled', 'dvz_medical_divisor')
+    @api.depends('dvz_pf_enabled', 'dvz_pf_percent', 'dvz_medical_divisor_enabled', 'dvz_medical_divisor',
+                 'country_id', 'dvz_fbr_tax_method', 'dvz_fbr_fixed_monthly_tax')
     def _compute_dvz_fbr_annual_preview(self):
         for employee in self:
             try:
@@ -410,7 +446,9 @@ class DvzPayrollEmployee(models.Model):
                 except ValueError:
                     annual_tax = 0.0
             employee.dvz_fbr_annual_tax_preview = round(annual_tax, 2)
-            employee.dvz_fbr_monthly_tax_preview = round(annual_tax / 12.0, 2)
+            fixed_amount = employee._dvz_fixed_fbr_amount()
+            employee.dvz_fbr_monthly_tax_preview = (
+                float(fixed_amount) if fixed_amount is not None else round(annual_tax / 12.0, 2))
 
 
 

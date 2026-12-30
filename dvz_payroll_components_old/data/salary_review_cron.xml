@@ -1,0 +1,11 @@
+<odoo>
+  <record id="ir_cron_dvz_salary_review_activation" model="ir.cron">
+    <field name="name">Payroll: Activate Approved Salary Reviews</field>
+    <field name="model_id" ref="model_dvz_employee_salary_review"/>
+    <field name="state">code</field>
+    <field name="code">model._cron_activate_salary_reviews()</field>
+    <field name="interval_number">1</field>
+    <field name="interval_type">days</field>
+    <field name="active" eval="True"/>
+  </record>
+</odoo>

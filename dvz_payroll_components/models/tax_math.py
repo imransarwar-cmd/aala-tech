@@ -62,3 +62,29 @@ def medical_divisor_tax_base(taxable_before_medical, pf_contribution, divisor, e
     if divisor < Decimal('1.00') or divisor > Decimal('10.00'):
         raise ValueError('Medical divisor must be between 1.00 and 10.00')
     return max(Decimal('0.00'), money((taxable - money(pf_contribution)) / divisor))
+
+
+def salary_after_unpaid_leave(wage, period_days, absent_days):
+    """Subtract only explicit unpaid leave from the monthly salary.
+
+    Use calendar days, matching the existing ABSENT salary deduction policy.
+    Paid leave, public holidays, weekends and missing attendance are not
+    implicitly treated as absences. Round the deduction once.
+    """
+    period = Decimal(str(period_days))
+    absent = Decimal(str(absent_days))
+    basic = money(wage)
+    if (not period.is_finite() or not absent.is_finite()
+            or period <= 0 or absent < 0 or absent > period or basic < 0):
+        raise ValueError('Unpaid absence must be between zero and payroll period days.')
+    return money(basic - money(basic * absent / period))
+
+
+def fbr_withholding_override(calculated, fixed_amount=None):
+    """Use the authorized fixed withholding instead of, never in addition to, tax."""
+    if fixed_amount is None:
+        return money(calculated)
+    amount = Decimal(str(fixed_amount))
+    if not amount.is_finite() or amount <= 0 or money(amount) <= 0:
+        raise ValueError('Fixed FBR withholding must be greater than zero.')
+    return money(amount)
