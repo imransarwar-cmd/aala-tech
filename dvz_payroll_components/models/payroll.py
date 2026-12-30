@@ -380,8 +380,13 @@ class DvzPayrollEmployee(models.Model):
                 except ValueError as exc:
                     raise ValidationError(_(str(exc))) from exc
 
-    def _dvz_fixed_fbr_amount(self):
-        """Read the manager-only setting for payroll computation, PK only."""
+    def _dvz_fixed_fbr_amount(self, for_preview=False):
+        """Read the manager-only tax setting; allow unfinished form previews.
+
+        Employee onchange runs before the user can enter the fixed amount.
+        Saving the record and calculating payroll still require a positive
+        amount; only the read-only form estimate may temporarily show zero.
+        """
         self.ensure_one()
         # Payroll officers may compute a payslip without access to edit tax settings.
         employee = self.sudo()
@@ -389,6 +394,8 @@ class DvzPayrollEmployee(models.Model):
             try:
                 return fbr_withholding_override(0, employee.dvz_fbr_fixed_monthly_tax)
             except ValueError as exc:
+                if for_preview:
+                    return Decimal('0.00')
                 raise UserError(_(str(exc))) from exc
         return None
 
@@ -446,7 +453,7 @@ class DvzPayrollEmployee(models.Model):
                 except ValueError:
                     annual_tax = 0.0
             employee.dvz_fbr_annual_tax_preview = round(annual_tax, 2)
-            fixed_amount = employee._dvz_fixed_fbr_amount()
+            fixed_amount = employee._dvz_fixed_fbr_amount(for_preview=True)
             employee.dvz_fbr_monthly_tax_preview = (
                 float(fixed_amount) if fixed_amount is not None else round(annual_tax / 12.0, 2))
 

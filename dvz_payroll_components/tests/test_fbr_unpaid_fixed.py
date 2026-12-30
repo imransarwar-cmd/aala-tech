@@ -183,6 +183,45 @@ class TestFbrUnpaidFixed(unittest.TestCase):
         with self.assertRaises(FakeError):
             slip._dvz_calculate_employee_fbr()
 
+    def test_onchange_fixed_mode_before_entering_amount(self):
+        emp = Slip().employee_id
+        self.assertIsNone(emp._dvz_fixed_fbr_amount(for_preview=True))
+        emp.dvz_fbr_tax_method = 'fixed'
+        self.assertEqual(emp._dvz_fixed_fbr_amount(for_preview=True), Decimal('0.00'))
+        # Actual payroll must still reject invalid, incomplete fixed settings.
+        with self.assertRaises(FakeError):
+            emp._dvz_fixed_fbr_amount()
+        emp.dvz_fbr_fixed_monthly_tax = 500
+        self.assertEqual(emp._dvz_fixed_fbr_amount(for_preview=True), Decimal('500.00'))
+        self.assertEqual(emp._dvz_fixed_fbr_amount(), Decimal('500.00'))
+        emp.dvz_fbr_tax_method = 'automatic'
+        self.assertIsNone(emp._dvz_fixed_fbr_amount(for_preview=True))
+
+    def test_employee_profile_preview_onchange_recomputes_without_error(self):
+        emp = Slip().employee_id
+        # The onchange recomputes the profile fields rather than saving the record.
+        employees = Records([emp])
+        employees.env = {'dvz.fbr.tax.year': SimpleNamespace(search=lambda *args, **kw: False)}
+        compute = method('models/payroll.py', '_compute_dvz_fbr_annual_preview',
+                         fields=SimpleNamespace(Date=SimpleNamespace(
+                             context_today=lambda employee: date(2026, 11, 30))))
+        emp.dvz_fbr_tax_method = 'fixed'
+        emp.dvz_fbr_fixed_monthly_tax = 0
+        compute(employees)
+        self.assertEqual(emp.dvz_fbr_monthly_tax_preview, 0)
+        emp.dvz_fbr_fixed_monthly_tax = 750
+        compute(employees)
+        self.assertEqual(emp.dvz_fbr_monthly_tax_preview, 750)
+
+    def test_fixed_preview_while_editing_invalid_amount(self):
+        emp = Slip(fixed=500).employee_id
+        for amount in (0, -1, float('nan'), float('inf')):
+            with self.subTest(amount=amount):
+                emp.dvz_fbr_fixed_monthly_tax = amount
+                self.assertEqual(emp._dvz_fixed_fbr_amount(for_preview=True), Decimal('0.00'))
+                with self.assertRaises(FakeError):
+                    emp._dvz_fixed_fbr_amount()
+
     def test_non_pk_no_fixed_override(self):
         emp = Slip(fixed=500).employee_id
         emp.country_id.code = 'SA'
