@@ -37,14 +37,33 @@ def normalize_search(arch):
 
 
 def stock_column_defaults(arch):
-    """Apply only to the stock report after optional valuation modules extend it."""
+    """Keep native Stock valuation columns visible and retain their widgets."""
     if arch.tag != 'list' or 'dvz_stock_grid' not in arch.get('class', '').split():
         return
     for node in arch.findall('field'):
-        if node.get('name') == 'avg_cost':
-            node.set('string', 'Valuation Unit Cost')
+        name = node.get('name')
+        if name == 'avg_cost':
+            node.set('string', 'Unit Cost')
+            node.set('optional', 'show')
+        elif name == 'total_value':
+            node.set('string', 'Total Value')
+            node.set('optional', 'show')
+            node.set('sum', 'Total Value')
+        elif name == 'uom_id':
+            node.set('optional', 'show')
+        elif name == 'dvz_po_average':
+            node.set('string', 'Purchase Avg. Cost')
             node.set('optional', 'hide')
-        if node.get('name') in {'uom_id', 'total_value', 'value_svl', 'stock_value',
-                                 'total_stock_value', 'dvz_buffer_qty', 'dvz_history_link'} or (
-                node.get('string') == 'Total Value'):
+        elif name in {'value_svl', 'stock_value', 'total_stock_value',
+                      'dvz_buffer_qty', 'dvz_history_link'}:
             node.set('optional', 'hide')
+        if name in {'inventory_reserved_qty', 'free_qty', 'incoming_qty', 'outgoing_qty',
+                    'virtual_available', 'dvz_buffer_qty', 'dvz_alloc_project_ids',
+                    'dvz_alloc_customer_ids', 'dvz_history_link', 'dvz_po_average', 'dvz_po_basis'}:
+            previous = node.get('column_invisible')
+            hidden = "context.get('to_date', False)"
+            node.set('column_invisible', f"({previous}) or ({hidden})" if previous else hidden)
+    for button in arch.xpath("//header/button[@name='action_dvz_manual_reserve' or @name='action_dvz_apply_po_average' or @string='Export Inventory Excel']"):
+        previous = button.get('invisible')
+        hidden = "context.get('to_date', False)"
+        button.set('invisible', f"({previous}) or ({hidden})" if previous else hidden)

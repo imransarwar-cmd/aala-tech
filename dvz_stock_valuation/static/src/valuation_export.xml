@@ -1,0 +1,12 @@
+<templates xml:space="preserve">
+    <t t-name="dvz_stock_valuation.NativeExport" t-inherit="web.ListView" t-inherit-mode="extension">
+        <xpath expr="//Layout/*[1]" position="before">
+            <div t-if="dvzShowValuationExport" class="d-flex justify-content-end px-3 py-1">
+                <button type="button" class="btn btn-secondary" t-on-click="dvzExportValuation"
+                        title="Export selected products or all matching Stock products, including Group By subtotals">
+                    <i class="fa fa-download me-1"/>Export Valuation
+                </button>
+            </div>
+        </xpath>
+    </t>
+</templates>

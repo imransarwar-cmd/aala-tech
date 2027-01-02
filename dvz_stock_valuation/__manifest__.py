@@ -1,1 +1,19 @@
-{'name':'DigitalVizta Stock Valuation Analysis','version':'19.0.1.0.0','author':'DigitalVizta','license':'LGPL-3','depends':['stock_account','purchase_stock','dvz_product_classification'],'data':['security/ir.model.access.csv','views/report.xml'],'installable':True}
+{
+    'name': 'Stock Valuation',
+    'version': '19.0.1.3.0',
+    'summary': 'Extend Odoo Stock reporting with valuation grouping and Excel export',
+    'author': 'DigitalVizta',
+    'website': 'https://digitalvizta.net/',
+    'category': 'Inventory/Inventory',
+    'license': 'LGPL-3',
+    'depends': ['stock_account', 'purchase_stock', 'dvz_product_classification', 'dvz_stock_workspace', 'web'],
+    'external_dependencies': {'python': ['xlsxwriter']},
+    'data': ['security/ir.model.access.csv', 'views/report.xml', 'views/native_stock.xml'],
+    'assets': {
+        'web.assets_backend': [
+            'dvz_stock_valuation/static/src/valuation_export.js',
+            'dvz_stock_valuation/static/src/valuation_export.xml',
+        ],
+    },
+    'installable': True,
+}

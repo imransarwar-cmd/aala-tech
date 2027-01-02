@@ -1,0 +1,43 @@
+<odoo>
+    <!-- No new stock list/form/action or date wizard: inherit the real Stock report. -->
+    <record id="native_stock_valuation_columns" model="ir.ui.view">
+        <field name="name">product.product.stock.valuation.columns</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <xpath expr="//list/field[@name='display_name']" position="after">
+                <field name="dvz_stock_cost_method" optional="hide" readonly="1" groups="stock.group_stock_manager"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="native_stock_valuation_search" model="ir.ui.view">
+        <field name="name">product.product.stock.valuation.search</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="dvz_stock_cost_method" groups="stock.group_stock_manager"/>
+                <separator/>
+                <filter name="dvz_valuation_standard" string="Standard Price"
+                        domain="[('dvz_stock_cost_method','=','standard')]" groups="stock.group_stock_manager"/>
+                <filter name="dvz_valuation_average" string="Average Cost (AVCO)"
+                        domain="[('dvz_stock_cost_method','=','average')]" groups="stock.group_stock_manager"/>
+                <filter name="dvz_valuation_fifo" string="FIFO"
+                        domain="[('dvz_stock_cost_method','=','fifo')]" groups="stock.group_stock_manager"/>
+                <separator/>
+                <group>
+                    <filter name="dvz_valuation_group_method" string="Costing Method"
+                            context="{'group_by':'dvz_stock_cost_method'}" groups="stock.group_stock_manager"/>
+                    <filter name="dvz_valuation_group_category" string="Product Category"
+                            context="{'group_by':'categ_id'}"/>
+                    <filter name="dvz_valuation_group_uom" string="Unit of Measure"
+                            context="{'group_by':'uom_id'}"/>
+                    <filter name="dvz_valuation_group_lot" string="Valuation by Lot/Serial"
+                            context="{'group_by':'lot_valuated'}" groups="stock.group_stock_manager"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

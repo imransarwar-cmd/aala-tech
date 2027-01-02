@@ -1,0 +1,28 @@
+/** @odoo-module **/
+
+import { ListController } from "@web/views/list/list_controller";
+import { patch } from "@web/core/utils/patch";
+
+patch(ListController.prototype, {
+    get dvzShowValuationExport() {
+        // The field is only present on the native Stock list and allowed for
+        // inventory managers, not on the normal product catalog.
+        return this.props.resModel === "product.product" &&
+            this.model.root &&
+            this.archInfo?.columns?.some(column => column.name === "dvz_stock_cost_method");
+    },
+    async dvzExportValuation() {
+        const root = this.model.root;
+        const grouping = (root.groupBy ?? root.config?.groupBy ?? this.env.searchModel?.groupBy ?? [])
+            .map(group => typeof group === "string" ? group : group.fieldName ?? group.name)
+            .filter(Boolean);
+        const selected = (root.selection || []).map(record => record.resId).filter(Number.isInteger);
+        const selectedIds = root.isDomainSelected || !selected.length ? null : selected;
+        const result = await this.env.services.orm.call(
+            "product.product", "dvz_export_native_stock_valuation",
+            [root.domain, grouping, selectedIds],
+            {context: root.context}
+        );
+        await this.env.services.action.doAction(result);
+    },
+});

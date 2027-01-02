@@ -21,7 +21,7 @@ class TestStockWorkspace(TransactionCase):
         self.assertEqual(tree.xpath("//field[@name='free_qty']/@string"),['Spare Qty'])
         self.assertEqual(len(tree.xpath("//header/button[@name='action_dvz_manual_reserve']")),1)
         self.assertFalse(tree.xpath("//header/button[starts-with(@name, 'action_dvz_by_')]"))
-        for name in ("dvz_history_link", "dvz_buffer_qty", "uom_id"):
+        for name in ("dvz_history_link", "dvz_buffer_qty"):
             self.assertTrue(tree.xpath("//field[@name=$n][@optional='hide']", n=name))
         self.assertFalse(tree.xpath("//button[@name='action_dvz_history']"))
         search=view('stock.product_search_form_view_stock_report','search')
@@ -172,7 +172,7 @@ class TestStockWorkspace(TransactionCase):
         arch = ET.fromstring(products.get_view(
             view_id=self.env.ref('stock.product_product_stock_tree').id, view_type='list')['arch'])
         for field, mode in [('display_name','hide'), ('dvz_description','show'),
-                            ('dvz_po_average','show'), ('avg_cost','hide')]:
+                            ('dvz_po_average','hide'), ('avg_cost','show'), ('total_value','show'), ('uom_id','show')]:
             self.assertEqual(arch.xpath('//list/field[@name=$name]/@optional', name=field), [mode])
         product = products.create({'name':'DVZ test switch','default_code':'DVZ-A900','is_storable':True})
         self.assertEqual(product.dvz_description, 'DVZ test switch')
