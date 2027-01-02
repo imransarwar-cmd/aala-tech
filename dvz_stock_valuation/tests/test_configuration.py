@@ -1,0 +1,51 @@
+from lxml import etree
+from odoo.tests import tagged
+from odoo.tests.common import TransactionCase
+
+
+@tagged('post_install', '-at_install')
+class TestStockValuationConfiguration(TransactionCase):
+    def test_report_defaults_do_not_change_costing(self):
+        company = self.env.company
+        before = company.cost_method
+        wizard = self.env['dvz.stock.valuation.configuration'].create({
+            'company_cost_method': 'fifo' if before != 'fifo' else 'average',
+            'report_method': 'average',
+            'report_group': 'department_system_brand',
+        })
+        wizard.action_save_report_defaults()
+        self.assertEqual(company.cost_method, before)
+        self.assertEqual(company.dvz_valuation_report_method, 'average')
+        self.assertEqual(company.dvz_valuation_report_group, 'department_system_brand')
+        again = wizard.create({})
+        self.assertEqual(again.report_method, 'average')
+        self.assertEqual(again.report_group, 'department_system_brand')
+        self.assertEqual(again.company_cost_method, before)
+        action = again.action_open_stock()
+        self.assertEqual(action['res_model'], 'product.product')
+        self.assertIn((self.env.ref('stock.product_product_stock_tree').id, 'list'),
+                      [tuple(view) for view in action['views']])
+        self.assertEqual(action['context']['search_default_dvz_valuation_average'], 1)
+        self.assertEqual(action['context']['allowed_company_ids'], [company.id])
+        self.assertEqual(action['context']['group_by'],
+                         ['dvz_product_department_id', 'dvz_product_system_id', 'dvz_product_brand_id'])
+        self.assertEqual(company.cost_method, before)
+        self.assertEqual(again.action_open_product_categories()['res_model'], 'product.category')
+
+    def test_default_all_methods_and_no_group(self):
+        wizard = self.env['dvz.stock.valuation.configuration'].create({
+            'report_method': 'all', 'report_group': 'none'})
+        action = wizard.action_open_stock()
+        self.assertNotIn('group_by', action['context'])
+        for method in ('standard', 'average', 'fifo'):
+            self.assertNotIn('search_default_dvz_valuation_' + method, action['context'])
+
+    def test_configuration_view(self):
+        view = self.env.ref('dvz_stock_valuation.stock_valuation_configuration_form')
+        result = self.env['dvz.stock.valuation.configuration'].get_view(view_id=view.id, view_type='form')
+        arch = etree.fromstring(result['arch'])
+        for name in ('company_cost_method', 'report_method', 'report_group'):
+            self.assertEqual(len(arch.xpath("//field[@name=$name]", name=name)), 1)
+        self.assertEqual(len(arch.xpath("//button[@name='action_apply_costing_method'][@confirm]")), 1)
+        self.assertEqual(self.env.ref('dvz_stock_valuation.stock_valuation_configuration_menu').parent_id,
+                         self.env.ref('stock.menu_stock_config_settings'))

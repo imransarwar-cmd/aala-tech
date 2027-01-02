@@ -1,0 +1,71 @@
+<odoo>
+    <record id="stock_workspace" model="ir.ui.view">
+        <field name="name">product.product.dvz.workspace.stock</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="dvz_inventory_report.stock_report_classification_list"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="class" add="dvz_stock_grid" separator=" "/>
+            </xpath>
+            <xpath expr="//list/field[@name='display_name']" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </xpath>
+            <xpath expr="//list/field[@name='display_name']" position="after">
+                <field name="dvz_description" string="Descriptions" optional="show" readonly="1"/>
+                <field name="dvz_po_average" string="Avg. Cost" optional="show" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
+                <field name="dvz_po_basis" optional="hide" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
+                <field name="dvz_alloc_project_ids" string="Project" readonly="1" widget="many2many_tags" optional="hide" options="{'no_create':True}"/>
+                <field name="dvz_alloc_customer_ids" string="Customer" readonly="1" widget="many2many_tags" optional="hide" options="{'no_create':True}"/>
+                <field name="dvz_history_link" string="Reservations" widget="dvz_history_link" optional="hide" readonly="1" groups="stock.group_stock_user"/>
+            </xpath>
+            <xpath expr="//list/header" position="inside">
+                <button name="action_dvz_apply_po_average" type="object" string="Update Product Cost"
+                        groups="stock.group_stock_manager"
+                        confirm="Update the selected products' Cost from fully received PO lines in this company? This can revalue inventory. FIFO, lot-valued products and missing or zero averages are skipped."/>
+                <button name="action_dvz_manual_reserve" type="object" string="Manual Reserve" class="dvz_stock_action btn-primary" icon="fa-lock" display="always" groups="stock.group_stock_user"/>
+            </xpath>
+            <xpath expr="//list/field[@name='dvz_product_department_id']" position="attributes"><attribute name="string">Department</attribute></xpath>
+            <xpath expr="//list/field[@name='dvz_product_system_id']" position="attributes"><attribute name="string">System</attribute></xpath>
+            <xpath expr="//list/field[@name='dvz_product_brand_id']" position="attributes"><attribute name="string">Brand</attribute></xpath>
+            <xpath expr="//list/field[@name='inventory_reserved_qty']" position="attributes">
+                <attribute name="string">Reserved Qty</attribute>
+                <attribute name="decoration-warning">inventory_reserved_qty &gt; 0</attribute>
+            </xpath>
+            <xpath expr="//list/field[@name='inventory_reserved_qty']" position="after">
+                <field name="dvz_buffer_qty" string="Buffer Qty" optional="hide" readonly="1" groups="stock.group_stock_user"/>
+            </xpath>
+            <xpath expr="//list/field[@name='free_qty']" position="attributes">
+                <attribute name="string">Spare Qty</attribute>
+                <attribute name="decoration-danger">free_qty &lt; 0</attribute>
+                <attribute name="decoration-success">free_qty &gt; 0</attribute>
+                <attribute name="decoration-bf">free_qty != 0</attribute>
+            </xpath>
+
+        </field>
+    </record>
+    <record id="stock_search" model="ir.ui.view">
+        <field name="name">product.product.dvz.workspace.search</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="dvz_product_department_id" string="Department"/>
+                <field name="dvz_product_system_id" string="System"/>
+                <field name="dvz_product_brand_id" string="Brand"/>
+                <separator/>
+                <filter name="dvz_ws_nonzero" string="Non-zero On Hand"
+                        domain="['|', ('qty_available', '&gt;', 0), ('qty_available', '&lt;', 0)]"/>
+                <separator/>
+                <filter name="dvz_ws_missing" string="Missing Classification"
+                        domain="['|','|',('dvz_product_department_id','=',False),('dvz_product_system_id','=',False),('dvz_product_brand_id','=',False)]"/>
+                <group>
+                    <filter name="dvz_ws_department" string="Department" context="{'group_by':'dvz_product_department_id'}"/>
+                    <filter name="dvz_ws_system" string="System" context="{'group_by':'dvz_product_system_id'}"/>
+                    <filter name="dvz_ws_brand" string="Brand" context="{'group_by':'dvz_product_brand_id'}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

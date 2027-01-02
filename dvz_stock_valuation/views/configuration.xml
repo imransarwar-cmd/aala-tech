@@ -1,0 +1,52 @@
+<odoo>
+    <record id="stock_valuation_configuration_form" model="ir.ui.view">
+        <field name="name">dvz.stock.valuation.configuration.form</field>
+        <field name="model">dvz.stock.valuation.configuration</field>
+        <field name="arch" type="xml">
+            <form string="Stock Valuation">
+                <header>
+                    <button name="action_save_report_defaults" type="object" string="Save Report Defaults" class="btn-primary"/>
+                    <button name="action_open_stock" type="object" string="Open Stock"/>
+                    <button name="action_open_product_categories" type="object" string="Product Categories"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1>Stock Valuation</h1></div>
+                    <group>
+                        <field name="company_id" readonly="1" force_save="1"/>
+                        <field name="can_change_cost_method" invisible="1"/>
+                    </group>
+                    <group string="Inventory Valuation">
+                        <field name="company_cost_method" widget="radio" readonly="not can_change_cost_method"/>
+                        <div colspan="2" class="text-muted">
+                            Native Odoo default for product categories without an override. Existing category overrides are preserved.
+                        </div>
+                        <button name="action_apply_costing_method" type="object"
+                                string="Apply Costing Method" class="btn-secondary"
+                                invisible="not can_change_cost_method" colspan="2"
+                                confirm="Change the actual company costing method? This can affect inventory valuation and accounting. Product category overrides are preserved. Continue only after accounting review and staging testing."/>
+                        <div colspan="2" class="text-muted" invisible="can_change_cost_method">
+                            A settings administrator must apply actual company costing changes.
+                        </div>
+                    </group>
+                    <group string="Stock Report Defaults">
+                        <field name="report_method" widget="radio"/>
+                        <field name="report_group"/>
+                        <div colspan="2" class="text-muted">
+                            Applies when opening Stock from this screen. These report filters do not change inventory valuation. Use Inventory at Date on the existing Stock report for historical valuation.
+                        </div>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="stock_valuation_configuration_action" model="ir.actions.act_window">
+        <field name="name">Stock Valuation</field>
+        <field name="res_model">dvz.stock.valuation.configuration</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="stock_valuation_configuration_form"/>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="stock_valuation_configuration_menu" name="Stock Valuation"
+              parent="stock.menu_stock_config_settings" action="stock_valuation_configuration_action"
+              groups="stock.group_stock_manager" sequence="86"/>
+</odoo>
