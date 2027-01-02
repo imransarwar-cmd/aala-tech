@@ -57,3 +57,9 @@ class TestCrmDashboard(TransactionCase):
         self.env["crm.lead"].with_user(self.seller).dvz_dashboard_snapshot()
         self.lead.invalidate_recordset()
         self.assertEqual(self.lead.write_date, before)
+
+    def test_crm_default_landing_action(self):
+        root = self.env.ref("crm.crm_menu_root")
+        dashboard = self.env.ref("dvz_crm_dashboard.action_dashboard")
+        self.assertEqual(root.action, dashboard)
+        self.assertEqual(self.env.ref("dvz_crm_dashboard.menu_dashboard").sequence, 0)

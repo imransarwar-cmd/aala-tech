@@ -1,5 +1,5 @@
 # DVZ Aala Tech CRM Dashboard — Odoo 19
-Version 19.0.1.1.0 | DigitalVizta | digitalvizta.net
+Version 19.0.1.1.1 | DigitalVizta | digitalvizta.net
 
 ## Purpose
 A small **read-only dashboard** based on the supplied Aala Tech V4 local-practice design: navy navigation, team workload bars, four color-coded metrics, queues, filtered inquiry table, and responsive layout. It reads **crm.lead** directly, not dvz.estimation.rfq. It creates no additional business model, sequence, record rules, database demo records, or automated writing process. All access is under the actual Odoo user and active company (including company-less shared CRM records). No impersonation or development-user switch.
@@ -8,10 +8,18 @@ A small **read-only dashboard** based on the supplied Aala Tech V4 local-practic
 1. Back up and use an Odoo 19 staging branch.
 2. Extract this ZIP. Copy the single dvz_crm_dashboard folder into your existing custom addons repository; do not replace the other modules.
 3. Commit/push, update Apps List, find **DVZ Aala Tech CRM Dashboard**, Install.
-4. Open CRM > Dashboard. The account must already have a CRM salesperson/manager group and CRM permissions.
+4. Open the CRM app; the dashboard is now the default landing action. The Dashboard menu is also first in CRM. The existing CRM Pipeline and other menus remain available. The account must already have a CRM salesperson/manager group and CRM permissions.
 5. For upgrades: `odoo-bin -d DATABASE -u dvz_crm_dashboard --stop-after-init`. Restart and refresh Odoo assets if needed.
 
 Dependencies: crm, web only. Existing dvz_crm_ext, dvz_crm_project_lines, and dvz_crm_security are respected where installed. The dashboard adapts to the actual field metadata at runtime. It does not require the estimation addons.
+
+## R1.1 — style compilation repair and CRM landing page
+The backend asset now loads plain, flattened dashboard.css instead of dashboard.scss. The previous CSS min() calls with mixed units may be interpreted by the Sass compiler as incompatible units. No dashboard SCSS is registered or included. The layout, palette, charts and demo data are retained. The native CRM root menu action is set to the Dashboard client action; all existing child menus remain.
+
+Upgrade steps: replace the dvz_crm_dashboard folder completely (delete the obsolete dashboard.scss), push the new revision, upgrade dvz_crm_dashboard, and then regenerate frontend assets if Odoo still serves the old bundle. Use developer mode > Regenerate Assets Bundles, or restart the server and perform a module upgrade from the staging shell:
+    odoo-bin -d DATABASE -u dvz_crm_dashboard --stop-after-init
+
+The addon source and archive pass static validation; an Odoo instance is not available here for server-side asset bundle validation. If the compilation issue persists, inspect the first stylesheet filename and line in the Odoo server log or browser console.
 
 ## Demo mode and graphical preview (R1)
 Open CRM > Dashboard and select **Demo data**. The dashboard switches to a self-contained practice dataset with 26 fictional records, numbered 8201-01 through 8226-01, following the supplied LOCAL-PRACTICE.html. The first four project names are Crescent Tower, Palm Offices, Atrium Hotel and West Park. These use the reference customer and display names; remaining projects and timing are invented for demonstration. Practice date is 27 December 2026, as in the source HTML. Staff names are labels only — there are no demo logins or actual CRM lead inserts. Select **Live CRM** to return to real CRM data.

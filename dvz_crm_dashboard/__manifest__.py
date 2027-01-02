@@ -1,6 +1,6 @@
 {
     "name": "DVZ Aala Tech CRM Dashboard",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.1.1",
     "summary": "Aala Tech CRM V4 dashboard using live CRM leads and opportunities",
     "author": "DigitalVizta",
     "website": "https://digitalvizta.net",
@@ -14,7 +14,7 @@
             "dvz_crm_dashboard/static/src/chart_data.js",
             "dvz_crm_dashboard/static/src/dashboard.js",
             "dvz_crm_dashboard/static/src/dashboard.xml",
-            "dvz_crm_dashboard/static/src/dashboard.scss",
+            "dvz_crm_dashboard/static/src/dashboard.css",
         ],
     },
     "installable": True,
