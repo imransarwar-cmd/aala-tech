@@ -44,6 +44,8 @@ class ValuationProductCost(models.Model):
             raise AccessError(_('Inventory and Purchase manager access is required.'))
         if not self or self.env.context.get('to_date'):
             raise UserError(_('Select products in the current stock report.'))
+        if len(self.env.companies) != 1:
+            raise UserError(_('Select one company before updating product costs.'))
         self.check_access('write')
         company = self.env.company
         products = self.with_context({}, allowed_company_ids=[company.id], lang=self.env.lang)

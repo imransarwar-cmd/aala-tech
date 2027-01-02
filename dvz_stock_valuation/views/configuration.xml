@@ -6,7 +6,7 @@
             <form string="Stock Valuation">
                 <header>
                     <button name="action_save_report_defaults" type="object" string="Save Report Defaults" class="btn-primary"/>
-                    <button name="action_open_stock" type="object" string="Open Stock"/>
+                    <button name="action_open_stock" type="object" string="Open Stock Valuation"/>
                     <button name="action_open_product_categories" type="object" string="Product Categories"/>
                 </header>
                 <sheet>
@@ -28,11 +28,11 @@
                             A settings administrator must apply actual company costing changes.
                         </div>
                     </group>
-                    <group string="Stock Report Defaults">
+                    <group string="Stock Valuation Report Defaults">
                         <field name="report_method" widget="radio"/>
                         <field name="report_group"/>
                         <div colspan="2" class="text-muted">
-                            Applies when opening Stock from this screen. These report filters do not change inventory valuation. Use Inventory at Date on the existing Stock report for historical valuation.
+                            Applies when opening Inventory → Reporting → Stock Valuation. These report filters do not change inventory valuation. Use Inventory at Date on that report for historical valuation.
                         </div>
                     </group>
                 </sheet>

@@ -34,4 +34,4 @@ class ResCompany(models.Model):
         REPORT_GROUPS, default='department_system_brand', required=True,
         string='Stock Valuation Report Group By',
         groups='stock.group_stock_manager',
-        help='Default grouping when Stock is opened from Stock Valuation configuration.')
+        help='Default grouping when the Stock Valuation report is opened.')

@@ -110,14 +110,14 @@ class TestNativeStockValuation(TransactionCase):
                 self.assertAlmostEqual(sum(r[-3] for r in rows), sum(products.mapped('total_value')), places=2)
                 self.assertTrue(all(r[-2] == [company.currency_id.id] for r in rows))
             arch = etree.fromstring(model.get_view(view_id=self.env.ref(
-                'stock.product_product_stock_tree').id, view_type='list')['arch'])
+                'dvz_stock_valuation.native_stock_valuation_columns').id, view_type='list')['arch'])
             self.assertTrue(arch.xpath('//list/field[@name="dvz_po_average"]/@sum'))
             self.assertTrue(arch.xpath('//list/field[@name="total_value"]/@sum'))
             self.assertFalse(arch.xpath('//list/field[@name="dvz_po_stock_value"]'))
 
     def test_native_view_and_export(self):
         arch = etree.fromstring(self.Product.get_view(view_id=self.env.ref(
-            'stock.product_product_stock_tree').id, view_type='list')['arch'])
+            'dvz_stock_valuation.native_stock_valuation_columns').id, view_type='list')['arch'])
         for name in ('avg_cost', 'total_value', 'dvz_stock_cost_method'):
             self.assertEqual(len(arch.xpath('//list/field[@name=$n]', n=name)), 1)
         self.assertEqual(arch.xpath('//list/field[@name="total_value"]/@optional'), ['show'])
@@ -145,3 +145,19 @@ class TestNativeStockValuation(TransactionCase):
         before = product.standard_price
         product.action_dvz_apply_po_average()
         self.assertEqual(product.standard_price, before)
+
+    def test_ordinary_stock_is_not_valuation(self):
+        arch = etree.fromstring(self.Product.get_view(view_id=self.env.ref(
+            'stock.product_product_stock_tree').id, view_type='list')['arch'])
+        for name in ('dvz_po_average', 'dvz_po_basis', 'dvz_stock_cost_method'):
+            self.assertFalse(arch.xpath('//list/field[@name=$n]', n=name))
+        self.assertFalse(arch.xpath('//list/header/button[@name="action_dvz_apply_po_average"]'))
+        self.assertTrue(arch.xpath('//list/header/button[@name="action_dvz_manual_reserve"]'))
+        for name in ('avg_cost', 'total_value', 'cost_method'):
+            for node in arch.xpath('//list/field[@name=$n]', n=name):
+                self.assertEqual(node.get('column_invisible'), 'True')
+                self.assertIsNone(node.get('optional'))
+        search = etree.fromstring(self.Product.get_view(view_id=self.env.ref(
+            'stock.product_search_form_view_stock_report').id, view_type='search')['arch'])
+        self.assertFalse(search.xpath('//filter[@name="dvz_valuation_group_method"]'))
+        self.assertTrue(search.xpath('//filter[@name="dvz_ws_nonzero"]'))

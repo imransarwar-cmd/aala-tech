@@ -3,14 +3,8 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools.safe_eval import safe_eval
 
 from ..models.stock import METHODS
-from ..models.configuration import REPORT_METHODS, REPORT_GROUPS, GROUP_FIELDS
-
-METHOD_FILTER = {
-    'standard': 'dvz_valuation_standard',
-    'average': 'dvz_valuation_average',
-    'fifo': 'dvz_valuation_fifo',
-}
-
+from ..models.configuration import REPORT_METHODS, REPORT_GROUPS
+from ..models.action import valuation_report_context
 
 class StockValuationConfiguration(models.TransientModel):
     _name = 'dvz.stock.valuation.configuration'
@@ -105,41 +99,9 @@ class StockValuationConfiguration(models.TransientModel):
 
     def action_open_stock(self):
         company = self._check_company()
-        stock_view = self.env.ref('stock.product_product_stock_tree')
-        search_view = self.env.ref('stock.product_search_form_view_stock_report')
-        # Preserve Odoo's real report action when it is a window action; the
-        # fallback still uses the same native Stock list/search and product form.
-        root = self.env.ref('stock.menu_warehouse_report')
-        native = self.env['ir.actions.act_window']
-        for menu in root.child_id:
-            action = menu.action
-            if (action and action._name == 'ir.actions.act_window'
-                    and action.res_model == 'product.product'
-                    and (action.view_id == stock_view or action.search_view_id == search_view
-                         or (stock_view.id, 'list') in action.views)):
-                native = action
-                break
-        if native:
-            result = native._get_action_dict()
-        else:
-            result = {
-                'type': 'ir.actions.act_window', 'name': _('Stock'),
-                'res_model': 'product.product', 'view_mode': 'list,form',
-                'views': [(stock_view.id, 'list'), (False, 'form')],
-                'search_view_id': (search_view.id, search_view.display_name),
-                'domain': [('is_storable', '=', True)],
-                'target': 'current',
-            }
-        context = self._native_context(result.get('context'))
-        context['allowed_company_ids'] = [company.id]
-        # Only select a visible native search filter. Opening the normal Stock
-        # menu is never globally restricted by these optional report defaults.
-        for name in METHOD_FILTER.values():
-            context.pop('search_default_' + name, None)
-        if self.report_method in METHOD_FILTER:
-            context['search_default_' + METHOD_FILTER[self.report_method]] = 1
-        context.pop('group_by', None)
-        if GROUP_FIELDS[self.report_group]:
-            context['group_by'] = GROUP_FIELDS[self.report_group]
-        result['context'] = context
+        result = self.env.ref(
+            'dvz_stock_valuation.stock_valuation_report_action')._get_action_dict()
+        result['context'] = valuation_report_context(
+            self._native_context(result.get('context')), company,
+            self.report_method, self.report_group)
         return result

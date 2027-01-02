@@ -145,7 +145,7 @@ def valuation_workbook(rows, grouping, *, currency, company, company_scope,
         ('Group totals', 'Nested parent and child subtotals describe the same inventory. Do not add across levels.'),
         ('Quantity', 'Mixed quantities and native unit costs are not added across products or units. Sum of Avg. Cost is the requested reference sum, not a valuation.'),
         ('Purchase average', 'Existing Avg. Cost is included for reference only. Native Total Value remains unchanged. Avg. Cost is blank for historical or multi-company scope.'),
-        ('Purchase scope', 'Existing Workspace quantity-weighted purchase average uses fully received PO lines accessible to the user; it is not native Odoo AVCO or FIFO.'),
+        ('Purchase scope', 'Existing quantity-weighted purchase average uses fully received PO lines accessible to the user; it is not native Odoo AVCO or FIFO.'),
 
         ('Accounting', 'Inventory valuation is not the posted General Ledger balance. Use native Accounting Inventory Valuation for reconciliation.'),
         ('Warehouse/ownership', 'Native Stock context and native valuation scope apply; company-wide valuation is the appropriate reconciliation basis.'),

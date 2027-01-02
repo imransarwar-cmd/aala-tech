@@ -5,10 +5,10 @@ import { patch } from "@web/core/utils/patch";
 
 patch(ListController.prototype, {
     get dvzShowValuationExport() {
-        // The field is only present on the native Stock list and allowed for
-        // inventory managers, not on the normal product catalog.
+        // The dedicated valuation list inherits Stock; ordinary Stock and
+        // the product catalog must not expose this additional export.
         return this.props.resModel === "product.product" &&
-            this.model.root &&
+            this.model.root?.context?.dvz_stock_valuation_report &&
             this.archInfo?.columns?.some(column => column.name === "dvz_stock_cost_method");
     },
     async dvzExportValuation() {

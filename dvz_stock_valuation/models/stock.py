@@ -77,7 +77,8 @@ class StockValuationProduct(models.Model):
     @api.model
     def _get_view(self, view_id=None, view_type='form', **options):
         arch, view = super()._get_view(view_id, view_type, **options)
-        if view_type == 'list' and arch.xpath("//list/field[@name='dvz_po_average']") and arch.xpath("//list/field[@name='dvz_stock_cost_method']"):
+        is_valuation_grid = 'dvz_valuation_grid' in arch.get('class', '').split()
+        if view_type == 'list' and is_valuation_grid:
             for node in arch.xpath("//list/field[@name='dvz_po_average']"):
                 node.set('string', 'Avg. Cost')
                 node.set('sum', 'Sum of Avg. Cost (reference only)')
@@ -88,6 +89,14 @@ class StockValuationProduct(models.Model):
                 node.set('string', 'Total Value')
                 node.set('optional', 'show')
                 node.set('sum', 'Total Value')
+        elif view_type == 'list' and 'dvz_stock_grid' in arch.get('class', '').split():
+            # Native accounting fields are still available to their original
+            # widgets/contexts. Hide them only on the ordinary workspace list.
+            for node in arch.xpath("//list/field"):
+                if node.get('name') in {'avg_cost', 'total_value', 'cost_method',
+                                        'value_svl', 'stock_value', 'total_stock_value'}:
+                    node.set('column_invisible', 'True')
+                    node.attrib.pop('optional', None)
         if view_type == 'search' and arch.xpath("//filter[@name='dvz_valuation_group_method']"):
             # The existing classification and Workspace addons already supply
             # most dimensions; retain their existing IDs, filters and favorites.

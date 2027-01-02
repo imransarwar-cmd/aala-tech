@@ -2,6 +2,18 @@
 
 Avg. Cost uses fully received confirmed PO lines accessible in the active company, across all dates and warehouses, per variant. Net received quantity must meet ordered quantity. Partially received and partially returned lines below that threshold are excluded. Net PO subtotals include discounts and exclude tax. Order currency rates and stock unit conversions are used. This excludes landed costs and invoice differences. This is a purchasing metric, separate from Odoo AVCO. Cost Basis on the product form explains zero values. Check individual variants for multi-variant products.
 
-The report never writes product costs on opening or upgrade. In Inventory → Reporting → Stock, select products, review Avg. Cost, then click Update Product Cost and confirm. Use a manager with both Purchase and Inventory manager rights, product write access and full PO visibility. A restricted view of PO lines may give an incomplete average. Test one product first and check its valuation history. The update writes standard_price in the current company through the ORM. Odoo can revalue stock. FIFO, individually valued lots, non-stockable items, unchanged prices, zero and missing averages are skipped. Subsequent receipts can change Odoo Cost. No scheduled overwrite is installed.
+The report never writes product costs on opening or upgrade. In Inventory → Reporting → Stock Valuation, select products, review Avg. Cost, then click Update Product Cost and confirm. Use a manager with both Purchase and Inventory manager rights, product write access and full PO visibility. A restricted view of PO lines may give an incomplete average. Test one product first and check its valuation history. The update writes standard_price in the current company through the ORM. Odoo can revalue stock. FIFO, individually valued lots, non-stockable items, unchanged prices, zero and missing averages are skipped. Subsequent receipts can change Odoo Cost. No scheduled overwrite is installed.
 
 The effective costing method is a backend filter/grouping facade; the native Cost Method remains available in the optional columns. Native Total Value is summed without substituting a purchase estimate. The native Unit Cost is optional (hidden by default).
+
+
+## Version 19.0.1.4.5
+- Inventory → Reporting → Stock Valuation opens an independent primary view derived from the existing Stock list and search view. It uses the same product records and native stock quantities and valuation, with purchase average, valuation groups and export confined to this report.
+- Inventory → Configuration → Stock Valuation controls the report defaults and company costing configuration as before.
+- The standard Stock list keeps its inventory and reservation functions. Cost columns are hidden from its column selector by the valuation addon; its original records and native fields are untouched.
+- Inventory at Date uses the installed Odoo 19 stock.quantity.history wizard; the valuation context routes the result back to the valuation list and search view. Normal Stock still uses the native date action.
+- Replaced the unsupported browser modifier function with context conditions that require only list indexing/comparison and boolean expressions. The cost-update operation additionally enforces single-company scope on the server.
+- The report opens for the current company. This avoids mixing currencies or company-dependent costing methods.
+
+## Deployment
+Use dvz_stock_workspace 19.0.1.4.3 (from the previous split package). If not installed yet, update both addon folders and upgrade both together. Otherwise, replace the valuation folder and upgrade only dvz_stock_valuation. Restart Odoo and refresh web assets. Back up and test in staging before production. Test both menus, current and historical views, filters, group totals and Excel export. No revaluation, inventory movement or product cost changes occur during upgrade.

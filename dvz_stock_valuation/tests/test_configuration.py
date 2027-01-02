@@ -23,7 +23,8 @@ class TestStockValuationConfiguration(TransactionCase):
         self.assertEqual(again.company_cost_method, before)
         action = again.action_open_stock()
         self.assertEqual(action['res_model'], 'product.product')
-        self.assertIn((self.env.ref('stock.product_product_stock_tree').id, 'list'),
+        self.assertTrue(action['context']['dvz_stock_valuation_report'])
+        self.assertIn((self.env.ref('dvz_stock_valuation.native_stock_valuation_columns').id, 'list'),
                       [tuple(view) for view in action['views']])
         self.assertEqual(action['context']['search_default_dvz_valuation_average'], 1)
         self.assertEqual(action['context']['allowed_company_ids'], [company.id])
@@ -49,3 +50,21 @@ class TestStockValuationConfiguration(TransactionCase):
         self.assertEqual(len(arch.xpath("//button[@name='action_apply_costing_method'][@confirm]")), 1)
         self.assertEqual(self.env.ref('dvz_stock_valuation.stock_valuation_configuration_menu').parent_id,
                          self.env.ref('stock.menu_stock_config_settings'))
+
+    def test_separate_valuation_menu_and_history(self):
+        menu = self.env.ref('dvz_stock_valuation.stock_valuation_report_menu')
+        self.assertEqual(menu.parent_id, self.env.ref('stock.menu_warehouse_report'))
+        action = menu.action._get_action_dict()
+        list_view = self.env.ref('dvz_stock_valuation.native_stock_valuation_columns')
+        search_view = self.env.ref('dvz_stock_valuation.native_stock_valuation_search')
+        self.assertEqual(list_view.mode, 'primary')
+        self.assertEqual(search_view.mode, 'primary')
+        self.assertIn((list_view.id, 'list'), [tuple(view) for view in action['views']])
+        self.assertTrue(action['context']['dvz_stock_valuation_report'])
+        from odoo import fields
+        wizard = self.env['stock.quantity.history'].with_context(
+            dvz_stock_valuation_report=True).create({'inventory_datetime': fields.Datetime.now()})
+        result = wizard.open_at_date()
+        self.assertTrue(result['context']['to_date'])
+        self.assertTrue(result['context']['dvz_stock_valuation_report'])
+        self.assertIn((list_view.id, 'list'), [tuple(view) for view in result['views']])
