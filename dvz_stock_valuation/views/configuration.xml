@@ -32,7 +32,7 @@
                         <field name="report_method" widget="radio"/>
                         <field name="report_group"/>
                         <div colspan="2" class="text-muted">
-                            Applies when opening Inventory → Reporting → Stock Valuation. These report filters do not change inventory valuation. Use Inventory at Date on that report for historical valuation.
+                            Applies when using Open Stock Valuation from this configuration. The Reporting menu opens an ungrouped list. These report filters do not change inventory valuation. Use Inventory at Date on that report for historical valuation.
                         </div>
                     </group>
                 </sheet>

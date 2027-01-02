@@ -17,3 +17,7 @@ The effective costing method is a backend filter/grouping facade; the native Cos
 
 ## Deployment
 Use dvz_stock_workspace 19.0.1.4.3 (from the previous split package). If not installed yet, update both addon folders and upgrade both together. Otherwise, replace the valuation folder and upgrade only dvz_stock_valuation. Restart Odoo and refresh web assets. Back up and test in staging before production. Test both menus, current and historical views, filters, group totals and Excel export. No revaluation, inventory movement or product cost changes occur during upgrade.
+
+
+## Version 19.0.1.4.6 — report loading
+The Reporting menu now opens a standard window action with a plain literal context, an explicit list view binding and no forced grouping or costing filter. The action does not override the global action-loading API. The list and search views explicitly inherit the installed Workspace views, and the stock dashboard is suppressed only on Stock Valuation to avoid extra background requests. The existing company-specific method and grouping preferences still apply when using Open Stock Valuation from the Configuration screen. The ordinary Stock action is unchanged. For official single-company valuation, select only the intended company before opening the menu; the configuration button explicitly uses its selected company. No stock balances, accounting values or product costs are modified by the update.

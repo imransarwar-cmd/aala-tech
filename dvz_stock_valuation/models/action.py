@@ -1,6 +1,4 @@
-"""Report action scoped to this addon; never modify the normal Stock action."""
-from odoo import models
-from odoo.tools.safe_eval import safe_eval
+"""Build the context for the explicit configuration Open Stock Valuation button."""
 
 from .configuration import GROUP_FIELDS
 
@@ -25,25 +23,3 @@ def valuation_report_context(context, company, method, group):
         context['group_by'] = GROUP_FIELDS[group]
     return context
 
-
-class StockValuationAction(models.Model):
-    _inherit = 'ir.actions.act_window'
-
-    def _get_action_dict(self):
-        result = super()._get_action_dict()
-        action = self.env.ref('dvz_stock_valuation.stock_valuation_report_action',
-                              raise_if_not_found=False)
-        if not action or self.id != action.id:
-            return result
-        context = result.get('context') or {}
-        if isinstance(context, str):
-            context = safe_eval(context, {'uid': self.env.uid, 'context': dict(self.env.context)})
-        company = self.env.company
-        # This reporting menu is limited to inventory managers. Do not read
-        # restricted company preferences for other users, even with a stale URL.
-        manager = self.env.user.has_group('stock.group_stock_manager')
-        result['context'] = valuation_report_context(
-            context, company,
-            company.dvz_valuation_report_method if manager else 'all',
-            company.dvz_valuation_report_group if manager else 'none')
-        return result

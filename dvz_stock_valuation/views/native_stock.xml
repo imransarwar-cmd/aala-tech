@@ -3,7 +3,7 @@
     <record id="native_stock_valuation_columns" model="ir.ui.view">
         <field name="name">product.product.stock.valuation.columns</field>
         <field name="model">product.product</field>
-        <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+        <field name="inherit_id" ref="dvz_stock_workspace.stock_workspace"/>
         <field name="mode">primary</field>
         <field name="priority">110</field>
         <field name="active" eval="True"/>
@@ -20,6 +20,7 @@
         <field name="name">product.product.stock.purchase.average.footer</field>
         <field name="model">product.product</field>
         <field name="inherit_id" ref="native_stock_valuation_columns"/>
+        <field name="mode">extension</field>
         <field name="priority">101</field>
         <field name="active" eval="True"/>
         <field name="arch" type="xml">
@@ -43,7 +44,7 @@
     <record id="native_stock_valuation_search" model="ir.ui.view">
         <field name="name">product.product.stock.valuation.search</field>
         <field name="model">product.product</field>
-        <field name="inherit_id" ref="stock.product_search_form_view_stock_report"/>
+        <field name="inherit_id" ref="dvz_stock_workspace.stock_search"/>
         <field name="mode">primary</field>
         <field name="priority">110</field>
         <field name="active" eval="True"/>
@@ -80,6 +81,13 @@
         <field name="domain">[('is_storable', '=', True)]</field>
         <field name="context">{'dvz_stock_valuation_report': True, 'search_default_dvz_ws_nonzero': 1}</field>
         <field name="target">current</field>
+        <field name="limit" eval="80"/>
+    </record>
+    <record id="stock_valuation_report_action_list" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="native_stock_valuation_columns"/>
+        <field name="act_window_id" ref="stock_valuation_report_action"/>
     </record>
     <menuitem id="stock_valuation_report_menu" name="Stock Valuation"
               parent="stock.menu_warehouse_report" action="stock_valuation_report_action"

@@ -1,4 +1,5 @@
 from lxml import etree
+from odoo.tools.safe_eval import safe_eval
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -60,7 +61,16 @@ class TestStockValuationConfiguration(TransactionCase):
         self.assertEqual(list_view.mode, 'primary')
         self.assertEqual(search_view.mode, 'primary')
         self.assertIn((list_view.id, 'list'), [tuple(view) for view in action['views']])
-        self.assertTrue(action['context']['dvz_stock_valuation_report'])
+        context = action['context']
+        if isinstance(context, str):
+            context = safe_eval(context)
+        self.assertTrue(context['dvz_stock_valuation_report'])
+        self.assertNotIn('group_by', context)
+        self.assertNotIn('search_default_dvz_valuation_average', context)
+        self.assertEqual(list_view.inherit_id, self.env.ref('dvz_stock_workspace.stock_workspace'))
+        self.assertEqual(search_view.inherit_id, self.env.ref('dvz_stock_workspace.stock_search'))
+        self.assertEqual(menu.action.view_id, list_view)
+        self.assertEqual(menu.action.search_view_id, search_view)
         from odoo import fields
         wizard = self.env['stock.quantity.history'].with_context(
             dvz_stock_valuation_report=True).create({'inventory_datetime': fields.Datetime.now()})
