@@ -1,6 +1,6 @@
 {
     'name': 'Stock Valuation',
-    'version': '19.0.1.4.8',
+    'version': '19.0.1.4.9',
     'summary': 'Separate Stock Valuation report using inherited Odoo Stock views, configuration, grouping and Excel export',
     'author': 'DigitalVizta',
     'website': 'https://digitalvizta.net/',

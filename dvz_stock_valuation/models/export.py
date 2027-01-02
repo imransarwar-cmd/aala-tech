@@ -1,4 +1,4 @@
-"""Export native Stock report values using the exact live search scope."""
+"""Export Stock report values using the exact live search scope."""
 import base64
 import io
 from collections import defaultdict
@@ -9,7 +9,7 @@ import xlsxwriter
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from .stock import METHODS, METHOD_FIELD
+from .stock import METHODS, METHOD_FIELD, REPORT_VALUE_FIELD
 
 GROUP_FIELDS = {
     'dvz_product_department_id': ('Department', 'dvz_product_department_id'),
@@ -38,15 +38,16 @@ def group_key(row, field):
 
 def grouped_values(rows, grouping):
     """Aggregate nested group paths, preserving identity for duplicate names."""
-    groups = defaultdict(lambda: [0, 0.0, 0.0])
+    groups = defaultdict(lambda: [0, 0.0, 0.0, 0.0])
     for row in rows:
         path = []
         for field in grouping:
             path.append(group_key(row, field))
             subtotal = groups[tuple(path)]
             subtotal[0] += 1
-            subtotal[1] += row['total_value']
+            subtotal[1] += row[REPORT_VALUE_FIELD]
             subtotal[2] += row.get('dvz_po_average') or 0.0
+            subtotal[3] += row['total_value']
     return groups
 
 
@@ -62,10 +63,9 @@ def valuation_workbook(rows, grouping, *, currency, company, company_scope,
     subtotal = wb.add_format({'bold': True, 'num_format': '#,##0.00######', 'top': 1})
     ws = wb.add_worksheet('Stock Valuation')
     headers = ['Department', 'System', 'Brand', 'Product Code', 'Product',
-               'Product Category', 'Costing Method', 'On Hand', 'Unit', 'Reserved Qty',
-               'Free to Use', 'Incoming', 'Outgoing', 'Forecasted',
-               'Unit Cost', 'Total Value', 'Currency', 'Valuation by Lot/Serial',
-               'Avg. Cost']
+               'Product Category', 'Costing Method', 'Avg. Cost', 'On Hand', 'Total Value',
+               'Unit', 'Reserved Qty', 'Free to Use', 'Incoming', 'Outgoing', 'Forecasted',
+               'Native Unit Cost', 'Native Valuation', 'Currency', 'Valuation by Lot/Serial']
     ws.write_row(0, 0, headers, header)
 
     def display(row, field):
@@ -75,29 +75,33 @@ def valuation_workbook(rows, grouping, *, currency, company, company_scope,
         current = [None] * 5 if at_date else [
             row['qty_available'] - row['free_qty'], row['free_qty'],
             row['incoming_qty'], row['outgoing_qty'], row['virtual_available']]
+        displayed_cost = row['avg_cost'] if at_date else row.get('dvz_po_average')
         ws.write_row(i, 0, [
             display(row, 'dvz_product_department_id'), display(row, 'dvz_product_system_id'),
             display(row, 'dvz_product_brand_id'), row['default_code'] or '', row['display_name'],
             display(row, 'categ_id'), dict(METHODS).get(row['cost_method'], ''),
-            row['qty_available'], display(row, 'uom_id'), *current,
-            row['avg_cost'], row['total_value'], currency, 'Yes' if row['lot_valuated'] else 'No',
-            row.get('dvz_po_average') if include_purchase else None,
+            displayed_cost, row['qty_available'], row[REPORT_VALUE_FIELD], display(row, 'uom_id'),
+            *current, row['avg_cost'], row['total_value'], currency,
+            'Yes' if row['lot_valuated'] else 'No',
         ])
-        for j, val in [(7, row['qty_available']), (14, row['avg_cost']), (15, row['total_value'])]:
-            ws.write_number(i, j, val, amount)
-        if include_purchase and row.get('dvz_po_average') is not None:
-            ws.write_number(i, 18, row['dvz_po_average'], amount)
-        for j, val in enumerate(current, 9):
+        for j, val in [(7, displayed_cost), (8, row['qty_available']),
+                       (9, row[REPORT_VALUE_FIELD]), (16, row['avg_cost']),
+                       (17, row['total_value'])]:
+            if val is not None:
+                ws.write_number(i, j, val, amount)
+        for j, val in enumerate(current, 11):
             if val is not None:
                 ws.write_number(i, j, val, amount)
     final = len(rows) + 1
-    grand_total = sum(row['total_value'] for row in rows)
+    grand_total = sum(row[REPORT_VALUE_FIELD] for row in rows)
+    native_total = sum(row['total_value'] for row in rows)
     po_avg_sum = sum(row.get('dvz_po_average') or 0.0 for row in rows)
-    ws.write(final, 14, 'TOTAL VALUE', header)
-    ws.write_number(final, 15, grand_total, subtotal)
-    ws.write(final, 16, currency)
+    ws.write(final, 6, 'TOTAL VALUE', header)
     if include_purchase:
-        ws.write_number(final, 18, po_avg_sum, subtotal)
+        ws.write_number(final, 7, po_avg_sum, subtotal)
+    ws.write_number(final, 9, grand_total, subtotal)
+    ws.write_number(final, 17, native_total, subtotal)
+    ws.write(final, 18, currency)
     ws.freeze_panes(1, 5)
     ws.autofilter(0, 0, len(rows), len(headers) - 1)
     ws.set_column(0, len(headers) - 1, 19)
@@ -106,17 +110,19 @@ def valuation_workbook(rows, grouping, *, currency, company, company_scope,
 
     summary = wb.add_worksheet('Group Summary')
     labels = [GROUP_FIELDS[g][0] for g in grouping]
-    summary.write_row(0, 0, ['Level', *labels, 'Products', 'Total Value', 'Currency', 'Sum of Avg. Cost'], header)
+    summary.write_row(0, 0, ['Level', *labels, 'Products', 'Total Value', 'Currency',
+                             'Sum of Avg. Cost', 'Native Valuation'], header)
     groups = grouped_values(rows, grouping)
     sorted_paths = sorted(groups, key=lambda path: tuple(str(label).casefold() for _, label in path))
     for i, path in enumerate(sorted_paths, 1):
-        count, value, po_sum = groups[path]
+        count, value, po_sum, native_value = groups[path]
         cells = [label for _, label in path] + [''] * (len(grouping) - len(path))
         summary.write_row(i, 0, [len(path), *cells, count, value, currency,
-                                 po_sum if include_purchase else None])
+                                 po_sum if include_purchase else None, native_value])
         summary.write_number(i, len(grouping) + 2, value, amount)
         if include_purchase:
             summary.write_number(i, len(grouping) + 4, po_sum, amount)
+        summary.write_number(i, len(grouping) + 5, native_value, amount)
         # Nested subtotals can be collapsed with the standard Excel outline.
         summary.set_row(i, None, None, {'level': min(len(path) - 1, 7)})
     final = len(sorted_paths) + 1
@@ -125,10 +131,11 @@ def valuation_workbook(rows, grouping, *, currency, company, company_scope,
     summary.write(final, len(grouping) + 3, currency)
     if include_purchase:
         summary.write_number(final, len(grouping) + 4, po_avg_sum, subtotal)
+    summary.write_number(final, len(grouping) + 5, native_total, subtotal)
     summary.freeze_panes(1, 1)
     summary.set_column(0, 0, 17)
     summary.set_column(1, len(grouping), 29)
-    summary.set_column(len(grouping) + 1, len(grouping) + 4, 24)
+    summary.set_column(len(grouping) + 1, len(grouping) + 5, 24)
     summary.outline_settings(symbols_below=False)
 
     info = wb.add_worksheet('Report Information')
@@ -139,12 +146,13 @@ def valuation_workbook(rows, grouping, *, currency, company, company_scope,
         ('Warehouse scope', warehouse), ('Inventory at Date (UTC)', str(at_date or 'Current Stock')),
         ('Exported at (UTC)', str(generated_at)), ('Grouping', ' > '.join(labels)),
         ('Unsupported groupings', ', '.join(skipped_groups) or 'None'),
-        ('Method', 'Native Odoo 19 avg_cost and total_value, with the original Stock view context.'),
+        ('Method', 'Current Total Value = displayed purchase Avg. Cost × native On Hand; historical Total Value = native date-context valuation.'),
         ('Historical stock', 'Reserved/free/incoming/outgoing/forecast quantities are blank when Inventory at Date is active.'),
         ('Scope', 'Selected rows, or all matching products if no selection. Native value uses the selected company currency.'),
         ('Group totals', 'Nested parent and child subtotals describe the same inventory. Do not add across levels.'),
         ('Quantity', 'Mixed quantities and native unit costs are not added across products or units. Sum of Avg. Cost is the requested reference sum, not a valuation.'),
-        ('Purchase average', 'Existing Avg. Cost is included for reference only. Native Total Value remains unchanged. Avg. Cost is blank for historical or multi-company scope.'),
+        ('Purchase average', 'Current Avg. Cost uses the existing purchase average; historical Avg. Cost uses native historical unit valuation. Native Valuation is separate and unchanged.'),
+        ('Multi-company caution', 'Current report estimates use the active company purchase average and the report-scope quantity. Select one company before valuing inventory.'),
         ('Purchase scope', 'Existing quantity-weighted purchase average uses fully received PO lines accessible to the user; it is not native Odoo AVCO or FIFO.'),
 
         ('Accounting', 'Inventory valuation is not the posted General Ledger balance. Use native Accounting Inventory Valuation for reconciliation.'),
@@ -183,10 +191,11 @@ class StockValuationExport(models.Model):
         at_date = self.env.context.get('to_date')
         fields_to_read = ['default_code', 'display_name', 'dvz_product_department_id',
                           'dvz_product_system_id', 'dvz_product_brand_id', 'categ_id', 'uom_id',
-                          'cost_method', 'lot_valuated', 'qty_available', 'avg_cost', 'total_value']
+                          'cost_method', 'lot_valuated', 'qty_available', 'avg_cost', 'total_value',
+                          REPORT_VALUE_FIELD]
         if not at_date:
             fields_to_read += ['free_qty', 'incoming_qty', 'outgoing_qty', 'virtual_available']
-        include_purchase = not at_date and len(companies) == 1
+        include_purchase = not at_date
         if include_purchase:
             fields_to_read += ['dvz_po_average']
         rows = []

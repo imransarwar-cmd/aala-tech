@@ -1,0 +1,158 @@
+<templates xml:space="preserve">
+<t t-name="dvz_crm_dashboard.Dashboard">
+ <div class="o_action dvz-crm-dashboard">
+  <header class="dcd-header">
+   <div class="dcd-inset dcd-topbar">
+    <div class="dcd-wordmark"><strong>AALA <span>TECH</span></strong><i/>CRM</div>
+    <nav aria-label="CRM navigation">
+     <button t-foreach="tabs" t-as="tab" t-key="tab.name" t-att-class="state.tab === tab.name ? 'active' : ''" t-on-click="() => this.setTab(tab.name)">
+      <i t-att-class="'fa ' + tab.icon" aria-hidden="true"/><span t-esc="tab.name"/>
+     </button>
+    </nav>
+    <div class="dcd-account"><span class="dcd-avatar" t-esc="initials"/><span t-esc="state.data.user"/></div>
+   </div>
+  </header>
+  <main class="dcd-inset dcd-main">
+   <div class="dcd-hero">
+    <div class="dcd-title">
+     <div class="dcd-profile"><b t-esc="state.data.user"/><span t-esc="state.data.company"/></div>
+     <h1 t-esc="title"/>
+    </div>
+    <div class="dcd-actions">
+     <div class="dcd-mode"><button t-att-class="!state.demo ? 'selected' : ''" t-on-click="() => state.demo &amp;&amp; this.toggleDemo()"><i class="fa fa-database"/> Live CRM</button><button t-att-class="state.demo ? 'selected' : ''" t-on-click="() => !state.demo &amp;&amp; this.toggleDemo()"><i class="fa fa-flask"/> Demo data</button></div>
+     <span class="dcd-date"><i class="fa fa-calendar-o"/> <t t-esc="state.data.today"/> · Saudi time</span>
+     <button t-on-click="reload" t-att-disabled="state.loading"><i class="fa fa-refresh"/> Refresh</button>
+     <button class="dcd-primary" t-on-click="openList" t-att-disabled="state.loading || !!state.error"><i class="fa fa-external-link"/> <t t-esc="state.demo ? 'Export sample' : 'Open CRM'"/></button>
+    </div>
+   </div>
+   <div t-if="state.demo" class="dcd-practice"><i class="fa fa-flask"/> LOCAL PRACTICE ONLY · Fictional records · No live CRM writes</div>
+   <div t-if="state.error" class="dcd-error" role="alert"><t t-esc="state.error"/> <button t-on-click="reload">Retry</button></div>
+   <div t-elif="state.loading &amp;&amp; !state.data.today" class="dcd-card dcd-empty">Loading CRM records…</div>
+   <t t-else="">
+    <section t-if="state.tab === 'Dashboard' || state.tab === 'Team'" class="dcd-summary">
+     <div class="dcd-card dcd-chart">
+      <div class="dcd-row"><h2>Department workload</h2><button class="dcd-link dcd-end" t-on-click="() => this.chooseFilter('open')"><t t-esc="state.data.open_count"/> open inquiries</button></div>
+      <div class="dcd-legend"><span><i class="dcd-bar0"/>Today or earlier</span><span><i class="dcd-bar1"/>Next workday</span><span><i class="dcd-bar2"/>Later or unset</span></div>
+      <div class="dcd-bars">
+       <button t-foreach="state.data.workload.slice(0, state.tab === 'Team' ? state.data.workload.length : 5)" t-as="team" t-key="team.id" class="dcd-bar-row" t-on-click="() => this.filterTeam(team.id)">
+        <span t-esc="team.label"/>
+        <span class="dcd-track">
+         <span t-foreach="team.parts" t-as="part" t-key="part_index" t-att-class="'dcd-segment dcd-bar'+part_index" t-att-style="'width:'+team.widths[part_index]+'%'" t-esc="team.widths[part_index] &gt; 12 ? part : ''"/>
+        </span><b t-esc="team.count"/>
+       </button>
+       <div t-if="!state.data.workload.length" class="dcd-empty">No open CRM inquiries in your scope.</div>
+      </div>
+      <small class="dcd-chart-foot"><t t-esc="state.demo ? 'Sample departments. Select a bar to view matching inquiries.' : 'Grouped by existing CRM / Presales Team. Select a bar to see records.'"/></small>
+     </div>
+     <div class="dcd-metrics">
+      <button t-foreach="state.data.cards" t-as="card" t-key="card.key" t-att-class="'dcd-card dcd-metric '+card.tone" t-att-disabled="card.value === null" t-on-click="() => this.chooseFilter(card.key)">
+       <span class="dcd-metric-label"><span class="dcd-symbol"><i t-att-class="'fa '+card.icon"/></span><t t-esc="card.label"/></span>
+       <strong t-esc="card.value === null ? '—' : card.value"/><small t-esc="card.sub"/>
+      </button>
+     </div>
+    </section>
+    <div t-if="state.tab === 'Dashboard' || state.tab === 'Team'" class="dcd-queues">
+     <button class="dcd-link" t-on-click="() => this.setTab('Reports')"><i class="fa fa-bar-chart"/> Open reports</button>
+     <button t-foreach="state.data.queues" t-as="q" t-key="q.key" t-on-click="() => this.chooseFilter(q.key)"><b t-esc="q.count"/> <t t-esc="q.label"/></button>
+    </div>
+    <section t-if="state.tab === 'Dashboard' || state.tab === 'Pipeline'" class="dcd-graphics">
+     <div class="dcd-card dcd-graphic-card">
+      <div class="dcd-row"><h2>CRM stage distribution</h2><small class="dcd-end">All active inquiries</small></div>
+      <div class="dcd-stage-chart">
+       <div class="dcd-donut" role="img" t-att-aria-label="'CRM stage distribution: '+stageGraphic.total+' inquiries'" t-att-style="'background:'+stageGraphic.gradient">
+        <div class="dcd-donut-inner"><strong t-esc="stageGraphic.total"/><small>Inquiries</small></div>
+       </div>
+       <div class="dcd-stage-legend">
+        <button t-foreach="stageGraphic.items" t-as="item" t-key="item.id === null ? &apos;other&apos; : item.id" class="dcd-stage-legend-row" t-att-disabled="item.id === null" t-on-click="() => this.chartFilter('stage',item.id)">
+         <i t-att-style="'background:'+item.color"/><span t-esc="item.label"/><b t-esc="item.count"/><small t-esc="item.percent+'%'"/>
+        </button>
+        <small t-if="!stageGraphic.items.length">No CRM records in your scope.</small>
+       </div>
+      </div>
+     </div>
+     <div class="dcd-card dcd-graphic-card">
+      <div class="dcd-row"><h2>Salesperson workload</h2><small class="dcd-end">Open inquiries · Top 5</small></div>
+      <div class="dcd-sales-chart">
+       <button t-foreach="salesGraphic" t-as="person" t-key="person.id" class="dcd-sales-row" t-on-click="() => this.chartFilter('sales',person.id)">
+        <span t-esc="person.label"/><span class="dcd-track"><i t-att-style="'width:'+person.width+'%;background:'+person.color"/></span><b t-esc="person.count"/>
+       </button>
+       <div t-if="!salesGraphic.length" class="dcd-empty">No open sales records.</div>
+      </div>
+     </div>
+    </section>
+    <div t-if="state.tab === 'Daily activity'" class="dcd-info">Existing CRM records with next activity due today or earlier. Open the record to manage its activities in Odoo.</div>
+    <div t-if="state.tab === 'Recent updates'" class="dcd-info">CRM records ordered by last modification. This is not a historical audit of field changes.</div>
+    <div class="dcd-card dcd-panel">
+     <div class="dcd-panel-top dcd-row">
+      <h2><t t-esc="state.tab === 'Pipeline' ? 'Open opportunities' : 'Inquiry register'"/> <small>(<t t-esc="state.data.total"/>)</small></h2>
+      <span t-if="state.loading" class="dcd-muted dcd-end">Refreshing…</span>
+      <button class="dcd-link dcd-end" t-on-click="openList" t-att-disabled="state.loading"><i class="fa fa-download"/> <t t-esc="state.demo ? 'Export sample CSV' : 'Open list / Export'"/></button>
+     </div>
+     <div class="dcd-filters">
+      <form class="dcd-search" t-on-submit.prevent="search">
+       <i class="fa fa-search"/><input aria-label="Search CRM records" placeholder="Search project, customer, quotation…" t-model="state.query"/><button type="submit">Search</button>
+      </form>
+      <select aria-label="Inquiry status" t-att-value="state.filter" t-on-change="(ev) => this.changeFilter('filter', ev)">
+       <option t-foreach="filterChoices" t-as="f" t-key="f[0]" t-att-value="f[0]" t-att-selected="state.filter === f[0]" t-esc="f[1]"/>
+      </select>
+      <select t-foreach="selectors" t-as="sel" t-key="sel[0]" t-att-aria-label="sel[1]" t-att-value="state[sel[0]]" t-on-change="(ev) => this.changeFilter(sel[0],ev)">
+       <option value="" t-esc="sel[1]"/>
+       <option t-foreach="state.data.options[sel[0]]" t-as="opt" t-key="opt.id" t-att-value="opt.id" t-att-selected="String(opt.id) === state[sel[0]]" t-esc="opt.label"/>
+      </select>
+      <select aria-label="Sort" t-att-value="state.sort" t-on-change="(ev) => this.changeFilter('sort',ev)">
+       <option value="recent">Recently updated</option><option value="due">Due date</option><option value="closing">Expected closing</option><option value="inquiry">Newest CRM</option>
+      </select>
+      <button t-on-click="reset">Clear</button>
+     </div>
+     <t t-if="state.tab === 'Reports'">
+      <div class="dcd-report">
+       <div class="dcd-row"><h2>CRM record count</h2><select class="dcd-end" aria-label="Group report" t-model="state.group">
+        <option value="stage_id">CRM stage</option><option value="user_id">Salesperson</option><option value="team_id">Presales team</option>
+       </select></div>
+       <div t-if="!reportRows.length" class="dcd-empty">No matching records.</div>
+       <button class="dcd-report-row" t-foreach="reportRows" t-as="r" t-key="r.id" t-on-click="() => this.drill(r)">
+        <span t-esc="r.label"/><span class="dcd-track"><span class="dcd-bar1" t-att-style="'width:'+100*r.count/Math.max(1,state.data.total)+'%'"/></span><b t-esc="r.count"/>
+       </button>
+      </div>
+     </t>
+     <div class="dcd-tracker-legend"><span><i/> Next working day</span><span class="dcd-danger">Red date: overdue</span><span><t t-esc="state.demo ? 'Practice stages · not live CRM stages' : 'CRM stages reflect your existing Odoo configuration'"/></span></div>
+     <div class="dcd-table-wrap">
+      <table>
+       <thead><tr><th>Project code / Project</th><th>Customer</th><th>Status</th><th>System / Brand</th><th>Activity</th><th>Salesperson</th><th>Presales</th><th>Inquiry date</th><th>CRM stage</th><th>Due date</th><th>Expected closing</th><th>Remarks</th></tr></thead>
+       <tbody>
+        <tr t-foreach="state.data.rows" t-as="row" t-key="row.id" t-att-class="row.archived ? 'dcd-archived' : row.next ? 'dcd-next' : ''">
+         <td><button class="dcd-record" t-on-click="() => this.detail(row)"><small t-esc="row.code"/><b t-esc="row.project"/></button></td>
+         <td t-esc="row.customer || '—'"/><td><span class="dcd-tag" t-esc="row.status || '—'"/></td>
+         <td><b t-esc="row.system || '—'"/><small t-esc="row.brand"/></td><td t-esc="row.activity || '—'"/>
+         <td t-esc="row.sales || 'Unassigned'"/><td t-esc="row.presales || '—'"/><td t-esc="row.inquiry || '—'"/>
+         <td><span class="dcd-tag dcd-stage" t-esc="row.stage || '—'"/></td>
+         <td t-att-class="row.overdue ? 'dcd-danger' : ''" t-esc="row.due || '—'"/><td t-esc="row.closing || '—'"/>
+         <td class="dcd-remarks"><t t-esc="row.remarks || '—'"/><small t-if="state.tab === 'Daily activity'">Follow-up: <t t-esc="row.followup || '—'"/></small><small t-if="state.tab === 'Recent updates'">Updated: <t t-esc="row.updated"/></small></td>
+        </tr>
+        <tr t-if="!state.data.rows.length"><td colspan="12" class="dcd-empty">No CRM records match the selected filters.</td></tr>
+       </tbody>
+      </table>
+     </div>
+     <div class="dcd-page dcd-row">
+      <small><t t-esc="state.data.total ? state.data.offset+1 : 0"/>–<t t-esc="Math.min(state.data.total,state.data.offset+state.data.limit)"/> of <t t-esc="state.data.total"/></small>
+      <button class="dcd-end" t-att-disabled="state.data.offset === 0 || state.loading" t-on-click="() => this.page(-1)"><i class="fa fa-chevron-left"/> Previous</button>
+      <button t-att-disabled="state.data.offset+state.data.limit &gt;= state.data.total || state.loading" t-on-click="() => this.page(1)">Next <i class="fa fa-chevron-right"/></button>
+     </div>
+    </div>
+    <footer><t t-esc="state.demo ? 'Practice data only · 27 December 2026 · No database changes' : 'Live Odoo CRM · Active company and shared records · Existing CRM access rights apply'"/></footer>
+   </t>
+  </main>
+  <div t-if="state.sampleDetail" class="dcd-scrim" t-on-click.self="closeSample">
+   <article class="dcd-modal" role="dialog" aria-modal="true" aria-label="Sample inquiry details">
+    <div class="dcd-row dcd-modal-head"><h2><t t-esc="state.sampleDetail.code"/> · <t t-esc="state.sampleDetail.project"/></h2><button class="dcd-end" t-on-click="closeSample" aria-label="Close"><i class="fa fa-times"/></button></div>
+    <div class="dcd-modal-body">
+     <div class="dcd-practice">Fictional practice record</div>
+     <dl><t t-foreach="[['Customer','customer'],['CRM stage','stage'],['Department','team'],['System','system'],['Brand','brand'],['Salesperson','sales'],['Presales','presales'],['Inquiry','inquiry'],['Due date','due'],['Expected closing','closing'],['Remarks','remarks']]" t-as="detail" t-key="detail[1]">
+      <dt t-esc="detail[0]"/><dd t-esc="state.sampleDetail[detail[1]] || '—'"/>
+     </t></dl>
+    </div>
+   </article>
+  </div>
+ </div>
+</t>
+</templates>

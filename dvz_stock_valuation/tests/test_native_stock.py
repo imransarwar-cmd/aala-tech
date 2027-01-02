@@ -1,6 +1,7 @@
 from lxml import etree
 from unittest.mock import patch
 from odoo import fields
+from odoo.tools import float_round
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -115,22 +116,52 @@ class TestNativeStockValuation(TransactionCase):
             self.assertTrue(arch.xpath('//list/field[@name="total_value"]/@sum'))
             self.assertFalse(arch.xpath('//list/field[@name="dvz_po_stock_value"]'))
 
+    def test_report_value_matches_purchase_average_and_preserves_native(self):
+        company = self.env.company
+        model = self.Product.with_context(allowed_company_ids=[company.id])
+        products = model.browse(self.products.ids)
+        original_costs = products.mapped('standard_price')
+        original_native = products.mapped('total_value')
+        costs = dict(zip(products.ids, (354.92, 136.27, 0.0)))
+        with patch.object(type(model), '_dvz_purchase_costs', autospec=True, return_value=costs):
+            products.invalidate_recordset(['dvz_po_average', 'dvz_po_basis', 'dvz_report_total_value'])
+            expected = [company.currency_id.round(
+                float_round(costs[p.id], precision_digits=2) * p.qty_available) for p in products]
+            self.assertEqual(products.mapped('dvz_report_total_value'), expected)
+            specs = ['dvz_report_total_value:sum', 'total_value:sum',
+                     'company_currency_id:array_agg_distinct', '__count']
+            for grouping in (['dvz_product_department_id'], ['dvz_stock_cost_method']):
+                rows = model._read_group(self.domain, grouping, specs)
+                self.assertAlmostEqual(sum(row[-4] for row in rows), sum(expected), places=2)
+                self.assertAlmostEqual(sum(row[-3] for row in rows), sum(original_native), places=2)
+                self.assertTrue(all(row[-2] == [company.currency_id.id] for row in rows))
+                self.assertTrue(model.web_read_group(domain=self.domain, groupby=grouping,
+                                                     aggregates=specs))
+            historical = products.with_context(to_date=fields.Datetime.now())
+            self.assertEqual(historical.mapped('dvz_report_total_value'),
+                             historical.mapped('total_value'))
+            self.assertEqual(products.mapped('total_value'), original_native)
+            self.assertEqual(products.mapped('standard_price'), original_costs)
+
     def test_native_view_and_export(self):
         arch = etree.fromstring(self.Product.get_view(view_id=self.env.ref(
             'dvz_stock_valuation.native_stock_valuation_columns').id, view_type='list')['arch'])
-        for name in ('avg_cost', 'total_value', 'dvz_stock_cost_method'):
+        for name in ('avg_cost', 'total_value', 'dvz_report_total_value', 'dvz_stock_cost_method'):
             self.assertEqual(len(arch.xpath('//list/field[@name=$n]', n=name)), 1)
-        for name in ('dvz_po_average', 'avg_cost', 'qty_available', 'total_value'):
+        for name in ('dvz_po_average', 'avg_cost', 'qty_available', 'dvz_report_total_value'):
             self.assertFalse(arch.xpath('//list/field[@name=$n]/@optional', n=name))
         names = [node.get('name') for node in arch.xpath('//list/field')]
         start = names.index('dvz_po_average')
         self.assertEqual(names[start:start + 4],
-                         ['dvz_po_average', 'avg_cost', 'qty_available', 'total_value'])
+                         ['dvz_po_average', 'avg_cost', 'qty_available', 'dvz_report_total_value'])
+        self.assertEqual(arch.xpath('//list/field[@name="total_value"]/@optional'), ['hide'])
+        self.assertNotEqual(arch.xpath('//list/field[@name="dvz_report_total_value"]/@widget'),
+                            ['stock_action_field'])
         self.assertEqual(arch.xpath('//list/field[@name="dvz_po_average"]/@column_invisible'),
                          ["context.get('to_date', False)"])
         self.assertEqual(arch.xpath('//list/field[@name="avg_cost"]/@column_invisible'),
                          ["not context.get('to_date', False)"])
-        for name in ('qty_available', 'total_value'):
+        for name in ('qty_available', 'dvz_report_total_value'):
             self.assertFalse(arch.xpath('//list/field[@name=$n]/@column_invisible', n=name))
         self.assertEqual(arch.xpath('//list/field[@name="dvz_stock_cost_method"]/@column_invisible'), ['True'])
         self.assertFalse(arch.xpath('//list/field[@name="dvz_stock_cost_method"]/@optional'))
@@ -159,7 +190,7 @@ class TestNativeStockValuation(TransactionCase):
     def test_ordinary_stock_is_not_valuation(self):
         arch = etree.fromstring(self.Product.get_view(view_id=self.env.ref(
             'stock.product_product_stock_tree').id, view_type='list')['arch'])
-        for name in ('dvz_po_average', 'dvz_po_basis', 'dvz_stock_cost_method'):
+        for name in ('dvz_po_average', 'dvz_po_basis', 'dvz_stock_cost_method', 'dvz_report_total_value'):
             self.assertFalse(arch.xpath('//list/field[@name=$n]', n=name))
         self.assertFalse(arch.xpath('//list/header/button[@name="action_dvz_apply_po_average"]'))
         self.assertTrue(arch.xpath('//list/header/button[@name="action_dvz_manual_reserve"]'))

@@ -27,3 +27,11 @@ The Export Valuation button uses the native Odoo control-panel additional-action
 
 ## Version 19.0.1.4.8 — valuation action menu
 Export Valuation no longer adds a separate toolbar or list-content button. It appears in the native gear menu beside Stock Valuation for all matching products, and in the native Actions dropdown when records are selected. Both use the existing active list controller to preserve selections, filters, grouping, company and date context. The entry is confined to the Stock Valuation list and users with the existing manager-only report marker; the export backend retains its own access enforcement. All other UI, columns, calculations and existing stock functionality are unchanged. Refresh web assets after upgrading.
+
+## Version 19.0.1.4.9 — correct reporting value
+
+- Current Stock Valuation shows the same Avg. Cost as before, followed by On Hand and Total Value. Total Value is a read-only, non-stored estimate: the displayed two-decimal purchase average multiplied by the existing on-hand quantity, rounded in the current company currency.
+- The native Odoo total_value field and all valuation logic remain intact. It is available as the optional hidden Native Valuation column and as a separate Excel column for reconciliation.
+- Inventory at Date uses native historical unit cost and historical total_value, not current purchase prices. Group totals and Excel use the same report values, while keeping the separate native valuations.
+- The current report/Excel estimate is based on the current company's PO average, even if a mixed-company quantity scope is selected. Select one active company for meaningful results. The estimate is not Odoo accounting valuation or an AVCO/FIFO computation.
+- No product prices, stock quantities, valuation history, accounting entries or other addon folders are modified by the upgrade. The existing explicit Update Product Cost action still requires user confirmation.

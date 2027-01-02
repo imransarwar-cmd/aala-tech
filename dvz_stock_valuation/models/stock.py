@@ -5,6 +5,7 @@ import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import float_round
 
 METHODS = [
     ('standard', 'Standard Price'),
@@ -14,7 +15,8 @@ METHODS = [
 METHOD_FIELD = 'dvz_stock_cost_method'
 VALUE_AGG = 'total_value:sum'
 PO_AVG_FIELD = 'dvz_po_average'
-SUM_AGGREGATES = {VALUE_AGG, f'{PO_AVG_FIELD}:sum'}
+REPORT_VALUE_FIELD = 'dvz_report_total_value'
+SUM_AGGREGATES = {VALUE_AGG, f'{PO_AVG_FIELD}:sum', f'{REPORT_VALUE_FIELD}:sum'}
 CURRENCY_FIELD = 'company_currency_id'
 # Odoo 19 automatically requests array_agg_distinct for the currency field
 # alongside a monetary sum in a grouped list. Native Stock computes both
@@ -32,13 +34,15 @@ def configure_valuation_columns(arch):
 
     Current stock shows the existing purchase average. Historical stock shows
     the native date-context unit valuation instead of today's purchase average.
-    No column is added, duplicated or given a new costing formula.
+    The current report estimate is separate from native valuation; historical
+    totals use the native historical value.
     """
     columns = {node.get('name'): node for node in arch.findall('field')}
     purchase = columns.get('dvz_po_average')
     historical = columns.get('avg_cost')
     quantity = columns.get('qty_available')
-    value = columns.get('total_value')
+    value = columns.get(REPORT_VALUE_FIELD)
+    native_value = columns.get('total_value')
     if purchase is not None:
         purchase.set('string', 'Avg. Cost')
         purchase.set('sum', 'Sum of Avg. Cost (reference only)')
@@ -58,6 +62,11 @@ def configure_valuation_columns(arch):
         value.set('sum', 'Total Value')
         value.attrib.pop('optional', None)
         value.attrib.pop('column_invisible', None)
+    if native_value is not None:
+        native_value.set('string', 'Native Valuation')
+        native_value.set('sum', 'Native Valuation')
+        native_value.set('optional', 'hide')
+        native_value.attrib.pop('column_invisible', None)
     if quantity is not None:
         # Both cost fields use mutually exclusive visibility. Whichever is
         # applicable is immediately followed by On Hand and Total Value.
@@ -78,6 +87,29 @@ class StockValuationProduct(models.Model):
         METHODS, string='Costing Method', compute='_compute_dvz_stock_cost_method',
         search='_search_dvz_stock_cost_method', groups='stock.group_stock_manager',
         help='Effective Odoo costing method for the selected company, not a separate costing setting.')
+
+    # Reporting only. Never write standard_price, stock, or Odoo total_value.
+    dvz_report_total_value = fields.Monetary(
+        string='Total Value', compute='_compute_dvz_report_total_value',
+        currency_field=CURRENCY_FIELD, groups='stock.group_stock_manager',
+        help='Current report: displayed purchase Avg. Cost multiplied by On Hand. '
+             'The purchase cost is for the current company; use one active company '
+             'for reliable valuation. This is a reporting estimate, not accounting '
+             'valuation. Inventory at Date uses native historical valuation.')
+
+    @api.depends('dvz_po_average', 'qty_available', 'total_value')
+    @api.depends_context('company', 'uid', 'to_date', 'warehouse_id', 'location',
+                         'allowed_company_ids', 'lot_id', 'owner_id', 'package_id', 'from_date')
+    def _compute_dvz_report_total_value(self):
+        historical = bool(self.env.context.get('to_date'))
+        currency = self.env.company.currency_id
+        for product in self:
+            if historical:
+                product.dvz_report_total_value = product.total_value
+            else:
+                # Match the two-decimal purchase average shown in the list.
+                unit_cost = float_round(product.dvz_po_average or 0.0, precision_digits=2)
+                product.dvz_report_total_value = currency.round(unit_cost * product.qty_available)
 
     @api.depends('cost_method')
     @api.depends_context('company')
@@ -109,7 +141,7 @@ class StockValuationProduct(models.Model):
         # Odoo normally marks non-stored monetary fields as non-aggregatable.
         # The backend extension below implements precisely this native sum.
         if attributes is None or 'aggregator' in attributes:
-            for field in ('total_value', PO_AVG_FIELD):
+            for field in ('total_value', PO_AVG_FIELD, REPORT_VALUE_FIELD):
                 if field in result:
                     result[field]['aggregator'] = 'sum'
         if METHOD_FIELD in result and self.env.user.has_group('stock.group_stock_manager') and (attributes is None or 'groupable' in attributes):
@@ -160,8 +192,8 @@ class StockValuationProduct(models.Model):
 
         All normal groups and other queries use Odoo's original ORM. A computed
         value cannot be SQL-summed or stored for multiple dates/warehouses;
-        group real accessible product IDs using Odoo, then sum their existing
-        native total_value in exactly the same context.
+        group real accessible product IDs using Odoo, then sum native valuation and report estimates
+        in exactly the same context.
         """
         groupby, aggregates = tuple(groupby), tuple(aggregates)
         special_method = METHOD_FIELD in groupby

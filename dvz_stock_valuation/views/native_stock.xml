@@ -29,6 +29,9 @@
                        groups="purchase.group_purchase_user,stock.group_stock_user"
                        sum="Sum of Avg. Cost (reference only)"
                        column_invisible="context.get('to_date', False)"/>
+                <field name="dvz_report_total_value" string="Total Value" readonly="1"
+                       groups="stock.group_stock_manager"
+                       sum="Total Value"/>
                 <field name="dvz_po_basis" optional="hide" readonly="1"
                        groups="purchase.group_purchase_user,stock.group_stock_user"
                        column_invisible="context.get('to_date', False)"/>
