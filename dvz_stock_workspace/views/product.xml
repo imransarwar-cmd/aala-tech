@@ -6,8 +6,6 @@
         <field name="priority">96</field>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='categ_id']" position="after">
-                <field name="dvz_po_average" string="Avg. Cost" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
-                <field name="dvz_po_basis" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
                 <field name="dvz_product_department_id" string="Department" options="{'no_create':True}"/>
                 <field name="dvz_product_system_id" string="System" domain="[('department_id','=',dvz_product_department_id)]" options="{'no_create':True}"/>
                 <field name="dvz_product_brand_id" string="Brand" options="{'no_create':True}"/>
@@ -21,8 +19,6 @@
         <field name="priority">96</field>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='categ_id']" position="after">
-                <field name="dvz_po_average" string="Avg. Cost" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
-                <field name="dvz_po_basis" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
                 <field name="dvz_product_department_id" string="Department" readonly="0"/>
                 <field name="dvz_product_system_id" string="System" readonly="0"/>
                 <field name="dvz_product_brand_id" string="Brand" readonly="0"/>

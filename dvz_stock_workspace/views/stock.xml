@@ -13,16 +13,11 @@
             </xpath>
             <xpath expr="//list/field[@name='display_name']" position="after">
                 <field name="dvz_description" string="Descriptions" optional="show" readonly="1"/>
-                <field name="dvz_po_average" string="Avg. Cost" optional="show" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
-                <field name="dvz_po_basis" optional="hide" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
                 <field name="dvz_alloc_project_ids" string="Project" readonly="1" widget="many2many_tags" optional="hide" options="{'no_create':True}"/>
                 <field name="dvz_alloc_customer_ids" string="Customer" readonly="1" widget="many2many_tags" optional="hide" options="{'no_create':True}"/>
                 <field name="dvz_history_link" string="Reservations" widget="dvz_history_link" optional="hide" readonly="1" groups="stock.group_stock_user"/>
             </xpath>
             <xpath expr="//list/header" position="inside">
-                <button name="action_dvz_apply_po_average" type="object" string="Update Product Cost"
-                        groups="stock.group_stock_manager"
-                        confirm="Update the selected products' Cost from fully received PO lines in this company? This can revalue inventory. FIFO, lot-valued products and missing or zero averages are skipped."/>
                 <button name="action_dvz_manual_reserve" type="object" string="Manual Reserve" class="dvz_stock_action btn-primary" icon="fa-lock" display="always" groups="stock.group_stock_user"/>
             </xpath>
             <xpath expr="//list/field[@name='dvz_product_department_id']" position="attributes"><attribute name="string">Department</attribute></xpath>

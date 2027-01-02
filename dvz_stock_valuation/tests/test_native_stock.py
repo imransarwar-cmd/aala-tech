@@ -1,4 +1,5 @@
 from lxml import etree
+from unittest.mock import patch
 from odoo import fields
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
@@ -55,14 +56,92 @@ class TestNativeStockValuation(TransactionCase):
                 ('dvz_stock_cost_method', '=', method)]).ids), set(expected.ids))
             self.assertAlmostEqual(value, sum(expected.mapped('total_value')), places=6)
 
+    def test_web_monetary_currency_aggregation(self):
+        # Regression: the real Odoo 19 grouped list requests a currency
+        # array alongside the monetary total. Both fields are non-stored.
+        currency_agg = 'company_currency_id:array_agg_distinct'
+        aggregates = ['total_value:sum', currency_agg, '__count']
+        for context in ({}, {'to_date': fields.Datetime.now()}):
+            products = self.products.with_context(**context)
+            model = self.Product.with_context(**context)
+            for groupby in (['dvz_product_department_id'], ['dvz_stock_cost_method'],
+                            ['dvz_product_department_id', 'dvz_stock_cost_method']):
+                rows = model._read_group(self.domain, groupby, aggregates)
+                self.assertEqual(sum(row[-1] for row in rows), len(products))
+                self.assertAlmostEqual(sum(row[-3] for row in rows),
+                                       sum(products.mapped('total_value')), places=6)
+                for row in rows:
+                    self.assertEqual(row[-2], [self.env.company.currency_id.id])
+                if len(groupby) == 1:
+                    formatted = model.formatted_read_group(self.domain, groupby, aggregates)
+                    self.assertAlmostEqual(sum(g['total_value:sum'] for g in formatted),
+                                           sum(products.mapped('total_value')), places=6)
+                    self.assertTrue(all(g[currency_agg] == [self.env.company.currency_id.id]
+                                        for g in formatted))
+                    # Exercise the actual RPC entry point with the same aggregate
+                    # specifications as the Odoo 19 web client.
+                    rpc = model.web_read_group(domain=self.domain, groupby=groupby,
+                                               aggregates=aggregates)
+                    self.assertTrue(rpc)
+            only_currency = model._read_group(self.domain, [], [currency_agg, '__count'])
+            self.assertEqual(only_currency, [([self.env.company.currency_id.id], len(products))])
+            # Preserve requested aggregate ordering and support empty data.
+            reverse = model._read_group(self.domain, [], [currency_agg, 'total_value:sum'])
+            self.assertEqual(reverse[0][0], [self.env.company.currency_id.id])
+            self.assertAlmostEqual(reverse[0][1], sum(products.mapped('total_value')), places=6)
+            empty = model._read_group([('id', 'in', [])], [], aggregates)
+            if empty:
+                self.assertEqual(empty[0][1], [])
+                self.assertEqual(empty[0][2], 0)
+
+    def test_existing_purchase_average_footer_groups(self):
+        company = self.env.company
+        model = self.Product.with_context(allowed_company_ids=[company.id])
+        products = model.browse(self.products.ids)
+        costs = dict(zip(products.ids, (10.0, 25.0, 40.0)))
+        with patch.object(type(model), '_dvz_purchase_costs', autospec=True, return_value=costs):
+            products.invalidate_recordset(['dvz_po_average', 'dvz_po_basis'])
+            self.assertAlmostEqual(sum(products.mapped('dvz_po_average')), 75.0, places=2)
+            specs = ['dvz_po_average:sum', 'total_value:sum',
+                     'company_currency_id:array_agg_distinct', '__count']
+            for group in (['dvz_product_department_id'], ['dvz_stock_cost_method']):
+                rows = model._read_group(self.domain, group, specs)
+                self.assertAlmostEqual(sum(r[-4] for r in rows), 75.0, places=2)
+                self.assertAlmostEqual(sum(r[-3] for r in rows), sum(products.mapped('total_value')), places=2)
+                self.assertTrue(all(r[-2] == [company.currency_id.id] for r in rows))
+            arch = etree.fromstring(model.get_view(view_id=self.env.ref(
+                'stock.product_product_stock_tree').id, view_type='list')['arch'])
+            self.assertTrue(arch.xpath('//list/field[@name="dvz_po_average"]/@sum'))
+            self.assertTrue(arch.xpath('//list/field[@name="total_value"]/@sum'))
+            self.assertFalse(arch.xpath('//list/field[@name="dvz_po_stock_value"]'))
+
     def test_native_view_and_export(self):
         arch = etree.fromstring(self.Product.get_view(view_id=self.env.ref(
             'stock.product_product_stock_tree').id, view_type='list')['arch'])
         for name in ('avg_cost', 'total_value', 'dvz_stock_cost_method'):
             self.assertEqual(len(arch.xpath('//list/field[@name=$n]', n=name)), 1)
         self.assertEqual(arch.xpath('//list/field[@name="total_value"]/@optional'), ['show'])
-        self.assertEqual(arch.xpath('//list/field[@name="avg_cost"]/@optional'), ['show'])
+        self.assertEqual(arch.xpath('//list/field[@name="avg_cost"]/@optional'), ['hide'])
+        self.assertEqual(arch.xpath('//list/field[@name="dvz_stock_cost_method"]/@column_invisible'), ['True'])
+        self.assertFalse(arch.xpath('//list/field[@name="dvz_stock_cost_method"]/@optional'))
+        for name in ('dvz_po_average', 'dvz_po_basis'):
+            self.assertEqual(len(arch.xpath('//list/field[@name=$n]', n=name)), 1)
+        self.assertEqual(len(arch.xpath('//list/header/button[@name="action_dvz_apply_po_average"]')), 1)
         action = self.Product.dvz_export_native_stock_valuation(self.domain,
                     ['dvz_product_department_id', 'dvz_stock_cost_method'], self.products.ids)
         self.assertEqual(action['type'], 'ir.actions.act_url')
         self.assertIn('filename_field=file_name', action['url'])
+
+    def test_purchase_average_field_ownership_and_no_automatic_cost_write(self):
+        for model_name in ('product.product', 'product.template'):
+            for name in ('dvz_po_average', 'dvz_po_basis'):
+                field = self.env.ref(
+                    'dvz_stock_valuation.field_%s__%s' % (model_name.replace('.', '_'), name))
+                self.assertEqual(field.model, model_name)
+                self.assertEqual(field.name, name)
+        product = self.Product.create({'name': 'No PO cost test', 'is_storable': True,
+                                       'standard_price': 15})
+        self.assertEqual(product.dvz_po_average, 0)
+        before = product.standard_price
+        product.action_dvz_apply_po_average()
+        self.assertEqual(product.standard_price, before)

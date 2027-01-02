@@ -13,6 +13,16 @@ METHODS = [
 ]
 METHOD_FIELD = 'dvz_stock_cost_method'
 VALUE_AGG = 'total_value:sum'
+PO_AVG_FIELD = 'dvz_po_average'
+SUM_AGGREGATES = {VALUE_AGG, f'{PO_AVG_FIELD}:sum'}
+CURRENCY_FIELD = 'company_currency_id'
+# Odoo 19 automatically requests array_agg_distinct for the currency field
+# alongside a monetary sum in a grouped list. Native Stock computes both
+# the amount and its currency in the valuation context (neither is stored).
+CURRENCY_AGGS = {
+    f'{CURRENCY_FIELD}:{operation}'
+    for operation in ('array_agg_distinct', 'array_agg', 'recordset', 'count', 'count_distinct')
+}
 CLASSIFICATION_GROUPS = ('dvz_product_department_id', 'dvz_product_system_id',
                          'dvz_product_brand_id', 'categ_id', 'uom_id', 'lot_valuated')
 
@@ -56,8 +66,10 @@ class StockValuationProduct(models.Model):
         result = super().fields_get(allfields=allfields, attributes=attributes)
         # Odoo normally marks non-stored monetary fields as non-aggregatable.
         # The backend extension below implements precisely this native sum.
-        if 'total_value' in result and (attributes is None or 'aggregator' in attributes):
-            result['total_value']['aggregator'] = 'sum'
+        if attributes is None or 'aggregator' in attributes:
+            for field in ('total_value', PO_AVG_FIELD):
+                if field in result:
+                    result[field]['aggregator'] = 'sum'
         if METHOD_FIELD in result and self.env.user.has_group('stock.group_stock_manager') and (attributes is None or 'groupable' in attributes):
             result[METHOD_FIELD]['groupable'] = True
         return result
@@ -65,6 +77,17 @@ class StockValuationProduct(models.Model):
     @api.model
     def _get_view(self, view_id=None, view_type='form', **options):
         arch, view = super()._get_view(view_id, view_type, **options)
+        if view_type == 'list' and arch.xpath("//list/field[@name='dvz_po_average']") and arch.xpath("//list/field[@name='dvz_stock_cost_method']"):
+            for node in arch.xpath("//list/field[@name='dvz_po_average']"):
+                node.set('string', 'Avg. Cost')
+                node.set('sum', 'Sum of Avg. Cost (reference only)')
+            for node in arch.xpath("//list/field[@name='avg_cost']"):
+                node.set('string', 'Unit Cost')
+                node.set('optional', 'hide')
+            for node in arch.xpath("//list/field[@name='total_value']"):
+                node.set('string', 'Total Value')
+                node.set('optional', 'show')
+                node.set('sum', 'Total Value')
         if view_type == 'search' and arch.xpath("//filter[@name='dvz_valuation_group_method']"):
             # The existing classification and Workspace addons already supply
             # most dimensions; retain their existing IDs, filters and favorites.
@@ -100,8 +123,9 @@ class StockValuationProduct(models.Model):
         """
         groupby, aggregates = tuple(groupby), tuple(aggregates)
         special_method = METHOD_FIELD in groupby
-        special_value = VALUE_AGG in aggregates
-        if not (special_method or special_value):
+        value_aggregates = SUM_AGGREGATES.intersection(aggregates)
+        currency_aggregates = CURRENCY_AGGS.intersection(aggregates)
+        if not (special_method or value_aggregates or currency_aggregates):
             return super()._read_group(domain, groupby, aggregates, having=having,
                                        offset=offset, limit=limit, order=order)
         if special_method and not self.env.user.has_group('stock.group_stock_manager'):
@@ -113,35 +137,80 @@ class StockValuationProduct(models.Model):
         if special_method:
             return self._dvz_read_group_cost_method(domain, groupby, aggregates,
                                                     offset=offset, limit=limit, order=order)
-        # Support native collapsed group subtotals with records from the entire
-        # group, not just the visible page. Other aggregates are unmodified.
-        native_aggregates = [agg for agg in aggregates if agg != VALUE_AGG]
+        # Group only SQL-compatible data in the native ORM. Reconstruct the
+        # computed monetary sum AND the native currency metadata from real
+        # product IDs. Odoo 19's web_read_group requests both in the same RPC.
+        # Other aggregates remain delegated to the original ORM.
+        computed_aggregates = currency_aggregates | value_aggregates
+        native_aggregates = [agg for agg in aggregates if agg not in computed_aggregates]
         if 'id:recordset' not in native_aggregates:
             native_aggregates.append('id:recordset')
-        sort_value = bool(order and re.fullmatch(r'\s*total_value(?::sum)?(?:\s+(?:ASC|DESC))?\s*',
-                                                  order, flags=re.I))
-        if order and 'total_value' in order and not sort_value:
-            raise UserError(_('Sort valuation groups by a single Total Value column or by their group name.'))
+        sort_aggregate = self._dvz_valuation_sort_aggregate(order, value_aggregates)
+        sort_value = bool(sort_aggregate)
+        if order and any(re.search(r'\b'+re.escape(a.split(':')[0])+r'\b', order)
+                         for a in SUM_AGGREGATES) and not sort_value:
+            raise UserError(_('Sort valuation groups by one valuation column or by their group name.'))
+        if order and currency_aggregates and re.search(r'\bcompany_currency_id\b', order):
+            raise UserError(_('Sort valuation groups by a valuation column or their group name, not the technical currency field.'))
         raw = super()._read_group(
             domain, groupby, native_aggregates, offset=0 if sort_value else offset,
             limit=None if sort_value else limit, order=None if sort_value else order)
         idx = len(groupby) + native_aggregates.index('id:recordset')
         product_ids = list(dict.fromkeys(i for row in raw for i in row[idx].ids))
-        value_by_id = {}
+        read_fields = [agg.split(':', 1)[0] for agg in sorted(value_aggregates)] + (
+            [CURRENCY_FIELD] if currency_aggregates else [])
+        product_values = {}
         for start in range(0, len(product_ids), 500):
             batch = self.browse(product_ids[start:start + 500])
-            value_by_id.update({p['id']: p['total_value'] for p in batch.read(['total_value'])})
+            # load=None gives raw many2one IDs. Preserve the original
+            # company/date/warehouse context and existing access checks.
+            product_values.update({p['id']: p for p in batch.read(read_fields, load=None)})
         result = []
         for row in raw:
             group_values = row[:len(groupby)]
             native_values = dict(zip(native_aggregates, row[len(groupby):]))
-            native_values[VALUE_AGG] = sum(value_by_id[i] for i in row[idx].ids)
+            ids = row[idx].ids
+            for aggregate in value_aggregates:
+                field_name = aggregate.split(':', 1)[0]
+                native_values[aggregate] = sum(product_values[i][field_name] or 0.0 for i in ids)
+            if currency_aggregates:
+                # Mirror native _read_group return types. In particular,
+                # array_agg_distinct MUST be a list of raw IDs (not a currency
+                # recordset or displayed name) for the web monetary widget.
+                currency_ids = [product_values[i][CURRENCY_FIELD] for i in ids]
+                currency_ids = [value[0] if isinstance(value, (tuple, list)) else value
+                                for value in currency_ids]
+                distinct_ids = sorted(set(currency_ids), key=lambda v: (v is None, v or 0))
+                for aggregate in currency_aggregates:
+                    operation = aggregate.split(':', 1)[1]
+                    if operation == 'array_agg_distinct':
+                        value = distinct_ids
+                    elif operation == 'array_agg':
+                        value = currency_ids
+                    elif operation == 'recordset':
+                        value = self.env['res.currency'].browse([i for i in distinct_ids if i])
+                    elif operation == 'count':
+                        value = sum(bool(i) for i in currency_ids)
+                    else:  # count_distinct
+                        value = sum(bool(i) for i in distinct_ids)
+                    native_values[aggregate] = value
             result.append(tuple(group_values) + tuple(native_values[a] for a in aggregates))
         if sort_value:
-            value_idx = len(groupby) + aggregates.index(VALUE_AGG)
+            value_idx = len(groupby) + aggregates.index(sort_aggregate)
             result.sort(key=lambda row: row[value_idx], reverse='desc' in order.lower())
             return result[offset:None if limit is None else offset + limit]
         return result
+
+    @api.model
+    def _dvz_valuation_sort_aggregate(self, order, aggregates):
+        if not order:
+            return None
+        for aggregate in aggregates:
+            field_name = aggregate.split(':', 1)[0]
+            if re.fullmatch(r'\s*'+re.escape(field_name)+r'(?::sum)?(?:\s+(?:ASC|DESC))?\s*',
+                            order, flags=re.I):
+                return aggregate
+        return None
 
     def _dvz_read_group_cost_method(self, domain, groupby, aggregates, offset=0,
                                     limit=None, order=None):
@@ -174,9 +243,9 @@ class StockValuationProduct(models.Model):
                 else:
                     labels.append(str(value or '').casefold())
             return tuple(labels)
-        if order and VALUE_AGG in aggregates and re.fullmatch(
-                r'\s*total_value(?::sum)?(?:\s+(?:ASC|DESC))?\s*', order, flags=re.I):
-            result.sort(key=lambda row: row[len(groupby) + aggregates.index(VALUE_AGG)],
+        sort_aggregate = self._dvz_valuation_sort_aggregate(order, SUM_AGGREGATES.intersection(aggregates))
+        if sort_aggregate:
+            result.sort(key=lambda row: row[len(groupby) + aggregates.index(sort_aggregate)],
                         reverse='desc' in order.lower())
         else:
             result.sort(key=group_label,

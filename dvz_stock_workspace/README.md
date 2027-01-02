@@ -2,15 +2,11 @@
 
 ## 19.0.1.4.1
 
-Upgrade on staging and reopen Inventory → Reporting → Stock. Check the Non-zero On Hand filter with positive, negative and zero balances. Remove the filter to include zero balances. The cards follow the list filters. A personal default favorite may override action defaults. Avg. Cost displays two decimals on products and the report. Update Product Cost still calculates from source lines at configured Product Price precision.
+Upgrade on staging and reopen Inventory → Reporting → Stock. Check the Non-zero On Hand filter with positive, negative and zero balances. Remove the filter to include zero balances. The cards follow the list filters. A personal default favorite may override action defaults.
 
 ## 19.0.1.4.0
 
-Upgrade DVZ Stock Workspace on staging after replacing the module and restarting Odoo. Back up first. The stock grid shows Product Code, Descriptions and Avg. Cost. Personal column choices may override defaults. The original Odoo valuation unit cost is optional. Linked Project is hidden on both forms. Existing or uniquely matched project links still feed reservations.
-
-Avg. Cost uses fully received confirmed PO lines accessible in the active company, across all dates and warehouses, per variant. Net received quantity must meet ordered quantity. Partially received and partially returned lines below that threshold are excluded. Net PO subtotals include discounts and exclude tax. Order currency rates and stock unit conversions are used. This excludes landed costs and invoice differences. This is a purchasing metric, separate from Odoo AVCO. Cost Basis on the product form explains zero values. Check individual variants for multi-variant products.
-
-The report never writes product costs on opening or upgrade. In Inventory → Reporting → Stock, select products, review Avg. Cost, then click Update Product Cost and confirm. Use a manager with both Purchase and Inventory manager rights, product write access and full PO visibility. A restricted view of PO lines may give an incomplete average. Test one product first and check its valuation history. The update writes standard_price in the current company through the ORM. Odoo can revalue stock. FIFO, individually valued lots, non-stockable items, unchanged prices, zero and missing averages are skipped. Subsequent receipts can change Odoo Cost. No scheduled overwrite is installed.
+Upgrade DVZ Stock Workspace on staging after replacing the module and restarting Odoo. Back up first. The stock grid shows Product Code and Descriptions. Personal column choices may override defaults. Linked Project is hidden on both forms. Existing or uniquely matched project links still feed reservations.
 
 ## 19.0.1.3.0
 
@@ -24,7 +20,7 @@ Check switching between two orders, clearing the selection, exact and unknown co
 All five stock overview count cards (Products, With reservations, Positive spare, Below buffer and Negative spare) now open the same full Inventory → Reporting → Stock product list view, with its inherited columns, buttons and existing optional-column preferences. Each card retains its original matching product IDs and warehouse/location/company scope; the drill-down stays read-only and does not show a nested dashboard. Reservation history still opens the stock-move history list. No inventory calculation, reservation workflow, data or Excel export changes.
 
 ## 19.0.1.2.2
-Reservations, Buffer Qty, Total Value and Unit are hidden by default on the stock list. Use the column selector to restore them. Saved user preferences can override the defaults. Reserved Qty and Unit Cost retain their original settings. Reservation history remains available from the dashboard.
+Reservations, Buffer Qty and Unit are hidden by default on the stock list. Use the column selector to restore them. Saved user preferences can override the defaults. Reserved Qty retains its original settings. Reservation history remains available from the dashboard.
 
 ## 19.0.1.2.0
 Upgrade the existing module, restart the Odoo workers and refresh browser assets. The search box shares the toolbar when space permits. Buffer Qty defaults to hidden. Existing personal column preferences may override the default.
@@ -55,3 +51,6 @@ Extract dvz_stock_workspace alongside the existing add-ons. Restart Odoo, update
 
 ## Acceptance tests
 Check one user per stock access level. Confirm one Department, System and Brand filter each and verify a product edit against a fresh Excel export. With 20 on hand, 6 reserved and a minimum of 5 expect 14 spare and 5 buffer. Allocate that product across two projects. Check both tags, grouped allocation amounts and release behavior. Cancel an unsaved draft and verify no movement. Verify no cross-company assignments and test warehouse filtering. The included Odoo tests require the installed server. Offline validation cannot verify the live database or OWL rendering.
+
+
+Costing fields, purchase cost controls and valuation reporting are provided by the separate Stock Valuation addon from this release. Upgrade both together if both are installed.

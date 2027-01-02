@@ -1,0 +1,26 @@
+<odoo>
+    <record id="product_template_purchase_cost" model="ir.ui.view">
+        <field name="name">product.template.purchase.cost</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="dvz_stock_workspace.template_classification"/>
+        <field name="priority">101</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="dvz_po_average" string="Avg. Cost" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
+                <field name="dvz_po_basis" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="product_variant_purchase_cost" model="ir.ui.view">
+        <field name="name">product.product.purchase.cost</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="dvz_stock_workspace.variant_classification"/>
+        <field name="priority">101</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="dvz_po_average" string="Avg. Cost" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
+                <field name="dvz_po_basis" readonly="1" groups="purchase.group_purchase_user,stock.group_stock_user"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

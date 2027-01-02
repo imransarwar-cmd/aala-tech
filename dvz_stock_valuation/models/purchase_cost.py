@@ -4,23 +4,15 @@ from odoo.tools import float_compare, float_round
 from .average import weighted_costs
 
 
-class WorkspaceProductCost(models.Model):
+class ValuationProductCost(models.Model):
     _inherit = 'product.product'
 
-    dvz_description = fields.Char(string='Descriptions', compute='_dvz_product_description')
     dvz_po_average = fields.Float(
         string='Avg. Cost', digits=(16, 2), compute='_dvz_average',
         groups='purchase.group_purchase_user,stock.group_stock_user',
         help='Current company, all time. Quantity-weighted, tax-exclusive cost of fully received PO lines per stock unit. Check the cost basis before updating.')
     dvz_po_basis = fields.Char(string='Cost Basis', compute='_dvz_average',
                                groups='purchase.group_purchase_user,stock.group_stock_user')
-
-    @api.depends('name', 'product_template_attribute_value_ids')
-    @api.depends_context('lang')
-    def _dvz_product_description(self):
-        for product in self:
-            variant = product.product_template_attribute_value_ids._get_combination_name()
-            product.dvz_description = '%s (%s)' % (product.name, variant) if variant else product.name
 
     def _dvz_purchase_costs(self):
         company = self.env.company
@@ -75,7 +67,7 @@ class WorkspaceProductCost(models.Model):
             'next': {'type': 'ir.actions.client', 'tag': 'reload'}}}
 
 
-class WorkspaceTemplateCost(models.Model):
+class ValuationTemplateCost(models.Model):
     _inherit = 'product.template'
 
     dvz_po_average = fields.Float(string='Avg. Cost', digits=(16, 2),

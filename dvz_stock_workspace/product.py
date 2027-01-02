@@ -7,6 +7,16 @@ from .helpers import CANONICAL, normalize_search, stock_column_defaults
 class Product(models.Model):
     _inherit = 'product.product'
 
+    dvz_description = fields.Char(string='Descriptions', compute='_dvz_product_description')
+
+    @api.depends('name', 'product_template_attribute_value_ids')
+    @api.depends_context('lang')
+    def _dvz_product_description(self):
+        for product in self:
+            variant = product.product_template_attribute_value_ids._get_combination_name()
+            product.dvz_description = '%s (%s)' % (product.name, variant) if variant else product.name
+
+
     dvz_buffer_qty = fields.Float(
         string='Buffer Qty', compute='_compute_dvz_buffer', digits='Product Unit',
         help='Current sum of active reordering rule minimums. This is a planning threshold.')

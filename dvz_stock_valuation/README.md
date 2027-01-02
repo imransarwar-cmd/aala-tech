@@ -1,0 +1,7 @@
+# Stock Valuation
+
+Avg. Cost uses fully received confirmed PO lines accessible in the active company, across all dates and warehouses, per variant. Net received quantity must meet ordered quantity. Partially received and partially returned lines below that threshold are excluded. Net PO subtotals include discounts and exclude tax. Order currency rates and stock unit conversions are used. This excludes landed costs and invoice differences. This is a purchasing metric, separate from Odoo AVCO. Cost Basis on the product form explains zero values. Check individual variants for multi-variant products.
+
+The report never writes product costs on opening or upgrade. In Inventory → Reporting → Stock, select products, review Avg. Cost, then click Update Product Cost and confirm. Use a manager with both Purchase and Inventory manager rights, product write access and full PO visibility. A restricted view of PO lines may give an incomplete average. Test one product first and check its valuation history. The update writes standard_price in the current company through the ORM. Odoo can revalue stock. FIFO, individually valued lots, non-stockable items, unchanged prices, zero and missing averages are skipped. Subsequent receipts can change Odoo Cost. No scheduled overwrite is installed.
+
+The effective costing method is a backend filter/grouping facade; the native Cost Method remains available in the optional columns. Native Total Value is summed without substituting a purchase estimate. The native Unit Cost is optional (hidden by default).

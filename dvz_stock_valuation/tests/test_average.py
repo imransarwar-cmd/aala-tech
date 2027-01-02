@@ -1,6 +1,6 @@
 import unittest
 if __package__:
-    from ..average import weighted_costs
+    from ..models.average import weighted_costs
 else:
     from average import weighted_costs
 

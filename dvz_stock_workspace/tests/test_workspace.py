@@ -167,16 +167,11 @@ class TestStockWorkspace(TransactionCase):
         record._dvz_lookup_order()
         self.assertFalse(record.partner_id)
 
-    def test_avg_cost_grid(self):
+    def test_description_grid(self):
         products = self.env['product.product']
         arch = ET.fromstring(products.get_view(
             view_id=self.env.ref('stock.product_product_stock_tree').id, view_type='list')['arch'])
-        for field, mode in [('display_name','hide'), ('dvz_description','show'),
-                            ('dvz_po_average','show'), ('avg_cost','hide')]:
+        for field, mode in [('display_name', 'hide'), ('dvz_description', 'show')]:
             self.assertEqual(arch.xpath('//list/field[@name=$name]/@optional', name=field), [mode])
-        product = products.create({'name':'DVZ test switch','default_code':'DVZ-A900','is_storable':True})
+        product = products.create({'name': 'DVZ test switch', 'default_code': 'DVZ-A900', 'is_storable': True})
         self.assertEqual(product.dvz_description, 'DVZ test switch')
-        self.assertEqual(product.dvz_po_average, 0)
-        before = product.standard_price
-        product.action_dvz_apply_po_average()
-        self.assertEqual(product.standard_price, before)
