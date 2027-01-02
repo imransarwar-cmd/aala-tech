@@ -120,8 +120,18 @@ class TestNativeStockValuation(TransactionCase):
             'dvz_stock_valuation.native_stock_valuation_columns').id, view_type='list')['arch'])
         for name in ('avg_cost', 'total_value', 'dvz_stock_cost_method'):
             self.assertEqual(len(arch.xpath('//list/field[@name=$n]', n=name)), 1)
-        self.assertEqual(arch.xpath('//list/field[@name="total_value"]/@optional'), ['show'])
-        self.assertEqual(arch.xpath('//list/field[@name="avg_cost"]/@optional'), ['hide'])
+        for name in ('dvz_po_average', 'avg_cost', 'qty_available', 'total_value'):
+            self.assertFalse(arch.xpath('//list/field[@name=$n]/@optional', n=name))
+        names = [node.get('name') for node in arch.xpath('//list/field')]
+        start = names.index('dvz_po_average')
+        self.assertEqual(names[start:start + 4],
+                         ['dvz_po_average', 'avg_cost', 'qty_available', 'total_value'])
+        self.assertEqual(arch.xpath('//list/field[@name="dvz_po_average"]/@column_invisible'),
+                         ["context.get('to_date', False)"])
+        self.assertEqual(arch.xpath('//list/field[@name="avg_cost"]/@column_invisible'),
+                         ["not context.get('to_date', False)"])
+        for name in ('qty_available', 'total_value'):
+            self.assertFalse(arch.xpath('//list/field[@name=$n]/@column_invisible', n=name))
         self.assertEqual(arch.xpath('//list/field[@name="dvz_stock_cost_method"]/@column_invisible'), ['True'])
         self.assertFalse(arch.xpath('//list/field[@name="dvz_stock_cost_method"]/@optional'))
         for name in ('dvz_po_average', 'dvz_po_basis'):

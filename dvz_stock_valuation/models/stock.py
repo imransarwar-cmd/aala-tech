@@ -27,6 +27,48 @@ CLASSIFICATION_GROUPS = ('dvz_product_department_id', 'dvz_product_system_id',
                          'dvz_product_brand_id', 'categ_id', 'uom_id', 'lot_valuated')
 
 
+def configure_valuation_columns(arch):
+    """Keep required columns visible, ordered, and preserve native widgets.
+
+    Current stock shows the existing purchase average. Historical stock shows
+    the native date-context unit valuation instead of today's purchase average.
+    No column is added, duplicated or given a new costing formula.
+    """
+    columns = {node.get('name'): node for node in arch.findall('field')}
+    purchase = columns.get('dvz_po_average')
+    historical = columns.get('avg_cost')
+    quantity = columns.get('qty_available')
+    value = columns.get('total_value')
+    if purchase is not None:
+        purchase.set('string', 'Avg. Cost')
+        purchase.set('sum', 'Sum of Avg. Cost (reference only)')
+        purchase.set('column_invisible', "context.get('to_date', False)")
+        purchase.attrib.pop('optional', None)
+    if historical is not None:
+        historical.set('string', 'Avg. Cost (Valuation)')
+        historical.set('column_invisible', "not context.get('to_date', False)")
+        historical.attrib.pop('optional', None)
+        historical.attrib.pop('sum', None)
+    if quantity is not None:
+        quantity.set('string', 'On Hand')
+        quantity.attrib.pop('optional', None)
+        quantity.attrib.pop('column_invisible', None)
+    if value is not None:
+        value.set('string', 'Total Value')
+        value.set('sum', 'Total Value')
+        value.attrib.pop('optional', None)
+        value.attrib.pop('column_invisible', None)
+    if quantity is not None:
+        # Both cost fields use mutually exclusive visibility. Whichever is
+        # applicable is immediately followed by On Hand and Total Value.
+        if purchase is not None:
+            quantity.addprevious(purchase)
+        if historical is not None:
+            quantity.addprevious(historical)
+        if value is not None:
+            quantity.addnext(value)
+
+
 class StockValuationProduct(models.Model):
     _inherit = 'product.product'
 
@@ -79,16 +121,7 @@ class StockValuationProduct(models.Model):
         arch, view = super()._get_view(view_id, view_type, **options)
         is_valuation_grid = 'dvz_valuation_grid' in arch.get('class', '').split()
         if view_type == 'list' and is_valuation_grid:
-            for node in arch.xpath("//list/field[@name='dvz_po_average']"):
-                node.set('string', 'Avg. Cost')
-                node.set('sum', 'Sum of Avg. Cost (reference only)')
-            for node in arch.xpath("//list/field[@name='avg_cost']"):
-                node.set('string', 'Unit Cost')
-                node.set('optional', 'hide')
-            for node in arch.xpath("//list/field[@name='total_value']"):
-                node.set('string', 'Total Value')
-                node.set('optional', 'show')
-                node.set('sum', 'Total Value')
+            configure_valuation_columns(arch)
         elif view_type == 'list' and 'dvz_stock_grid' in arch.get('class', '').split():
             # Native accounting fields are still available to their original
             # widgets/contexts. Hide them only on the ordinary workspace list.
